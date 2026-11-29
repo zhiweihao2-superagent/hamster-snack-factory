@@ -5,6 +5,7 @@ const dir = resolve(here, '..')
 const level = Number(process.argv[2]) || 1
 const games = Number(process.argv[3]) || 5
 const nRats = Number(process.argv[4]) || 5
+const capSec = Number(process.argv[5]) || 90
 /* 测量前先确认 dist 比源码新：node tools/checkbuild.mjs（否则测到的是旧构建） */
 const { launchBrowser } = await import(pathToFileURL(resolve('D:/deepseek/杂项/dsh-game-studio/src/playtest.ts')).href)
 const { browser } = await launchBrowser()
@@ -29,7 +30,7 @@ for (let g = 0; g < games; g++) {
   })()`)
   const started = Date.now()
   let phase = 'play'
-  while ((Date.now() - started) / 1000 < 90) {
+  while ((Date.now() - started) / 1000 < capSec) {
     phase = await page.evaluate('window.__gameState().phaseRaw')
     if (phase !== 'play' && phase !== 'pick') break
     await page.evaluate('window.__autoplay(window.__gameState())')

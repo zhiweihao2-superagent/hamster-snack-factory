@@ -1456,8 +1456,24 @@ function enemyTick(){
    只在"关卡进行中"走表；结算、切后台、标题页都停表。 */
 /* 走位：双方都真的往对面挪。近战/肉盾贴上去，中距离压一半，远程守原位。
    走位只影响"够不够得着"，不额外吃出手时间；够不着时出手会先攒着（见 unitTick）。 */
+/* 我方里"血量比例最低"的那只：敌人优先集火它（这样给盾才有意义） */
+function weakestAlly(){
+  var best = null, bestR = 2;
+  for (var i = 0; i < R.units.length; i++){
+    var u = R.units[i];
+    if (!u || !u.alive) continue;
+    var r = (u.hp || 0) / Math.max(1, u.hpMax || 1);
+    if (r < bestR){ bestR = r; best = u; }
+  }
+  return best;
+}
 function targetOf(o, isFoe){
   var list = isFoe ? R.units : R.enemies;
+  /* 敌人：先找血最少的我方；够不到（太远）就退回最近目标 */
+  if (isFoe){
+    var weak = weakestAlly();
+    if (weak) return weak;
+  }
   var best = null, bestD = 1e9;
   for (var i = 0; i < list.length; i++){
     var t = list[i];
@@ -1682,6 +1698,7 @@ function thiefSteal(foe){
   n = Math.min(n, cap - (foe.stolen || 0));
   if (typeof addCoins === 'function') addCoins(-n);
   foe.stolen = (foe.stolen || 0) + n;
+  spawnFx('chain', stageXOf(foe, true), stageYOf(foe, true) - 16, { flip: true });
   floatText('−' + n + '金币', stageXOf(foe, true), stageYOf(foe, true) - 10, '#ffd166', true);
 }
 
@@ -1751,6 +1768,7 @@ function blastTick(now){
       }
       R.blastFx = R.blastFx || [];
       R.blastFx.push({ t0: now, x: cx, y: cy });
+      spawnFx('boom', cx, cy + 24, {});
       floatText('自爆!', cx, cy - 20, '#ff8a5c', true);
       juice('crit');
       checkBattleEnd();
@@ -3561,6 +3579,14 @@ function drawUnitSprite(o, isFoe, now){
     bar(bx, by + 5, bw, 2, (o.skillEng || 0) / 100, '#c7b6ff', 'rgba(0,0,0,.55)');
   }
   /* 出手/充能条已移除：强化就绪用头顶 ⚡ 表示 */
+
+  /* 敌人正在集火它：头顶一个红色 ▸ */
+  if (!isFoe && R.units){
+    var wk = weakestAlly();
+    if (wk && wk === o){
+      txt('▸', Math.max(14, x - bw / 2 - 7), by - 4, 11, '#e8402c', 'center', true);
+    }
+  }
 
   /* 刚吃到资源：头顶飘 ▲（平均分配时看得出谁在被喂） */
   if (!isFoe && o.lastFedAt && performance.now() - o.lastFedAt < 380){

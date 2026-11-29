@@ -589,7 +589,7 @@
         },
         {
           "name": "夜班",
-          "onField": 3,
+          "onField": 4,
           "tools": [
             1,
             1,
@@ -601,8 +601,8 @@
               "energy": 0.8
             },
             "note": "停电：大招停用，能量略降（T2 但人多）",
-            "hpMul": 1.2,
-            "atkMul": 2.2
+            "hpMul": 1.05,
+            "atkMul": 1.65
           },
           "waves": [
             [
