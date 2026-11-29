@@ -3622,7 +3622,8 @@ function drawUnitSprite(o, isFoe, now){
   if (art) drawArtImage(art, x, gyDraw, s, dead);
   else drawSpriteArt(o, isFoe, now, x, gyDraw, s, dead);
   /* 纸箱鼠还没被破箱时，头上顶个纸箱（贴图统一后靠这几笔保住识别度） */
-  if (isFoe && o.type === 'crate' && o.box > 0 && !dead) drawCrateTag(x, gy, s);
+  /* 纸箱鼠的 64px 贴图已经自带纸箱：只有退回矢量绘制时才补，避免头顶叠两个箱 */
+  if (isFoe && o.type === 'crate' && o.box > 0 && !dead && !art) drawCrateTag(x, gy, s);
 
   /* 受击闪白：整只剪影变白（敌我通用，0.12 秒） */
   if (art && !dead){
