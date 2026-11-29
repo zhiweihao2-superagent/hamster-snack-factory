@@ -1880,6 +1880,17 @@ function rpgTurn(wasStep){
   distributeSkillEnergy(p.energy);
   R.pending = { energy: 0, armor: 0, parts: 0 };
 
+  /* 记录这一拍谁吃到了资源 → 头顶飘一个 ▲（让"平均分配"看得见） */
+  R.fedNow = R.fedNow || [];
+  R.fedNow.length = 0;
+  for (var fi = 0; fi < R.units.length; fi++){
+    var fu = R.units[fi];
+    if (!fu) continue;
+    var prev = fu.__prevCharge || 0;
+    if (fu.charge > prev + 0.01){ fu.lastFedAt = performance.now(); R.fedNow.push(fi); }
+    fu.__prevCharge = fu.charge;
+  }
+
   // ② 我方行动（槽位顺序，每步每单位最多 1 次）
   for (var i = 0; i < R.units.length; i++){
     var u = R.units[i];
@@ -3550,6 +3561,11 @@ function drawUnitSprite(o, isFoe, now){
     bar(bx, by + 5, bw, 2, (o.skillEng || 0) / 100, '#c7b6ff', 'rgba(0,0,0,.55)');
   }
   /* 出手/充能条已移除：强化就绪用头顶 ⚡ 表示 */
+
+  /* 刚吃到资源：头顶飘 ▲（平均分配时看得出谁在被喂） */
+  if (!isFoe && o.lastFedAt && performance.now() - o.lastFedAt < 380){
+    txt('▲', x + bw / 2 + 4, by - 8, 9, '#ffd98a', 'center', true);
+  }
 
   /* 强化就绪：脚下一圈光 */
   if (!isFoe && o.empowered){
