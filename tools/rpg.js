@@ -3549,17 +3549,11 @@ function drawUnitSprite(o, isFoe, now){
   if (!isFoe && (o.skillEng || 0) > 0.5){
     bar(bx, by + 5, bw, 2, (o.skillEng || 0) / 100, '#c7b6ff', 'rgba(0,0,0,.55)');
   }
-  if (isFoe){
-    var ratio = CFG.realtime ? (o.timerMs / Math.max(1, o.chargeMs)) : (o.charge / Math.max(1, o.chargeMax));
-    bar(bx, by + 9, bw, 2, ratio, ratio > 0.72 ? '#ff8a5c' : '#e8ac50', 'rgba(0,0,0,.6)');
-  } else if (o.atkMs){
-    bar(bx, by + 9, bw, 2, o.timerMs / Math.max(1, o.atkMs), 'rgba(255,255,255,.5)', 'rgba(0,0,0,.6)');
-  } else if (o.need){
-    bar(bx, by + 9, bw, 2, o.charge / o.need, o.empowered ? '#e8ac50' : '#c7b6ff', 'rgba(0,0,0,.6)');
-  }
+  /* 出手/充能条已移除：强化就绪用头顶 ⚡ 表示 */
 
   /* 强化就绪：脚下一圈光 */
   if (!isFoe && o.empowered){
+    txt('⚡', x, by - 10, 11, '#ffd166', 'center', true);
     ctx.save();
     ctx.strokeStyle = 'rgba(232,172,80,.75)';
     ctx.lineWidth = 1.6;
