@@ -1003,10 +1003,10 @@ function drawCodex(){
   (boxList() || []).forEach(function(r){ owned[(r.line || "none") + "-" + (r.tier || 1)] = 1; });
   var ownedN = 0, totalN = 0;
   for (var oi = 0; oi < 5; oi++){ for (var ot = 2; ot <= 4; ot++){ totalN++; if (owned[["tank","blade","shot","hex","care"][oi] + "-" + ot]) ownedN++; } }
-  txt('已收集 ' + ownedN + '/' + totalN + ' 形态', W - pad, 76, Math.max(9, Math.round(W * 0.024)), '#8f86a6', 'right');
+  txt('已收集 ' + ownedN + '/' + totalN + ' 形态', W - pad, 76, Math.max(10, Math.round(W * 0.024)), '#8f86a6', 'right');
   var rows = codexRows();
   var top = 62, gapX = 5, gapY = 8;
-  var cw = Math.round((W - pad * 2 - gapX * 3) / 4), chh = 98;
+  var cw = Math.round((W - pad * 2 - gapX * 3) / 4), chh = 108;
   for (var r = 0; r < rows.length; r++){
     var y = top + r * (chh + gapY);
     for (var c = 0; c < rows[r].cells.length; c++){
@@ -1020,9 +1020,9 @@ function drawCodex(){
       drawHamsterArt(x + cw / 2 - artS * 0.75, y + 8, artS,
                      { line: cell.line, cls: cell.line, tier: cell.tier, name: cell.name });
       drawWeapon(cell.line, cell.tier, x + cw / 2 + 4, y + 32, 32, 1, 0, false);
-      txt(cell.name, x + cw / 2, y + 54, 9, C.ink, 'center', true);
-      txt(cell.weapon || '—', x + cw / 2, y + 66, 8, C.muted, 'center');
-      txt('HP ' + cell.hp + ' · ' + cell.atk, x + cw / 2, y + 80, 8, '#8f86a6', 'center');
+      txt(cell.name, x + cw / 2, y + 56, 10, C.ink, 'center', true);
+      txt(cell.weapon || '—', x + cw / 2, y + 72, 9, C.muted, 'center');
+      txt('HP ' + cell.hp + ' · ' + cell.atk, x + cw / 2, y + 88, 9, '#8f86a6', 'center');
       if (owned[cell.line + '-' + cell.tier]){
         var bw3 = 30, bh3 = 12, bx3 = x + cw - bw3 - 4, by3 = y + 4;
         rr(bx3, by3, bw3, bh3, 6);
@@ -1452,25 +1452,25 @@ function drawRatDetail(){
       txt(label, pad, yAt, Math.max(10, Math.round(W * 0.026)), color, "left", true);
     }
     function skillRow(sid, yAt, tone, rightLabel, rightOn, onTap, sub){
-      rr(pad, yAt, W - pad * 2, 34, 9);
+      rr(pad, yAt, W - pad * 2, 44, 10);
       ctx.fillStyle = tone.bg; ctx.fill();
       ctx.lineWidth = 1; ctx.strokeStyle = tone.line; ctx.stroke();
-      var hasIc = drawSkillIcon(sid, pad + 18, yAt + 17, 20);
+      var hasIc = drawSkillIcon(sid, pad + 20, yAt + 22, 22);
       var d0 = skillDefs()[sid] || {};
-      txt((d0.name || sid) + (sub || ""), pad + (hasIc ? 34 : 10), yAt + 21,
+      txt((d0.name || sid) + (sub || ""), pad + (hasIc ? 40 : 12), yAt + 27,
           Math.max(10, Math.round(W * 0.026)), tone.text, "left", true);
       if (rightLabel){
-        var bw0 = 66, bx0 = W - pad - bw0 - 6;
-        rr(bx0, yAt + 6, bw0, 22, 11);
+        var bw0 = 72, bx0 = W - pad - bw0 - 6;
+        rr(bx0, yAt + 11, bw0, 24, 12);
         ctx.fillStyle = rightOn ? C.amber : "#241d2e"; ctx.fill();
-        txt(rightLabel, bx0 + bw0 / 2, yAt + 21, Math.max(9, Math.round(W * 0.023)),
+        txt(rightLabel, bx0 + bw0 / 2, yAt + 28, Math.max(10, Math.round(W * 0.025)),
             rightOn ? "#241d2e" : "#7d7396", "center", true);
-        if (onTap) shopHit(bx0, yAt + 6, bw0, 22, onTap);
+        if (onTap) shopHit(bx0, yAt + 11, bw0, 24, onTap);
       }
     }
 
-    secTitle("已学会 " + known.length, C.ink, yy1 + 4);
-    yy1 += 22;
+    secTitle("已学会 " + known.length, C.ink, yy1 + 14);
+    yy1 += 30;
     if (!known.length){
       txt("还没有技能 —— 抽卡有概率携带 / 用技能书学", pad, yy1 + 14,
           Math.max(10, Math.round(W * 0.023)), "#8f86a6", "left");
@@ -1482,7 +1482,7 @@ function drawRatDetail(){
         skillRow(known[k2].id, yy1,
           { bg: "rgba(255,255,255,.04)", line: "rgba(255,255,255,.10)", text: C.ink },
           null, false, null, " " + roman2[(known[k2].lv || 1) - 1]);
-        yy1 += 38;
+        yy1 += 48;
       }
     }
 
@@ -1491,8 +1491,8 @@ function drawRatDetail(){
       txt("白板仓鼠没有职业 —— 先转职，才能学技能书", pad, yy1 + 12,
           Math.max(9, Math.round(W * 0.023)), "#8f86a6", "left");
     } else if (learnOk.length){
-      secTitle("可学习（背包里有书）", "#ffd98a", yy1 + 10);
-      yy1 += 22;
+      secTitle("可学习（背包里有书）", "#ffd98a", yy1 + 18);
+      yy1 += 30;
       for (var lo = 0; lo < learnOk.length && yy1 < H - 200; lo++){
         var sid1 = learnOk[lo];
         (function(sidX){
@@ -1507,19 +1507,30 @@ function drawRatDetail(){
               rebuildUnitsIfShop(); shopSave(); sfx("pick");
             }, "");
         })(sid1);
-        yy1 += 38;
+        yy1 += 48;
       }
     }
+    if (!learnOk.length && yy1 < H - 170){
+      var gy0 = Math.min(yy1 + 6, H - 200);
+      rr(pad, gy0, W - pad * 2, 40, 20);
+      ctx.fillStyle = 'rgba(199,182,255,.16)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(199,182,255,.7)'; ctx.stroke();
+      txt('背包里没有本职业技能书 · 去背包看看', W / 2, gy0 + 26,
+          Math.max(10, Math.round(W * 0.026)), "#c7b6ff", "center", true);
+      shopHit(pad, gy0, W - pad * 2, 40, function(){ SHOP.page = 'bag'; sfx('tap'); });
+      yy1 = gy0 + 46;
+    }
+
     if (learnNo.length && yy1 < H - 160){
-      secTitle("缺技能书", C.muted, yy1 + 8);
-      yy1 += 24;
+      secTitle("缺技能书", C.muted, yy1 + 18);
+      yy1 += 30;
       for (var ln = 0; ln < learnNo.length && yy1 < H - 180; ln++){
         skillRow(learnNo[ln], yy1,
           { bg: "rgba(255,255,255,.02)", line: "rgba(255,255,255,.08)", text: "#7d7396" },
           "缺书", false, null, "");
         yy1 += 38;
       }
-      txt("技能书可在补给站 / 背包买到", pad, Math.min(yy1 + 16, H - 168),
+      txt("技能书可在补给站 / 背包买到", pad, Math.min(yy1 + 24, H - 160),
           Math.max(10, Math.round(W * 0.023)), "#8f86a6", "left");
     }
 
@@ -1567,7 +1578,7 @@ function drawRatDetail(){
         ctx.fillStyle = C.amber; ctx.fill();
         txt("使用", bx1 + bw1 / 2, yAt + 22, Math.max(9, Math.round(W * 0.024)), "#241d2e", "center", true);
       } else {
-        txt(it.why || "不可用", W - pad - 10, yAt + 22, Math.max(8, Math.round(W * 0.021)), "#7d7396", "right");
+        txt(it.why || "不可用", W - pad - 12, yAt + 23, Math.max(11, Math.round(W * 0.023)), "#8f86a6", "right");
       }
     }
 
@@ -2692,7 +2703,7 @@ function drawShop(){
 
 
   /* 顶部六个按钮一行对齐：队伍 / 商店 / 组装 / 盒 / 背包 / 图鉴 */
-  var barN = 6, barGap = 4, barH2 = 26;
+  var barN = 6, barGap = 5, barH2 = 34;
   var barX = pad, barY = hY + 12;
   var barW = Math.floor((W - pad * 2 - barGap * (barN - 1)) / barN);
   var boxN2 = boxList().length;
@@ -2714,7 +2725,7 @@ function drawShop(){
     ctx.lineWidth = 1;
     ctx.strokeStyle = active ? C.amber : (it.hot ? 'rgba(199,182,255,.85)' : 'rgba(199,182,255,.35)');
     ctx.stroke();
-    txt(it.label, bxx + barW / 2, barY + 18, Math.max(9, Math.round(W * 0.026)),
+    txt(it.label, bxx + barW / 2, barY + 22, Math.max(11, Math.round(W * 0.027)),
         active ? '#241d2e' : (it.hot ? '#e4dcff' : '#c7b6ff'), 'center', true);
     (function(item){
       shopHit(bxx, barY, barW, barH2, function(){
@@ -3108,7 +3119,7 @@ function drawRatCard(x, y, w, h, idx){
   txt("★" + ratScore(rat), x + w - 10, y + 22, Math.max(9, Math.round(W * 0.024)), "#ffd166", "right", true);
 
   /* 职业 + 阶 + 一句描述 */
-  var subFs = Math.max(8, Math.round(W * 0.022));
+  var subFs = Math.max(10, Math.round(W * 0.024));
   txt(ratLineLabel(rat) + " · " + (CLASS_DESC[rat.line || "none"] || ""),
       x + 10, y + headS + 18, Math.max(10, Math.round(W * 0.023)), C.muted, "left");
 
@@ -3125,7 +3136,7 @@ function drawRatCard(x, y, w, h, idx){
   /* 所有技能：一条一行 */
   var sk = rat.skills || [];
   var sy = y + headS + 50;
-  var lineH = Math.max(12, Math.round(W * 0.031));
+  var lineH = Math.max(14, Math.round(W * 0.036));
   var maxLines = Math.max(1, Math.floor((y + h - 12 - sy) / lineH));
   if (!sk.length){
     txt("技能 无（抽卡 / 组装可带）", x + 10, sy, subFs, "#7d7396", "left");
@@ -3138,8 +3149,8 @@ function drawRatCard(x, y, w, h, idx){
       var tg = (d.targets || [1,1,1])[lv - 1] || 1;
       var cd = Math.round(((d.cd || [0,0,0])[lv - 1] || 0) / 1000);
 
-      var hasIc = drawSkillIcon(sk[i].id, x + 17, sy + i * lineH - 3, 15);
-      txt((d.name || sk[i].id) + romanS[lv - 1], x + (hasIc ? 27 : 10), sy + i * lineH,
+      var hasIc = drawSkillIcon(sk[i].id, x + 18, sy + i * lineH - 5, 16);
+      txt((d.name || sk[i].id) + romanS[lv - 1], x + (hasIc ? 29 : 10), sy + i * lineH,
           Math.max(8, Math.round(W * 0.022)), kindCol, "left", true);
       txt(tg + "体 · " + cd + "s", x + w - 10, sy + i * lineH,
           Math.max(8, Math.round(W * 0.021)), C.muted, "right");

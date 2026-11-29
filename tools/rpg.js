@@ -3632,14 +3632,14 @@ function drawUnitSprite(o, isFoe, now){
   /* 头顶：血条 + 出手/充能条（保持矢量清晰，不做像素化） */
   var bw = Math.max(24, Math.round(s * 0.72));
   var bx = x - bw / 2, by = gy - s * 0.86 - 4;
-  bar(bx, by, bw, 3, o.hp / Math.max(1, o.hpMax), isFoe ? '#d96d55' : '#79c98a', 'rgba(0,0,0,.6)');
+  bar(bx, by, bw, 4, o.hp / Math.max(1, o.hpMax), isFoe ? '#d96d55' : '#79c98a', 'rgba(0,0,0,.65)');
   /* 盾条：画在生命条正上方（蓝，只有 >0 才画） */
   if (!isFoe && (o.shield || 0) > 0.01){
-    bar(bx, by - 6, bw, 3, (o.shield || 0) / Math.max(1, o.shieldMax || 1), '#9fc6ff', 'rgba(0,0,0,.6)');
+    bar(bx, by - 7, bw, 3, (o.shield || 0) / Math.max(1, o.shieldMax || 1), '#9fc6ff', 'rgba(0,0,0,.65)');
   }
   /* 技能能量条（紫）：满 = 额外放一次技能 */
   if (!isFoe && (o.skillEng || 0) > 0.5){
-    bar(bx, by + 5, bw, 2, (o.skillEng || 0) / 100, '#c7b6ff', 'rgba(0,0,0,.55)');
+    bar(bx, by + 6, bw, 3, (o.skillEng || 0) / 100, '#c7b6ff', 'rgba(0,0,0,.6)');
   }
   /* 出手/充能条已移除：强化就绪用头顶 ⚡ 表示 */
 
@@ -3647,18 +3647,18 @@ function drawUnitSprite(o, isFoe, now){
   if (!isFoe && R.units){
     var wk = weakestAlly();
     if (wk && wk === o){
-      txt('▸', Math.max(14, x - bw / 2 - 7), by - 4, 11, '#e8402c', 'center', true);
+      txt('▸', Math.max(14, x - bw / 2 - 8), by - 6, 12, '#e8402c', 'center', true);
     }
   }
 
   /* 刚吃到资源：头顶飘 ▲（平均分配时看得出谁在被喂） */
   if (!isFoe && o.lastFedAt && performance.now() - o.lastFedAt < 380){
-    txt('▲', x + bw / 2 + 4, by - 8, 9, '#ffd98a', 'center', true);
+    txt('▲', x + bw / 2 + 7, by - 6, 10, '#ffd98a', 'center', true);
   }
 
   /* 强化就绪：脚下一圈光 */
   if (!isFoe && o.empowered){
-    txt('⚡', x, by - 10, 11, '#ffd166', 'center', true);
+    txt('⚡', x, by - 18, 12, '#ffd166', 'center', true);
     ctx.save();
     ctx.strokeStyle = 'rgba(232,172,80,.75)';
     ctx.lineWidth = 1.6;
@@ -3682,7 +3682,7 @@ function drawUnitSprite(o, isFoe, now){
     }
   }
   if (!isFoe) drawTalentBadges(o, x, by - 18);
-  drawBuffIcons(o, x, by + 8, now);
+  drawBuffIcons(o, x, gy + 10, now);
   if (isFoe && o.elite) drawEliteMark(x, gy, s, now);
   if (isFoe && o.fuseAt) drawFuse(x, gy, s, o.fuseAt, now);
 
