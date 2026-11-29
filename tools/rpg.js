@@ -1563,6 +1563,16 @@ function frontXOf(isFoe){
   return best;
 }
 
+/* 谁站得更靠前：肉盾扛线排第一，其次近战，其它顺延 */
+function frontRank(o){
+  if (!o) return 9;
+  if (o.tank) return 0;
+  if (o.cls === "tank") return 0;
+  if (o.cls === "blade") return 1;
+  if (o.range === "far") return 4;
+  return 2;
+}
+
 function walkTick(dtMs){
   var step = STAGE.speed * dtMs / 1000;
   var f = floorRect();
@@ -1612,9 +1622,10 @@ function walkTick(dtMs){
         targetX = isFoe ? Math.max(front + reach * 0.95, midX + 10)
                         : Math.min(front - reach * 0.95, midX - 10);
       } else {
-        /* 近战：贴到"两个精灵刚好挨着"的距离，看起来是真的在近身厮杀 */
+        /* 近战：贴到"两个精灵刚好挨着"；同侧按 rank 依次往后退半身，肉盾最前 */
         var touch = STAGE2.sprite * 0.52;
-        targetX = isFoe ? front + touch : front - touch;
+        var depth = STAGE2.sprite * 0.62 * (frontRank(o) + 0);
+        targetX = isFoe ? front + touch + depth : front - touch - depth;
       }
     }
     if (isFoe) targetX = Math.max(targetX, midX + 6);
@@ -1628,6 +1639,8 @@ function walkTick(dtMs){
       var mate = list[i];
       if (!mate || !mate.alive || mate === o) continue;
       if (laneRowOf(mate) !== laneRowOf(o)) continue;
+      /* 我比他更该在前排（肉盾 vs 近战）→ 允许越过他 */
+      if (frontRank(o) < frontRank(mate)) continue;
       var mx = unitX(mate);
       if (isFoe){
         if (mx < unitX(o) - 0.5){ selfIsAhead = false; if (aheadX === null || mx < aheadX) aheadX = mx; }
