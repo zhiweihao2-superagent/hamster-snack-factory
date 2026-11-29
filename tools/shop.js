@@ -832,12 +832,12 @@ draw = function(){
     : (SHOP.page === 'gacha' ? 'gacha'
     : (SHOP.page === 'fuse' ? 'fuse'
     : (SHOP.page === 'rat' ? 'rat'
-    : (SHOP.page === 'box' ? 'box' : 'team'))));
+    : (SHOP.page === 'box' ? 'box' : (SHOP.page === 'bag' ? 'bag' : 'team')))));
   var scene = where === "codex" ? drawCodex
     : (where === 'gacha' ? drawGacha
     : (where === 'fuse' ? drawFuse
     : (where === 'rat' ? drawRatDetail
-    : (where === 'box' ? drawBoxPage : drawShop))));
+    : (where === 'box' ? drawBoxPage : (where === 'bag' ? drawBagPage : drawShop)))));
   try {
     if (SAFE_TOP || SAFE_BOT){
       ctx.save();
@@ -1427,6 +1427,7 @@ function drawRatDetail(){
     txt("洗练 " + REROLL_COST + " 碎片 · 概率 Ⅰ62% / Ⅱ30% / Ⅲ8%", pad, sy + 3 * (slotH + 8) + 6,
         Math.max(8, Math.round(W * 0.022)), "#8f86a6", "left");
   } else if ((SHOP.detailTab | 0) === 1){
+    var roman2 = ["Ⅰ", "Ⅱ", "Ⅲ"];
     var sk = rat.skills || [];
     if (!sk.length){
       txt("还没有技能 —— 抽卡有概率携带（物理 / 魔法 / 增益），组装可以继续堆",
@@ -1827,7 +1828,13 @@ function drawGacha(){
     } else {
       if (SHOP.coins < (c.tenCost || c.cost * 9)){ sfx('invalid'); return; }
       SHOP.coins -= (c.tenCost || c.cost * 9);
-      for (var i = 0; i < 10; i++) slotResolve();
+      var tenList = [];
+      for (var i = 0; i < 10; i++){
+        var prize = slotResolve();
+        tenList.push({ rat: { line: 'none', tier: 1, talents: [] }, t3: '', prize: prize });
+      }
+      startReveal(tenList);
+      GACHA_FLASH = { t0: performance.now(), text: "", tier: 0 };
     }
   });
 
@@ -2199,6 +2206,98 @@ function drawLoopTips(pad, y, w){
 /* ================= 仓鼠盒（仓库页） ================= */
 var BOX = { page: 0, sel: -1 };
 
+/* ================= 背包（转职证 / 技能书） ================= */
+function drawBagPage(){
+  HITS = [];
+  var pad = L.pad;
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  txt('背包', pad, 40, Math.round(W * 0.045), C.ink, 'left', true);
+  gachaBackBtn(pad);
+
+  var selRat = SHOP.rats[SHOP.sel];
+  txt(selRat ? ('当前选中：' + (ratLabel(selRat) || '仓鼠')) : '先在队伍里选一只仓鼠，再回来用道具',
+      pad, 66, Math.max(9, Math.round(W * 0.024)), C.muted, 'left');
+
+  var y = 86;
+  /* ---- 转职证 ---- */
+  txt('转职证', pad, y, Math.max(10, Math.round(W * 0.027)), C.amber, 'left', true);
+  y += 10;
+  var g = gearList();
+  var keys = [];
+  for (var k in g){ if (g[k] > 0) keys.push(k); }
+  if (!keys.length){
+    txt('没有存证 —— 商店 / 道具池可得', pad, y + 14, Math.max(9, Math.round(W * 0.024)), '#7d7396', 'left');
+    y += 26;
+  } else {
+    for (var gi = 0; gi < keys.length && gi < 4; gi++){
+      var key = keys[gi], kp = key.split("-");
+      var line = kp[0], gt = parseInt(kp[1], 10);
+      var rowY = y + gi * 34;
+      rr(pad, rowY, W - pad * 2, 30, 9);
+      ctx.fillStyle = 'rgba(232,172,80,.10)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(232,172,80,.45)'; ctx.stroke();
+      var cImg = (typeof artFromMap === "function") ? artFromMap(unitArtMap(), ["cert-" + (gt - 1)]) : null;
+      if (cImg) ctx.drawImage(cImg, pad + 4, rowY + 3, 24, 24);
+      txt((LINE_NAME[line] || line) + (TIER_LABEL[gt] || "") + "证 ×" + g[key],
+          pad + (cImg ? 32 : 10), rowY + 20, Math.max(10, Math.round(W * 0.025)), C.ink, "left", true);
+      var canUse = selRat && (gt === (selRat.tier || 1) + 1) && ((selRat.line || "none") === "none" || selRat.line === line);
+      var bw = 64, bx = W - pad - bw - 8;
+      rr(bx, rowY + 4, bw, 22, 11);
+      ctx.fillStyle = canUse ? C.amber : "#241d2e"; ctx.fill();
+      txt(canUse ? "用给选中" : "不能用", bx + bw / 2, rowY + 19, Math.max(9, Math.round(W * 0.023)),
+          canUse ? "#241d2e" : "#7d7396", "center", true);
+      (function(key2, ok){
+        shopHit(bx, rowY + 4, bw, 22, function(){
+          if (!ok){ sfx("invalid"); return; }
+          if (gearUse(SHOP.sel, key2)){ pushLog("用证成功"); } else { sfx("invalid"); }
+        });
+      })(key, canUse);
+    }
+    y += keys.length * 34 + 6;
+  }
+
+  /* ---- 技能书 ---- */
+  txt('技能书', pad, y + 8, Math.max(10, Math.round(W * 0.027)), '#c7b6ff', 'left', true);
+  y += 18;
+  var books = SHOP.books || {};
+  var bkeys = [];
+  for (var b in books){ if (books[b] > 0) bkeys.push(b); }
+  if (!bkeys.length){
+    txt('没有技能书 —— 商店可买', pad, y + 14, Math.max(9, Math.round(W * 0.024)), '#7d7396', 'left');
+  } else {
+    for (var bi = 0; bi < bkeys.length && bi < 5; bi++){
+      var sid = bkeys[bi];
+      var rowY2 = y + bi * 34;
+      if (rowY2 > H - 120) break;
+      rr(pad, rowY2, W - pad * 2, 30, 9);
+      ctx.fillStyle = 'rgba(199,182,255,.10)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(199,182,255,.45)'; ctx.stroke();
+      var hasIc = drawSkillIcon(sid, pad + 16, rowY2 + 15, 18);
+      txt("《" + skillName(sid) + "》 ×" + books[sid], pad + (hasIc ? 32 : 10), rowY2 + 20,
+          Math.max(10, Math.round(W * 0.025)), C.ink, "left", true);
+      var own = !!(selRat && (selRat.skills || []).some(function(x){ return x.id === sid; }));
+      var sameLine = selRat && selRat.line && selRat.line !== "none" &&
+        (((RULES && RULES.skillBooks) || {})[selRat.line] || []).indexOf(sid) >= 0;
+      var canLearn = !!(selRat && sameLine && !own);
+      var bw2 = 64, bx2 = W - pad - bw2 - 8;
+      rr(bx2, rowY2 + 4, bw2, 22, 11);
+      ctx.fillStyle = canLearn ? C.amber : "#241d2e"; ctx.fill();
+      txt(own ? "已学会" : (canLearn ? "学习" : "职业不符"), bx2 + bw2 / 2, rowY2 + 19,
+          Math.max(9, Math.round(W * 0.023)), canLearn ? "#241d2e" : "#7d7396", "center", true);
+      (function(sid2, ok){
+        shopHit(bx2, rowY2 + 4, bw2, 22, function(){
+          if (!ok){ sfx("invalid"); return; }
+          SHOP.books[sid2]--;
+          selRat.skills = selRat.skills || [];
+          selRat.skills.push({ id: sid2, lv: 1 });
+          pushLog("学会了《" + skillName(sid2) + "》");
+          rebuildUnitsIfShop(); shopSave(); sfx("pick");
+        });
+      })(sid, canLearn);
+    }
+  }
+}
+
 function drawBoxPage(){
   HITS = [];
   var pad = L.pad;
@@ -2524,8 +2623,8 @@ function drawShop(){
 
 
 
-  /* 顶部五个按钮一行对齐：队伍 / 商店 / 组装 / 盒 / 图鉴 */
-  var barN = 5, barGap = 6, barH2 = 26;
+  /* 顶部六个按钮一行对齐：队伍 / 商店 / 组装 / 盒 / 背包 / 图鉴 */
+  var barN = 6, barGap = 4, barH2 = 26;
   var barX = pad, barY = hY + 12;
   var barW = Math.floor((W - pad * 2 - barGap * (barN - 1)) / barN);
   var boxN2 = boxList().length;
@@ -2534,6 +2633,7 @@ function drawShop(){
     { label: '商店', kind: 'tab', key: 'shop' },
     { label: '组装', kind: 'page', page: 'fuse' },
     { label: boxN2 ? ('盒' + boxN2) : '盒', kind: 'page', page: 'box', hot: boxN2 > 0 },
+    { label: '背包', kind: 'page', page: 'bag' },
     { label: '图鉴', kind: 'page', page: 'codex' }
   ];
   for (var bi = 0; bi < barItems.length; bi++){
@@ -2556,6 +2656,8 @@ function drawShop(){
           SHOP.page = 'fuse'; FUSE.result = null; FUSE.main = -1; FUSE.sub = -1; sfx('tap');
         } else if (item.page === 'box'){
           SHOP.page = 'box'; sfx('tap');
+        } else if (item.page === 'bag'){
+          SHOP.page = 'bag'; sfx('tap');
         } else {
           SHOP.codex = true; sfx('tap');
         }
