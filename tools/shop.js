@@ -1045,11 +1045,11 @@ var GACHA_TAB = 'rat';                 /* 'rat' | 'item' */
 var GACHA_FLASH = { t0: 0, text: '', tier: 0 };
 
 function gachaBackBtn(pad){
-  var bw = 52, bh = 24, bx = W - pad - bw, by = 12;
+  var bw = 58, bh = 34, bx = W - pad - bw, by = 10;
   rr(bx, by, bw, bh, 12);
   ctx.fillStyle = C.panel2; ctx.fill();
   ctx.lineWidth = 1; ctx.strokeStyle = C.line; ctx.stroke();
-  txt('返回', bx + bw / 2, by + 16, Math.max(9, Math.round(W * 0.028)), C.ink, 'center', true);
+  txt('返回', bx + bw / 2, by + 22, Math.max(10, Math.round(W * 0.028)), C.ink, 'center', true);
   shopHit(bx, by, bw, bh, function(){
     SHOP.page = "";
     SHOP.codex = false;
@@ -2297,7 +2297,7 @@ function drawBagPage(){
     txt('没有存证 —— 商店 / 道具池可得', pad, y + 14, Math.max(9, Math.round(W * 0.024)), '#7d7396', 'left');
     y += 26;
   } else {
-    for (var gi = 0; gi < keys.length && gi < 4; gi++){
+    for (var gi = 0; gi < keys.length && gi < 6; gi++){
       var key = keys[gi], kp = key.split("-");
       var line = kp[0], gt = parseInt(kp[1], 10);
       var rowY = y + gi * 34;
@@ -2935,7 +2935,7 @@ function drawRatStats(x, y, w){
 
   /* ---- 第一行：标题 + 右侧三个按钮（等宽等距，不再挤在一起） ---- */
   var onField = SHOP.squad.indexOf(SHOP.sel) >= 0;
-  var btH = 22, btGap = 6, btW = 56;
+  var btH = 30, btGap = 8, btW = 58;
   var btY = y + 8;
   var btX3 = x + w - pad - btW;              /* 详情 */
   var btX2 = btX3 - btGap - btW;             /* 分解 */
@@ -2954,7 +2954,7 @@ function drawRatStats(x, y, w){
     ctx.lineWidth = 1;
     ctx.strokeStyle = enabled ? tone.line : '#332b45';
     ctx.stroke();
-    txt(label, bx + btW / 2, btY + 15, Math.max(8, Math.round(W * 0.023)),
+    txt(label, bx + btW / 2, btY + 20, Math.max(9, Math.round(W * 0.024)),
         enabled ? tone.text : '#7d7396', 'center', true);
     shopHit(bx, btY, btW, btH, onTap);
   }
