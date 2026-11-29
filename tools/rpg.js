@@ -864,7 +864,8 @@ function hurtFoe(foe, dmg, pierce, attacker, kind){
       floatText('暴击!', stageXOf(foe, true), stageYOf(foe, true) - 16, C.amber, true);
     }
   }
-  var left = Math.round(dmg * (R.buffDmgMul || 1) * multNow());   // 波间补给 + 倍率（B）
+  var left = Math.round(dmg * (R.buffDmgMul || 1) * multNow());
+  /* 受击反馈：闪白 + 后坐（下面扣血后统一触发） */   // 波间补给 + 倍率（B）
   if (foe.box > 0 && !pierce && kind !== 'mag'){   // 纸箱：只挡物理；魔法直接穿过
     foe.box--;
     /* 破箱即「急躁」：出手间隔 −13% */
@@ -881,6 +882,7 @@ function hurtFoe(foe, dmg, pierce, attacker, kind){
   R.kindSeen = kind;
   applyEmber(attacker, foe, performance.now());
   foe.flash = performance.now() + 180;
+  nudgeUnit(foe, 1);
   damageFloat(Math.round(left), stageXOf(foe, true), stageYOf(foe, true),
               kind === 'mag' ? 'mag' : (left >= 20 ? 'crit' : (pierce ? 'pierce' : 'hit')), left >= 10);
   juice(left >= 20 ? 'crit' : (left >= 10 ? 'hitBig' : 'hit'));
@@ -1362,6 +1364,13 @@ function loseTeam(){
   sfx('lose');
 }
 
+/* 受击后坐：往后退一点点再弹回来（配合闪白，打击感立起来） */
+function nudgeUnit(o, dir){
+  if (!o) return;
+  o.knockAt = performance.now() + 130;
+  o.knockDir = dir >= 0 ? 1 : -1;
+}
+
 function applyUnitDamage(u, dmg, pierce, kind){
   kind = kind || 'phys';
   var left = dmg;
@@ -1387,6 +1396,8 @@ function applyUnitDamage(u, dmg, pierce, kind){
   u.hp -= left;
   multBreak();                        /* 真掉血才衰减：护盾吃掉不算 */
   u.flash = performance.now() + 220;
+  nudgeUnit(u, -1);
+  if (left >= 10) R.hitstopUntil = Math.max(R.hitstopUntil || 0, performance.now() + 40);
   damageFloat(Math.round(left), stageXOf(u, false), stageYOf(u, false),
               left >= 12 ? 'crit' : 'hit', left >= 10);
   juice(left >= 12 ? 'hitBig' : 'hit');
@@ -3572,7 +3583,12 @@ function drawSnackGlyph(cx, cy, size, type){
 function drawUnitSprite(o, isFoe, now){
   var gy = unitY(o);                       /* 脚底就在地面上的 (x, y) */
   var s = STAGE2.sprite * depthScale(gy);  /* 越靠下（越近）越大 */
-  var x = unitX(o) + lungeDX(o, isFoe);
+  var knockDX = 0;
+  if (o.knockAt && now < o.knockAt){
+    var kp = (o.knockAt - now) / 130;           /* 1 → 0 */
+    knockDX = (o.knockDir || 1) * 4 * kp;
+  }
+  var x = unitX(o) + lungeDX(o, isFoe) + knockDX;
   var dead = !o.alive;
 
   /* 本体：优先用 Tessera 出的像素贴图（64×64，NEAREST）；
