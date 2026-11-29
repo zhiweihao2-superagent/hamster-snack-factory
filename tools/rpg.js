@@ -1601,7 +1601,9 @@ function walkTick(dtMs){
         targetX = isFoe ? Math.max(front + reach * 0.95, midX + 10)
                         : Math.min(front - reach * 0.95, midX - 10);
       } else {
-        targetX = isFoe ? front + reach * 0.52 : front - reach * 0.52;
+        /* 近战：贴到"两个精灵刚好挨着"的距离，看起来是真的在近身厮杀 */
+        var touch = STAGE2.sprite * 0.52;
+        targetX = isFoe ? front + touch : front - touch;
       }
     }
     if (isFoe) targetX = Math.max(targetX, midX + 6);
@@ -3285,6 +3287,31 @@ function hopLift(o, now){
   return (Math.floor(now / 150) % 2 === 0) ? 3 : 0;
 }
 
+/* 把精灵画成纯白剪影再叠上去：受击闪光的通用做法（不画光斑，整只闪） */
+var TINT_CV = null, TINT_CTX = null, TINT_KEY = "";
+function tintSprite(img, x, gy, s, alpha){
+  try {
+    var key = img.src ? (img.src.length + ":" + s) : ("n" + s);
+    if (!TINT_CV){ TINT_CV = document.createElement("canvas"); TINT_CTX = TINT_CV.getContext("2d"); }
+    if (TINT_CV.width !== s || TINT_CV.height !== s){ TINT_CV.width = s; TINT_CV.height = s; TINT_KEY = ""; }
+    if (TINT_KEY !== key){
+      TINT_CTX.clearRect(0, 0, s, s);
+      TINT_CTX.imageSmoothingEnabled = false;
+      TINT_CTX.drawImage(img, 0, 0, s, s);
+      TINT_CTX.globalCompositeOperation = "source-in";
+      TINT_CTX.fillStyle = "#ffffff";
+      TINT_CTX.fillRect(0, 0, s, s);
+      TINT_CTX.globalCompositeOperation = "source-over";
+      TINT_KEY = key;
+    }
+    ctx.save();
+    ctx.globalAlpha = Math.min(0.72, alpha * 0.72);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(TINT_CV, Math.round(x - s / 2), Math.round(gy - s), s, s);
+    ctx.restore();
+  } catch (e) {}
+}
+
 function drawArtImage(img, x, gy, s, dead){
   ctx.save();
   if (dead) ctx.globalAlpha = 0.32;
@@ -3559,19 +3586,11 @@ function drawUnitSprite(o, isFoe, now){
   /* 纸箱鼠还没被破箱时，头上顶个纸箱（贴图统一后靠这几笔保住识别度） */
   if (isFoe && o.type === 'crate' && o.box > 0 && !dead) drawCrateTag(x, gy, s);
 
-  /* 受击闪白：被打的那一刻整只闪一下（敌我通用） */
-  var hitFlash = (o.flash && now < o.flash) ? (1 - (o.flash - now) / 240) : 0;
-  if (hitFlash > 0.02 && !dead && art){
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = Math.min(0.55, hitFlash * 0.7);
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.ellipse(x, gyDraw - s * 0.42, s * 0.34, s * 0.46, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+  /* 受击闪白：整只剪影变白（敌我通用，0.12 秒） */
+  if (art && !dead){
+    var fm = (o.flash && now < o.flash) ? Math.max(0, (o.flash - now) / 240) : 0;
+    if (fm > 0.01) tintSprite(art, x, gyDraw, s, fm);
   }
-
   /* 头顶：血条 + 出手/充能条（保持矢量清晰，不做像素化） */
   var bw = Math.max(24, Math.round(s * 0.72));
   var bx = x - bw / 2, by = gy - s * 0.86 - 4;
