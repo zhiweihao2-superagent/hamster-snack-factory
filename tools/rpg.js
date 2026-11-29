@@ -1641,6 +1641,12 @@ function walkTick(dtMs){
     }
 
     var laneY = laneYOf(o, isFoe, f);
+    /* 近战/中距：目标是活的就贴到它那一行（贴身后才真的"面对面"） */
+    var engageTgt = (o.range === "far") ? null : targetOf(o, isFoe);
+    if (engageTgt){
+      var wob = ((o.slot || 0) % 2 === 0) ? -5 : 5;
+      laneY = clamp(unitY(engageTgt) + wob, f.top + 8, f.bottom - 2);
+    }
     var dx = targetX - o.x;
     var dy = laneY - o.y;
     var movedX = Math.abs(dx) > 1.5 ? clamp(dx, -step, step) : 0;
