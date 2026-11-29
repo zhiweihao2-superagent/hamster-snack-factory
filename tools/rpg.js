@@ -3541,17 +3541,21 @@ function drawUnitSprite(o, isFoe, now){
   var bw = Math.max(24, Math.round(s * 0.72));
   var bx = x - bw / 2, by = gy - s * 0.86 - 4;
   bar(bx, by, bw, 3, o.hp / Math.max(1, o.hpMax), isFoe ? '#d96d55' : '#79c98a', 'rgba(0,0,0,.6)');
+  /* 盾条：画在生命条正上方（蓝，只有 >0 才画） */
+  if (!isFoe && (o.shield || 0) > 0.01){
+    bar(bx, by - 6, bw, 3, (o.shield || 0) / Math.max(1, o.shieldMax || 1), '#9fc6ff', 'rgba(0,0,0,.6)');
+  }
   /* 技能能量条（紫）：满 = 额外放一次技能 */
   if (!isFoe && (o.skillEng || 0) > 0.5){
     bar(bx, by + 5, bw, 2, (o.skillEng || 0) / 100, '#c7b6ff', 'rgba(0,0,0,.55)');
   }
   if (isFoe){
     var ratio = CFG.realtime ? (o.timerMs / Math.max(1, o.chargeMs)) : (o.charge / Math.max(1, o.chargeMax));
-    bar(bx, by + 4, bw, 2, ratio, ratio > 0.72 ? '#ff8a5c' : '#e8ac50', 'rgba(0,0,0,.6)');
+    bar(bx, by + 9, bw, 2, ratio, ratio > 0.72 ? '#ff8a5c' : '#e8ac50', 'rgba(0,0,0,.6)');
   } else if (o.atkMs){
-    bar(bx, by + 4, bw, 2, o.timerMs / Math.max(1, o.atkMs), 'rgba(255,255,255,.5)', 'rgba(0,0,0,.6)');
+    bar(bx, by + 9, bw, 2, o.timerMs / Math.max(1, o.atkMs), 'rgba(255,255,255,.5)', 'rgba(0,0,0,.6)');
   } else if (o.need){
-    bar(bx, by + 4, bw, 2, o.charge / o.need, o.empowered ? '#e8ac50' : '#c7b6ff', 'rgba(0,0,0,.6)');
+    bar(bx, by + 9, bw, 2, o.charge / o.need, o.empowered ? '#e8ac50' : '#c7b6ff', 'rgba(0,0,0,.6)');
   }
 
   /* 强化就绪：脚下一圈光 */
@@ -3578,7 +3582,7 @@ function drawUnitSprite(o, isFoe, now){
       }
     }
   }
-  if (!isFoe) drawTalentBadges(o, x, by - 2);
+  if (!isFoe) drawTalentBadges(o, x, by - 18);
   drawBuffIcons(o, x, by + 8, now);
   if (isFoe && o.elite) drawEliteMark(x, gy, s, now);
   if (isFoe && o.fuseAt) drawFuse(x, gy, s, o.fuseAt, now);
