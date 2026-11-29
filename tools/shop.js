@@ -1519,7 +1519,7 @@ function drawRatDetail(){
           "缺书", false, null, "");
         yy1 += 38;
       }
-      txt("技能书可在补给站 / 背包买到", pad, yy1 + 2,
+      txt("技能书可在补给站 / 背包买到", pad, Math.min(yy1 + 16, H - 168),
           Math.max(10, Math.round(W * 0.023)), "#8f86a6", "left");
     }
 
