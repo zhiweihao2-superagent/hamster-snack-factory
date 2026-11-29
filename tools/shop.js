@@ -1427,112 +1427,180 @@ function drawRatDetail(){
     txt("洗练 " + REROLL_COST + " 碎片 · 概率 Ⅰ62% / Ⅱ30% / Ⅲ8%", pad, sy + 3 * (slotH + 8) + 6,
         Math.max(8, Math.round(W * 0.022)), "#8f86a6", "left");
   } else if ((SHOP.detailTab | 0) === 1){
+    /* ---------- 技能：已学会 / 可学习(有书) / 缺书 ---------- */
     var roman2 = ["Ⅰ", "Ⅱ", "Ⅲ"];
-    var sk = rat.skills || [];
-    if (!sk.length){
-      txt("还没有技能 —— 抽卡有概率携带（物理 / 魔法 / 增益），组装可以继续堆",
-          W / 2, cy0 + 40, Math.max(10, Math.round(W * 0.026)), C.muted, "center");
-    } else {
-      var rowH = 40, roman2 = ["Ⅰ", "Ⅱ", "Ⅲ"];
-      for (var k2 = 0; k2 < sk.length && cy0 + k2 * rowH < H - 160; k2++){
-        var one = sk[k2];
-        var d2 = skillDefs()[one.id] || {};
-        var yy = cy0 + k2 * rowH;
-        rr(pad, yy, W - pad * 2, rowH - 6, 9);
-        ctx.fillStyle = "rgba(255,255,255,.03)"; ctx.fill();
-        var col = d2.kind === "mag" ? "#8fb8ff" : (d2.kind === "buff" ? "#79c98a" : "#ffb37a");
-        ctx.strokeStyle = col; ctx.globalAlpha = 0.35; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1;
-        var hasIc2 = drawSkillIcon(one.id, pad + 18, yy + 17, 18);
-        txt((d2.name || one.id) + " " + (roman2[(one.lv || 1) - 1] || ""),
-            pad + (hasIc2 ? 38 : 10), yy + 16, Math.max(10, Math.round(W * 0.027)), col, "left", true);
-        var tg = (d2.targets || [1,1,1])[(one.lv || 1) - 1] || 1;
-        var cd = Math.round(((d2.cd || [0,0,0])[(one.lv || 1) - 1] || 0) / 1000);
-        txt(skillKindLabel(d2.kind) + " · " + tg + " 目标 · " + cd + "s",
-            pad + (hasIc2 ? 34 : 10), yy + 29, Math.max(8, Math.round(W * 0.022)), C.muted, "left");
-        txt(d2.desc || "", W - pad - 10, yy + 22, Math.max(8, Math.round(W * 0.021)), "#8f86a6", "right");
-      }
+    var known = rat.skills || [];
+    var pool = (((RULES && RULES.skillBooks) || {})[rat.line] || []);
+    var books = SHOP.books || {};
+    var knownIds = {};
+    for (var kk = 0; kk < known.length; kk++) knownIds[known[kk].id] = 1;
+    var learnOk = [], learnNo = [];
+    for (var pp = 0; pp < pool.length; pp++){
+      var sid0 = pool[pp];
+      if (knownIds[sid0]) continue;
+      if ((books[sid0] | 0) > 0) learnOk.push(sid0); else learnNo.push(sid0);
     }
-    /* ---- 技能书：只能学本职业的，跨职业不给学 ---- */
-    var cy2 = cy0 + Math.min(sk.length, 6) * 40 + 6;
-    var pool = ((RULES && RULES.skillBooks) || {})[rat.line] || [];
-    var known = {};
-    for (var kk = 0; kk < sk.length; kk++) known[sk[kk].id] = 1;
-    var learn = [];
-    for (var pp = 0; pp < pool.length; pp++){ if (!known[pool[pp]]) learn.push(pool[pp]); }
-    if (rat.line === "none"){
-      txt("白板仓鼠没有职业，先用转职证转职，才能学技能书", W / 2, cy2 + 16,
-          Math.max(9, Math.round(W * 0.024)), "#8f86a6", "center");
-    } else if (!learn.length){
-      txt("本职业的技能都学会了", W / 2, cy2 + 16, Math.max(9, Math.round(W * 0.024)), "#8f86a6", "center");
-    } else {
-      txt("技能书 · " + (LINE_NAME[rat.line] || rat.line) + "专属", pad, cy2,
-          Math.max(9, Math.round(W * 0.024)), C.muted, "left", true);
-      for (var lb = 0; lb < learn.length && lb < 3; lb++){
-        var sid2 = learn[lb], d4 = skillDefs()[sid2] || {};
-        var brow = cy2 + 10 + lb * 34;
-        if (brow > H - 210) break;
-        rr(pad, brow, W - pad * 2, 30, 9);
-        ctx.fillStyle = "rgba(199,182,255,.12)"; ctx.fill();
-        ctx.lineWidth = 1; ctx.strokeStyle = "rgba(199,182,255,.5)"; ctx.stroke();
-        var hasIc4 = drawSkillIcon(sid2, pad + 17, brow + 15, 16);
-        txt((d4.name || sid2) + " " + (roman2[0]), pad + (hasIc4 ? 34 : 10), brow + 19,
-            Math.max(10, Math.round(W * 0.025)), "#c7b6ff", "left", true);
-        var haveN = (SHOP.books && SHOP.books[sid2]) | 0;
-        var canLearn = haveN > 0;
-        var bw4 = 58, bx4 = W - pad - bw4 - 8;
-        rr(bx4, brow + 4, bw4, 22, 11);
-        ctx.fillStyle = canLearn ? C.amber : "#241d2e"; ctx.fill();
-        txt(canLearn ? ("学习 ×" + haveN) : "缺技能书", bx4 + bw4 / 2, brow + 19,
-            Math.max(9, Math.round(W * 0.023)), canLearn ? "#241d2e" : "#7d7396", "center", true);
-        (function(sid3, can3){
-          shopHit(bx4, brow + 4, bw4, 22, function(){
-            if (!can3){ sfx("invalid"); return; }
-            if (!SHOP.books[sid3]){ sfx("invalid"); return; }
-            SHOP.books[sid3]--;
-            rat.skills = rat.skills || [];
-            rat.skills.push({ id: sid3, lv: 1 });
-            pushLog("学会了《" + skillName(sid3) + "》");
-            shopSave(); rebuildUnitsIfShop(); sfx("pick");
-          });
-        })(sid2, canLearn);
+
+    /* 顶部：这一页的"我有什么" */
+    var bookCount = 0;
+    for (var bk in books) bookCount += (books[bk] | 0);
+    txt("已学 " + known.length + " · 可学 " + learnOk.length + " · 背包书 " + bookCount + " 本",
+        pad, cy0 + 2, Math.max(9, Math.round(W * 0.024)), C.muted, "left");
+
+    var yy1 = cy0 + 26;
+    function secTitle(label, color, yAt){
+      txt(label, pad, yAt, Math.max(10, Math.round(W * 0.026)), color, "left", true);
+    }
+    function skillRow(sid, yAt, tone, rightLabel, rightOn, onTap, sub){
+      rr(pad, yAt, W - pad * 2, 34, 9);
+      ctx.fillStyle = tone.bg; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = tone.line; ctx.stroke();
+      var hasIc = drawSkillIcon(sid, pad + 18, yAt + 17, 20);
+      var d0 = skillDefs()[sid] || {};
+      txt((d0.name || sid) + (sub || ""), pad + (hasIc ? 34 : 10), yAt + 21,
+          Math.max(10, Math.round(W * 0.026)), tone.text, "left", true);
+      if (rightLabel){
+        var bw0 = 66, bx0 = W - pad - bw0 - 6;
+        rr(bx0, yAt + 6, bw0, 22, 11);
+        ctx.fillStyle = rightOn ? C.amber : "#241d2e"; ctx.fill();
+        txt(rightLabel, bx0 + bw0 / 2, yAt + 21, Math.max(9, Math.round(W * 0.023)),
+            rightOn ? "#241d2e" : "#7d7396", "center", true);
+        if (onTap) shopHit(bx0, yAt + 6, bw0, 22, onTap);
       }
     }
 
-  } else if ((SHOP.detailTab | 0) === 2){
-    var opts = gearOptionsFor(rat);
-    txt("背包共 " + gearCountAll() + " 张证", pad, cy0 + 4,
-        Math.max(9, Math.round(W * 0.024)), C.muted, "left");
-    if (!opts.length){
-      txt(rat.tier >= 4 ? "已经满阶，用不上了" : "没有能用的证 —— 抽奖页道具池 / 补给站可获得",
-          W / 2, cy0 + 48, Math.max(10, Math.round(W * 0.024)), C.muted, "center");
+    secTitle("已学会 " + known.length, C.ink, yy1 + 4);
+    yy1 += 22;
+    if (!known.length){
+      txt("还没有技能 —— 抽卡有概率携带 / 用技能书学", pad, yy1 + 14,
+          Math.max(9, Math.round(W * 0.023)), "#7d7396", "left");
+      yy1 += 26;
     } else {
-      for (var g2 = 0; g2 < opts.length && g2 < 4; g2++){
-        var o2 = opts[g2];
-        var by2 = cy0 + 20 + g2 * 34;
-        rr(pad, by2, W - pad * 2, 30, 15);
-        ctx.fillStyle = "rgba(232,172,80,.16)"; ctx.fill();
-        ctx.strokeStyle = "rgba(232,172,80,.6)"; ctx.lineWidth = 1; ctx.stroke();
-        /* 证书图标（青/银/金/深红）：cert-<阶-1> */
-        var cImg = (typeof artFromMap === "function") ? artFromMap(unitArtMap(), ["cert-" + (o2.tier - 1)]) : null;
-        if (cImg){
-          ctx.save(); ctx.imageSmoothingEnabled = true;
-          ctx.drawImage(cImg, pad + 4, by2 + 3, 24, 24);
-          ctx.restore();
-        }
-        txt("使用 " + (LINE_NAME[o2.line] || o2.line) + (TIER_LABEL[o2.tier] || "") + "证 ×" + o2.count,
-            pad + (cImg ? 32 : 10), by2 + 20, Math.max(10, Math.round(W * 0.026)), "#ffd98a", "left", true);
-        txt("→ " + (LINE_NAME[o2.line] || o2.line) + " · " + (TIER_LABEL[o2.tier] || ""),
-            W - pad - 10, by2 + 20, Math.max(9, Math.round(W * 0.023)), C.muted, "right");
-        (function(key){
-          shopHit(pad, by2, W - pad * 2, 30, function(){
-            if (gearUse(idx, key)) floatText("转职成功", W / 2, Math.round(H * 0.30), "#ffd98a", true);
+      for (var k2 = 0; k2 < known.length && yy1 < H - 220; k2++){
+        var d2 = skillDefs()[known[k2].id] || {};
+        var tg = (d2.targets || [1,1,1])[(known[k2].lv || 1) - 1] || 1;
+        skillRow(known[k2].id, yy1,
+          { bg: "rgba(255,255,255,.04)", line: "rgba(255,255,255,.10)", text: C.ink },
+          null, false, null, " " + roman2[(known[k2].lv || 1) - 1]);
+        yy1 += 38;
+      }
+    }
+
+    if (rat.line === "none"){
+      yy1 += 4;
+      txt("白板仓鼠没有职业 —— 先转职，才能学技能书", pad, yy1 + 12,
+          Math.max(9, Math.round(W * 0.023)), "#8f86a6", "left");
+    } else if (learnOk.length){
+      secTitle("可学习（背包里有书）", "#ffd98a", yy1 + 10);
+      yy1 += 22;
+      for (var lo = 0; lo < learnOk.length && yy1 < H - 200; lo++){
+        var sid1 = learnOk[lo];
+        (function(sidX){
+          skillRow(sidX, yy1,
+            { bg: "rgba(232,172,80,.14)", line: "rgba(232,172,80,.6)", text: "#ffd98a" },
+            "学习 ×" + (SHOP.books[sidX] | 0), true, function(){
+              if ((SHOP.books[sidX] | 0) <= 0){ sfx("invalid"); return; }
+              SHOP.books[sidX]--;
+              rat.skills = rat.skills || [];
+              rat.skills.push({ id: sidX, lv: 1 });
+              pushLog("学会了《" + skillName(sidX) + "》");
+              rebuildUnitsIfShop(); shopSave(); sfx("pick");
+            }, "");
+        })(sid1);
+        yy1 += 38;
+      }
+    }
+    if (learnNo.length && yy1 < H - 160){
+      secTitle("缺技能书", C.muted, yy1 + 8);
+      yy1 += 24;
+      for (var ln = 0; ln < learnNo.length && yy1 < H - 180; ln++){
+        skillRow(learnNo[ln], yy1,
+          { bg: "rgba(255,255,255,.02)", line: "rgba(255,255,255,.08)", text: "#7d7396" },
+          "缺书", false, null, "");
+        yy1 += 38;
+      }
+      txt("技能书可在补给站 / 背包买到", pad, yy1 + 2,
+          Math.max(8, Math.round(W * 0.021)), "#8f86a6", "left");
+    }
+
+  } else if ((SHOP.detailTab | 0) === 2){
+    /* ---------- 转职证：分成「能用 / 不能用+原因」 ---------- */
+    var g = gearList();
+    var usable = [], useless = [];
+    var curTier = rat.tier || 1, curLine = rat.line || "none";
+    for (var key in g){
+      var n0 = g[key] | 0;
+      if (n0 <= 0) continue;
+      var kp = key.split("-"), gl = kp[0], gt = parseInt(kp[1], 10);
+      var okLine = (curLine === "none") ? true : (curLine === gl);
+      var okTier = (gt === curTier + 1);
+      var item = { key: key, line: gl, tier: gt, count: n0 };
+      if (okLine && okTier) usable.push(item);
+      else {
+        item.why = (curTier >= 4) ? "已满阶" : (!okLine ? "线路不符" : "阶数不对（要 " + (curTier + 1) + " 阶证）");
+        useless.push(item);
+      }
+    }
+    txt("背包证 " + gearCountAll() + " 张 · 这只鼠可用 " + usable.length + " 种",
+        pad, cy0 + 2, Math.max(9, Math.round(W * 0.024)), C.muted, "left");
+    txt("当前：" + (LINE_NAME[curLine] || "白板") + " " + (TIER_LABEL[curTier] || ""),
+        W - pad, cy0 + 2, Math.max(9, Math.round(W * 0.024)), "#ffd98a", "right");
+
+    var cy1 = cy0 + 28;
+    function certRow(it, yAt, canUse){
+      rr(pad, yAt, W - pad * 2, 36, 9);
+      ctx.fillStyle = canUse ? "rgba(232,172,80,.16)" : "rgba(255,255,255,.02)"; ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = canUse ? "rgba(232,172,80,.65)" : "rgba(255,255,255,.08)"; ctx.stroke();
+      var cImg = (typeof artFromMap === "function") ? artFromMap(unitArtMap(), ["cert-" + (it.tier - 1)]) : null;
+      if (cImg){
+        ctx.save(); ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(cImg, pad + 5, yAt + 5, 26, 26);
+        ctx.restore();
+      }
+      txt((LINE_NAME[it.line] || it.line) + (TIER_LABEL[it.tier] || "") + "证 ×" + it.count,
+          pad + (cImg ? 38 : 12), yAt + 22, Math.max(10, Math.round(W * 0.026)),
+          canUse ? "#ffd98a" : "#7d7396", "left", true);
+      if (canUse){
+        var bw1 = 62, bx1 = W - pad - bw1 - 6;
+        rr(bx1, yAt + 7, bw1, 22, 11);
+        ctx.fillStyle = C.amber; ctx.fill();
+        txt("使用", bx1 + bw1 / 2, yAt + 22, Math.max(9, Math.round(W * 0.024)), "#241d2e", "center", true);
+      } else {
+        txt(it.why || "不可用", W - pad - 10, yAt + 22, Math.max(8, Math.round(W * 0.021)), "#7d7396", "right");
+      }
+    }
+
+    txt("可用于这只鼠", pad, cy1, Math.max(10, Math.round(W * 0.026)), "#ffd98a", "left", true);
+    cy1 += 24;
+    if (!usable.length){
+      txt(curTier >= 4 ? "已经满阶，用不上了" : "没有能用的证 —— 道具池 / 商店可获得",
+          pad, cy1 + 14, Math.max(9, Math.round(W * 0.023)), "#7d7396", "left");
+      cy1 += 30;
+    } else {
+      for (var u0 = 0; u0 < usable.length && cy1 < H - 200; u0++){
+        (function(it0){
+          certRow(it0, cy1, true);
+          shopHit(pad, cy1, W - pad * 2, 36, function(){
+            if (gearUse(idx, it0.key)) floatText("转职成功", W / 2, Math.round(H * 0.30), "#ffd98a", true);
             else sfx("invalid");
           });
-        })(o2.key);
+        })(usable[u0]);
+        cy1 += 40;
       }
-      txt("转职有 30% 概率随机失去 1 个技能", pad, cy0 + 20 + Math.min(4, opts.length) * 34 + 6,
-          Math.max(8, Math.round(W * 0.022)), "#8f86a6", "left");
     }
+
+    if (useless.length && cy1 < H - 170){
+      txt("背包里其它证（用不上）", C.muted, cy1 + 4, Math.max(9, Math.round(W * 0.024)), C.muted, "left", true);
+      cy1 += 24;
+      for (var v0 = 0; v0 < useless.length && cy1 < H - 190; v0++){
+        certRow(useless[v0], cy1, false);
+        cy1 += 40;
+      }
+    }
+    txt("转职有 30% 概率随机失去 1 个技能", pad, Math.min(cy1 + 4, H - 150),
+        Math.max(8, Math.round(W * 0.021)), "#8f86a6", "left");
+
   } else {
     var rpR = 54;
     drawRatRadar(W / 2, cy0 + 92, rpR, rat);
