@@ -1473,7 +1473,7 @@ function drawRatDetail(){
     yy1 += 22;
     if (!known.length){
       txt("还没有技能 —— 抽卡有概率携带 / 用技能书学", pad, yy1 + 14,
-          Math.max(9, Math.round(W * 0.023)), "#7d7396", "left");
+          Math.max(10, Math.round(W * 0.023)), "#8f86a6", "left");
       yy1 += 26;
     } else {
       for (var k2 = 0; k2 < known.length && yy1 < H - 220; k2++){
@@ -1520,7 +1520,7 @@ function drawRatDetail(){
         yy1 += 38;
       }
       txt("技能书可在补给站 / 背包买到", pad, yy1 + 2,
-          Math.max(8, Math.round(W * 0.021)), "#8f86a6", "left");
+          Math.max(10, Math.round(W * 0.023)), "#8f86a6", "left");
     }
 
   } else if ((SHOP.detailTab | 0) === 2){
@@ -1575,7 +1575,7 @@ function drawRatDetail(){
     cy1 += 24;
     if (!usable.length){
       txt(curTier >= 4 ? "已经满阶，用不上了" : "没有能用的证 —— 道具池 / 商店可获得",
-          pad, cy1 + 14, Math.max(9, Math.round(W * 0.023)), "#7d7396", "left");
+          pad, cy1 + 14, Math.max(10, Math.round(W * 0.023)), "#8f86a6", "left");
       cy1 += 30;
     } else {
       for (var u0 = 0; u0 < usable.length && cy1 < H - 200; u0++){
@@ -1598,8 +1598,8 @@ function drawRatDetail(){
         cy1 += 40;
       }
     }
-    txt("转职有 30% 概率随机失去 1 个技能", pad, Math.min(cy1 + 4, H - 150),
-        Math.max(8, Math.round(W * 0.021)), "#8f86a6", "left");
+    txt("转职有 30% 概率随机失去 1 个技能", pad, Math.min(cy1 + 12, H - 148),
+        Math.max(10, Math.round(W * 0.023)), "#8f86a6", "left");
 
   } else {
     var rpR = 54;
@@ -1640,7 +1640,7 @@ function drawRatDetail(){
     if (gain > 0){ SHOP.page = ""; floatText("碎片 +" + gain, W / 2, Math.round(H * 0.4), "#c7b6ff", true); }
   });
   txt("双击仓鼠卡也能进这里 · 四个页签看不同信息", W / 2, H - 44,
-      Math.max(8, Math.round(W * 0.021)), "#7d7396", "center");
+      Math.max(10, Math.round(W * 0.023)), "#8f86a6", "center");
 }
 
 /* 取某只鼠的像素贴图（没有就返回 null） */
@@ -3110,7 +3110,7 @@ function drawRatCard(x, y, w, h, idx){
   /* 职业 + 阶 + 一句描述 */
   var subFs = Math.max(8, Math.round(W * 0.022));
   txt(ratLineLabel(rat) + " · " + (CLASS_DESC[rat.line || "none"] || ""),
-      x + 10, y + headS + 18, Math.max(8, Math.round(W * 0.021)), C.muted, "left");
+      x + 10, y + headS + 18, Math.max(10, Math.round(W * 0.023)), C.muted, "left");
 
   /* 天赋行 */
   var ts = rat.talents || [];
@@ -3146,7 +3146,7 @@ function drawRatCard(x, y, w, h, idx){
     }
     if (sk.length > maxLines){
       txt("+" + (sk.length - maxLines) + " 个技能（进详情看全部）", x + 10, sy + maxLines * lineH,
-          Math.max(8, Math.round(W * 0.021)), "#8f86a6", "left");
+          Math.max(10, Math.round(W * 0.023)), "#8f86a6", "left");
     }
   }
 
