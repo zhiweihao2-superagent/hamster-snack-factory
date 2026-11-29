@@ -544,7 +544,9 @@ function foeMake(type, tier, elite){
     hp: Math.round(def.hp * hpMul), hpMax: Math.round(def.hp * hpMul),
     charge: 0, chargeMax: def.charge || 3, atk: Math.round((def.atk || 8) * atkMul * 10) / 10,
     chargeMs: Math.round(chargeMs * chargeMul), timerMs: 0,
-    skillAt: 0,   /* 下一次可放技能的绝对时间 */
+    skillAt: 0,
+    skills: rollFoeSkills(),   /* 和我们共用技能表，随机 0–3 个 */
+    superRat: 0,
     pierce: !!def.pierce, box: def.box || 0, boss: !!def.boss,
     steal: (def.steal || 0) + (mod.stealBonus || 0),
     range: def.range || 'melee',
@@ -552,6 +554,12 @@ function foeMake(type, tier, elite){
     dx: 0, windup: 0,
     flash: 0, alive: true, slot: 0
   };
+}
+
+/* 生成后统一标记超级老鼠（3 个技能） */
+function markSuperFoes(){
+  for (var i = 0; i < R.enemies.length; i++) markSuperRat(R.enemies[i]);
+  for (var j = 0; j < R.queue.length; j++) markSuperRat(R.queue[j]);
 }
 
 function spawnWave(idx){
@@ -572,6 +580,7 @@ function spawnWave(idx){
     var wantElite = eliteWave && !eliteTaken && i === list.length - 1;
     if (wantElite) eliteTaken = true;
     var foe = foeMake(list[i].type, undefined, wantElite);
+    markSuperRat(foe);
     if (wantElite && foe){
       foe.elite = 1;
       pushLog('精英 ' + foe.name + ' 登场');
@@ -1410,15 +1419,46 @@ function applyUnitDamage(u, dmg, pierce, kind){
   }
 }
 
-/* 敌方技能：每种鼠一个主动技，按 cdMs 触发（打出来的伤害/效果都比普攻狠一档） */
-var FOE_SKILLS = {
-  crate: { id: 'boxslam', name: '箱压',   cdMs: 9000,  dmgMul: 1.6, fx: 'hit',  tip: '单体重击' },
-  shell: { id: 'pierce',  name: '破甲弹', cdMs: 8000,  dmgMul: 1.5, pierce: 1, fx: 'lance', tip: '无视护盾' },
-  glue:  { id: 'gluejet', name: '黏胶喷射', cdMs: 10000, slow: 0.35, slowMs: 4000, fx: 'frost', tip: '我方减速' },
-  thief: { id: 'snatch',  name: '顺手牵羊', cdMs: 7000,  steal: 3, fx: 'chain', tip: '偷走盘面' },
-  boss:  { id: 'overload',name: '过载轰炸', cdMs: 11000, dmgMul: 0.7, aoe: 1, fx: 'boom', tip: '全队受击' },
-  blast: { id: 'fuse',    name: '引信点燃', cdMs: 14000, fuse: 1, fx: 'boom', tip: '血量低时自爆' }
+/* ---------- 敌方技能：和我们共用同一张技能表，随机组合 ----------
+   组合规则（越稀越强）：
+     0 个技能   —— 30%
+     1 个技能   —— 45%
+     2 个技能   —— 20%
+     3 个技能   —— 5%（"超级老鼠"，技能等级也偏 Ⅱ/Ⅲ）
+   单个技能的等级：普通 Ⅰ/Ⅱ 居多，超级老鼠会滚出 Ⅲ 级 */
+var FOE_SKILL_FX = {
+  chongya: 'hit', qiexiao: 'hit', chuanjia: 'lance', duantou: 'hit',
+  huoqiu: 'fireball', bingshuang: 'frost', shandian: 'chain',
+  huangyou: 'heal', jiaban: 'chain', xingyun: 'heal', tangfen: 'heal'
 };
+function rollFoeSkills(superBias){
+  var table = skillTable();
+  var ids = Object.keys(table || {});
+  if (!ids.length) return [];
+  var r = Math.random();
+  var n = r < 0.30 ? 0 : (r < 0.75 ? 1 : (r < 0.95 ? 2 : 3));
+  var outSk = [];
+  var pool = ids.slice();
+  for (var i = 0; i < n && pool.length; i++){
+    var k = Math.floor(Math.random() * pool.length);
+    var id = pool.splice(k, 1)[0];
+    var lvRoll = Math.random();
+    var lv = lvRoll < 0.55 ? 1 : (lvRoll < 0.88 ? 2 : 3);
+    if (n >= 2 && superBias !== false && lv < 2) lv = 2;   /* 多技能的敌人等级更高 */
+    outSk.push({ id: id, lv: lv, readyAt: 0 });
+  }
+  return outSk;
+}
+
+/* 3 个技能 = 超级老鼠：名字后面挂个 ★，血攻也小幅补强 */
+function markSuperRat(foe){
+  if (!foe || !foe.skills) return;
+  foe.superRat = foe.skills.length >= 3 ? 1 : 0;
+  if (foe.superRat){
+    foe.name = (foe.name || '') + ' ★';
+    foe.hp = Math.round(foe.hp * 1.15); foe.hpMax = Math.round(foe.hpMax * 1.15);
+  }
+}
 
 function foeAct(foe){
   foe.charge = 0;
@@ -1426,53 +1466,78 @@ function foeAct(foe){
   foe.actFlash = performance.now() + 260;
   foe.animStrike = performance.now();   /* 出手帧 */
   var now = performance.now();
-  var sk = FOE_SKILLS[foe.type];
-  if (sk){
-    if (!foe.skillAt) foe.skillAt = now + sk.cdMs * 0.8;
-    if (now >= foe.skillAt){
-      foe.skillAt = now + sk.cdMs;
-      castFoeSkill(foe, sk, now);
-      sfx(foe.atk > 0 ? 'invalid' : 'reshuffle');
-      return;
-    }
+  /* 优先放技能：每个技能各自冷却（和我们共用技能表） */
+  var list = foe.skills || [];
+  for (var i = 0; i < list.length; i++){
+    var sk = list[i];
+    var def = skillTable()[sk.id];
+    if (!def) continue;
+    if (!sk.readyAt) sk.readyAt = now + 6000 + Math.random() * 4000;
+    if (now < sk.readyAt) continue;
+    var lv = Math.max(1, Math.min(3, sk.lv || 1));
+    var cd = (def.cd && def.cd[lv - 1]) ? def.cd[lv - 1] : 8000;
+    sk.readyAt = now + cd;
+    foeCastSkill(foe, sk, def, lv, now);
+    sfx('invalid');
+    return;
   }
+  /* 普攻：远程先发一颗子弹/法术，打到了再结算 */
+  shootFoeAttack(foe, now);
   if (foe.atk > 0) hurtTeam(foe.atk, foe.pierce);
   if (foe.steal > 0) stealCells(foe.steal, foe);
   sfx(foe.atk > 0 ? 'invalid' : 'reshuffle');
 }
 
-/* 敌人放技能：伤害按 dmgMul 放大，附带各自的效果 + 头顶技能名 */
-function castFoeSkill(foe, sk, now){
-  var fx = stageXOf(foe, true), fy = stageYOf(foe, true);
-  floatText(sk.name, fx, fy - 22, '#ff8a5c', true);
-  if (sk.fx) spawnFx(sk.fx, fx, fy + 10, { flip: true });
-  if (sk.aoe){
-    var list = aliveUnits();
-    for (var i = 0; i < list.length; i++){
-      applyUnitDamage(list[i], Math.round(foe.atk * (sk.dmgMul || 1)), sk.pierce ? 1 : 0);
-    }
-    R.hitstopUntil = Math.max(R.hitstopUntil || 0, now + 60);
-    return;
-  }
-  if (sk.dmgMul){
-    var tgt = weakestAlly() || aliveUnits()[0];
-    if (tgt) applyUnitDamage(tgt, Math.round(foe.atk * sk.dmgMul), sk.pierce ? 1 : 0);
-  }
-  if (sk.slow){
-    var us = aliveUnits();
-    for (var k = 0; k < us.length; k++){
-      if (us[k].tank) continue;
-      us[k].slowAtkUntil = now + (sk.slowMs || 3000);
-      us[k].slowAtkPct = sk.slow;
-    }
-  }
-  if (sk.steal) stealCells(sk.steal, foe);
-  if (sk.fuse && !foe.fuseAt){
-    foe.fuseAt = now + 900;
-    pushLog(foe.name + ' 点燃了引信！');
-  }
+/* 远程敌人的普攻表现：从它身上飞一颗东西过去（伤害仍是即时结算，飞行只是演出） */
+function shootFoeAttack(foe, now){
+  if (!foe || (foe.range !== 'far' && foe.range !== 'mid')) return;
+  var t = weakestAlly();
+  if (!t) return;
+  var mag = (foe.cls === "hex" || foe.cls === "care");
+  var fx = mag ? (Math.random() < 0.5 ? 'fireball' : 'frost') : 'arrow';
+  spawnFx(fx, stageXOf(foe, true), stageYOf(foe, true) - 10, {
+    toX: stageXOf(t, false), toY: stageYOf(t, false), moveMs: 260, flip: true
+  });
 }
 
+/* 敌人放技能：伤害/目标数/控制都按我们那张技能表算，特效按 id 映射 */
+function foeCastSkill(foe, sk, def, lv, now){
+  var fx = stageXOf(foe, true), fy = stageYOf(foe, true);
+  floatText(def.name || sk.id, fx, fy - 22, "#ff8a5c", true);
+  var mag = (def.kind === "mag");
+  /* 增益类：给自己人回血 / 加护盾感（用同一张表，不另外设计） */
+  if (def.kind === "buff"){
+    var healed = 0;
+    for (var i = 0; i < R.enemies.length; i++){
+      var f = R.enemies[i];
+      if (!f || !f.alive) continue;
+      f.hp = Math.min(f.hpMax, f.hp + Math.round(f.hpMax * 0.12));
+      healed++;
+    }
+    spawnFx("heal", fx, fy + 6, {});
+    if (healed) pushLog(foe.name + " 用了 " + (def.name || sk.id) + "，敌人回血");
+    return;
+  }
+  var mul = (def.mul && def.mul[lv - 1]) ? def.mul[lv - 1] : 1;
+  var n = (def.targets && def.targets[lv - 1]) ? def.targets[lv - 1] : 1;
+  var dmg = Math.max(1, Math.round((foe.atk || 6) * mul * 0.9));
+  var tgt = [];
+  var pool = aliveUnits().slice();
+  while (tgt.length < n && pool.length){
+    var k = Math.floor(Math.random() * pool.length);
+    tgt.push(pool.splice(k, 1)[0]);
+  }
+  var fkey = FOE_SKILL_FX[sk.id] || (mag ? "frost" : "hit");
+  for (var j = 0; j < tgt.length; j++){
+    var t = tgt[j];
+    if (!t || !t.alive) continue;
+    spawnFx(fkey, stageXOf(t, false), stageYOf(t, false) - 6, { flip: false });
+    applyUnitDamage(t, dmg, mag ? 0 : (def.kind === "phys" ? 0.35 : 0), mag ? "mag" : "phys");
+    if (sk.id === "bingshuang"){ t.slowAtkUntil = now + 3000; t.slowAtkPct = 0.25; }
+  }
+  if (mag) R.hitstopUntil = Math.max(R.hitstopUntil || 0, now + 30);
+  pushLog(foe.name + " 施放 " + (def.name || sk.id));
+}
 
 /* 拾荒鼠：把盘上几格换成别的零食 —— 直接打乱你的颜色计划，不造成伤害 */
 function stealCells(n, foe){
