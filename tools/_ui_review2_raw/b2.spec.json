@@ -1,0 +1,11 @@
+{
+    "images":  [
+                   "tools\\ui-review2\\08-detail-talents.png",
+                   "tools\\ui-review2\\09-detail-skills.png",
+                   "tools\\ui-review2\\10-detail-certs.png",
+                   "tools\\ui-review2\\11-detail-stats.png"
+               ],
+    "out":  "tools/_ui_review2_raw/b2.raw.md",
+    "name":  "b2",
+    "prompt":  "tools/_ui_review2_raw/b2.txt"
+}

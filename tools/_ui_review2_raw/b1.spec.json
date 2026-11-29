@@ -1,0 +1,10 @@
+{
+    "images":  [
+                   "tools\\ui-review2\\02-team.png",
+                   "tools\\ui-review2\\07-bag.png",
+                   "tools\\ui-review2\\03-store.png"
+               ],
+    "out":  "tools/_ui_review2_raw/b1.raw.md",
+    "name":  "b1",
+    "prompt":  "tools/_ui_review2_raw/b1.txt"
+}

@@ -1,0 +1,11 @@
+{
+    "images":  [
+                   "tools\\ui-review2\\05-box.png",
+                   "tools\\ui-review2\\06-fuse.png",
+                   "tools\\ui-review2\\04-gacha-rat.png",
+                   "tools\\ui-review2\\12-codex-forms.png"
+               ],
+    "out":  "tools/_ui_review2_raw/b3.raw.md",
+    "name":  "b3",
+    "prompt":  "tools/_ui_review2_raw/b3.txt"
+}

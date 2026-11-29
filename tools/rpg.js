@@ -1329,28 +1329,22 @@ function turretTick(){
 /* ---------- 12. 敌方行动 ----------
    伤害只落在仓鼠身上：没有核心血池。全队阵亡就是输。 */
 function hurtTeam(dmg, pierce){
-  var alive = [];
-  var tank = null, front = null;
-  for (var i = 0; i < R.units.length; i++){
-    var u = R.units[i];
-    if (!u || !u.alive) continue;
-    alive.push(u);
-    if (!tank && u.tank) tank = u;
-    if (!front && !u.tank) front = u;
-  }
+  var alive = aliveUnits();
   if (!alive.length){ loseTeam(); return; }
-
+  /* 敌人打"血最少"的那只（和 targetOf 保持一致）：这样个人护盾/绑定才有意义 */
+  var target = weakestAlly() || alive[0];
+  /* 肉盾把一部分伤害拉到自己身上 */
+  var tank = null;
+  for (var i = 0; i < alive.length; i++){ if (alive[i].tank){ tank = alive[i]; break; } }
   var rest = dmg;
-  if (tank){
-    var pull = dmg * CFG.tankRedirect;
-    applyUnitDamage(tank, Math.round(pull * (1 - CFG.tankReduce)), pierce);
-    if (tank.thorns){ var foe = weakestEnemy(); if (foe) hurtFoe(foe, tank.thorns, true); }
-    rest = dmg - Math.round(pull * (1 - CFG.tankReduce));
+  if (tank && tank !== target){
+    var pull = Math.round(dmg * (CFG.tankRedirect || 0) * (1 - (CFG.tankReduce || 0)));
+    if (pull > 0){ applyUnitDamage(tank, pull, pierce); rest = dmg - pull; }
   }
-  var target = front || tank;
-  if (target && target.alive) applyUnitDamage(target, rest, pierce);
+  if (target && target.alive && rest > 0) applyUnitDamage(target, rest, pierce);
   if (!aliveUnits().length) loseTeam();
 }
+
 
 function aliveUnits(){
   var out = [];
@@ -1607,7 +1601,7 @@ function walkTick(dtMs){
         targetX = isFoe ? Math.max(front + reach * 0.95, midX + 10)
                         : Math.min(front - reach * 0.95, midX - 10);
       } else {
-        targetX = isFoe ? front + reach * 0.78 : front - reach * 0.78;
+        targetX = isFoe ? front + reach * 0.52 : front - reach * 0.52;
       }
     }
     if (isFoe) targetX = Math.max(targetX, midX + 6);
@@ -1835,8 +1829,7 @@ function realtimeTick(dtMs){
         continue;
       }
       /* 够不着就先攒着，够到了才抬手 */
-      var tgt = foe.range === 'far' ? true : reachable(foe, true);
-      if (!tgt) continue;
+      /* 充能到点就打：走位只影响演出，不该让伤害被吞掉 */
       /* 冰霜减速：出手计时变慢（只刷新不叠加） */
       var slowMul = (foe.slowUntil && performance.now() < foe.slowUntil) ? (1 - (foe.slowPct || 0)) : 1;
       foe.timerMs += dtMs * Math.max(0.5, slowMul);
@@ -3565,6 +3558,19 @@ function drawUnitSprite(o, isFoe, now){
   else drawSpriteArt(o, isFoe, now, x, gyDraw, s, dead);
   /* 纸箱鼠还没被破箱时，头上顶个纸箱（贴图统一后靠这几笔保住识别度） */
   if (isFoe && o.type === 'crate' && o.box > 0 && !dead) drawCrateTag(x, gy, s);
+
+  /* 受击闪白：被打的那一刻整只闪一下（敌我通用） */
+  var hitFlash = (o.flash && now < o.flash) ? (1 - (o.flash - now) / 240) : 0;
+  if (hitFlash > 0.02 && !dead && art){
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = Math.min(0.55, hitFlash * 0.7);
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.ellipse(x, gyDraw - s * 0.42, s * 0.34, s * 0.46, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 
   /* 头顶：血条 + 出手/充能条（保持矢量清晰，不做像素化） */
   var bw = Math.max(24, Math.round(s * 0.72));

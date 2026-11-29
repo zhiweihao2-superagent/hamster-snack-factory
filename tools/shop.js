@@ -2872,6 +2872,9 @@ function drawStorePage(pad){
 
 function drawOfferCard(x, y, w, h, o, idx){
   var affordable = SHOP.coins >= o.price && !o.sold;
+  /* 转职证：全队没有一只鼠能用 → 灰掉，避免白买 */
+  var noUser = (o.kind === 'gear') && (typeof noUserForGear === 'function') && !noUserForGear(o.line, o.tier);
+  if (noUser) affordable = false;
   var rec = false;
   if (o.kind === 'gear' && !o.sold){
     var selRat = SHOP.rats[SHOP.sel];
@@ -2912,7 +2915,7 @@ function drawOfferCard(x, y, w, h, o, idx){
     txt("推荐", x + w - 90, midY + 4, Math.max(8, Math.round(W * 0.022)), "#ffd166", "right", true);
   }
 
-  txt(o.sold ? "已买" : ("💰 " + o.price), x + w - 14, midY + 5, Math.max(11, Math.round(W * 0.03)),
+  txt(o.sold ? "已买" : (noUser ? "无人可用" : ("💰 " + o.price)), x + w - 14, midY + 5, Math.max(11, Math.round(W * 0.03)),
       o.sold ? "#7d7396" : (affordable ? C.amber : C.bad), "right", true);
 
   if (!o.sold) shopHit(x, y, w, h, function(){ buyOffer(idx); });
@@ -3290,23 +3293,34 @@ function gearUse(ratIdx, key){
   return true;
 }
 
+/* 全队是否有人能用这张证（白板吃任意线二级证；已定线只吃同线下一阶） */
+function noUserForGear(line, tier){
+  for (var i = 0; i < (SHOP.rats || []).length; i++){
+    var r = SHOP.rats[i];
+    if (!r) continue;
+    var t = r.tier || 1, l = r.line || "none";
+    if (tier !== t + 1) continue;
+    if (l === "none" || l === line) return true;
+  }
+  return false;
+}
+
 function buyOffer(idx){
   var o = SHOP.offers[idx];
   if (!o || o.sold) return;
+  /* 证：全队没有一只鼠用得上，就不让买（免得白花钱） */
+  if (o.kind === 'gear' && !noUserForGear(o.line, o.tier)){
+    pushLog("队里没有能用 " + (LINE_NAME[o.line] || o.line) + (TIER_LABEL[o.tier] || "") + "证的仓鼠");
+    sfx("invalid"); return;
+  }
   if (SHOP.coins < o.price){ sfx('invalid'); return; }
   var rat = SHOP.rats[SHOP.sel];
   if (!rat){ sfx('invalid'); return; }
 
   if (o.kind === 'gear'){
-    /* 只能一阶一阶转：白板 → 二级 → 三级 → 四级；白板可以转任意一条线 */
-    var curTier = rat.tier || 1;
-    if (o.tier !== curTier + 1){ sfx('invalid'); return; }
-    if (curTier > 1 && rat.line !== o.line){ sfx('invalid'); return; }   /* 定了线就不能串线 */
-    rat.line = o.line;
-    rat.tier = o.tier;
-    ensureTalentSlot1(rat);
-    var lostSk2 = promoteRat(rat);
-    if (lostSk2) pushLog('转职失去 ' + skillName(lostSk2.id));
+    /* 买证只进背包，绝不自动使用（要用请去「背包」或详情页） */
+    gearAdd(o.line, o.tier, 1);
+    pushLog("买到 " + (LINE_NAME[o.line] || o.line) + (TIER_LABEL[o.tier] || "") + "证，已放进背包");
   } else if (o.kind === 'book'){
     SHOP.books = SHOP.books || {};
     SHOP.books[o.skill] = (SHOP.books[o.skill] | 0) + 1;

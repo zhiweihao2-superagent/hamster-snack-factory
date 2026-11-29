@@ -1,0 +1,10 @@
+{
+    "images":  [
+                   "tools\\ui-review2\\15-battle.png",
+                   "tools\\ui-review2\\16-battle-later.png",
+                   "tools\\ui-review2\\01-title.png"
+               ],
+    "out":  "tools/_ui_review2_raw/b4.raw.md",
+    "name":  "b4",
+    "prompt":  "tools/_ui_review2_raw/b4.txt"
+}
