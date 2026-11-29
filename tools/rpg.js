@@ -544,6 +544,7 @@ function foeMake(type, tier, elite){
     hp: Math.round(def.hp * hpMul), hpMax: Math.round(def.hp * hpMul),
     charge: 0, chargeMax: def.charge || 3, atk: Math.round((def.atk || 8) * atkMul * 10) / 10,
     chargeMs: Math.round(chargeMs * chargeMul), timerMs: 0,
+    skillAt: 0,   /* 下一次可放技能的绝对时间 */
     pierce: !!def.pierce, box: def.box || 0, boss: !!def.boss,
     steal: (def.steal || 0) + (mod.stealBonus || 0),
     range: def.range || 'melee',
@@ -1409,15 +1410,69 @@ function applyUnitDamage(u, dmg, pierce, kind){
   }
 }
 
+/* 敌方技能：每种鼠一个主动技，按 cdMs 触发（打出来的伤害/效果都比普攻狠一档） */
+var FOE_SKILLS = {
+  crate: { id: 'boxslam', name: '箱压',   cdMs: 9000,  dmgMul: 1.6, fx: 'hit',  tip: '单体重击' },
+  shell: { id: 'pierce',  name: '破甲弹', cdMs: 8000,  dmgMul: 1.5, pierce: 1, fx: 'lance', tip: '无视护盾' },
+  glue:  { id: 'gluejet', name: '黏胶喷射', cdMs: 10000, slow: 0.35, slowMs: 4000, fx: 'frost', tip: '我方减速' },
+  thief: { id: 'snatch',  name: '顺手牵羊', cdMs: 7000,  steal: 3, fx: 'chain', tip: '偷走盘面' },
+  boss:  { id: 'overload',name: '过载轰炸', cdMs: 11000, dmgMul: 0.7, aoe: 1, fx: 'boom', tip: '全队受击' },
+  blast: { id: 'fuse',    name: '引信点燃', cdMs: 14000, fuse: 1, fx: 'boom', tip: '血量低时自爆' }
+};
+
 function foeAct(foe){
   foe.charge = 0;
   foe.timerMs = 0;
   foe.actFlash = performance.now() + 260;
   foe.animStrike = performance.now();   /* 出手帧 */
+  var now = performance.now();
+  var sk = FOE_SKILLS[foe.type];
+  if (sk){
+    if (!foe.skillAt) foe.skillAt = now + sk.cdMs * 0.8;
+    if (now >= foe.skillAt){
+      foe.skillAt = now + sk.cdMs;
+      castFoeSkill(foe, sk, now);
+      sfx(foe.atk > 0 ? 'invalid' : 'reshuffle');
+      return;
+    }
+  }
   if (foe.atk > 0) hurtTeam(foe.atk, foe.pierce);
   if (foe.steal > 0) stealCells(foe.steal, foe);
   sfx(foe.atk > 0 ? 'invalid' : 'reshuffle');
 }
+
+/* 敌人放技能：伤害按 dmgMul 放大，附带各自的效果 + 头顶技能名 */
+function castFoeSkill(foe, sk, now){
+  var fx = stageXOf(foe, true), fy = stageYOf(foe, true);
+  floatText(sk.name, fx, fy - 22, '#ff8a5c', true);
+  if (sk.fx) spawnFx(sk.fx, fx, fy + 10, { flip: true });
+  if (sk.aoe){
+    var list = aliveUnits();
+    for (var i = 0; i < list.length; i++){
+      applyUnitDamage(list[i], Math.round(foe.atk * (sk.dmgMul || 1)), sk.pierce ? 1 : 0);
+    }
+    R.hitstopUntil = Math.max(R.hitstopUntil || 0, now + 60);
+    return;
+  }
+  if (sk.dmgMul){
+    var tgt = weakestAlly() || aliveUnits()[0];
+    if (tgt) applyUnitDamage(tgt, Math.round(foe.atk * sk.dmgMul), sk.pierce ? 1 : 0);
+  }
+  if (sk.slow){
+    var us = aliveUnits();
+    for (var k = 0; k < us.length; k++){
+      if (us[k].tank) continue;
+      us[k].slowAtkUntil = now + (sk.slowMs || 3000);
+      us[k].slowAtkPct = sk.slow;
+    }
+  }
+  if (sk.steal) stealCells(sk.steal, foe);
+  if (sk.fuse && !foe.fuseAt){
+    foe.fuseAt = now + 900;
+    pushLog(foe.name + ' 点燃了引信！');
+  }
+}
+
 
 /* 拾荒鼠：把盘上几格换成别的零食 —— 直接打乱你的颜色计划，不造成伤害 */
 function stealCells(n, foe){
