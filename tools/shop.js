@@ -796,7 +796,12 @@ function hitShop(pt){
   for (var i = HITS.length - 1; i >= 0; i--){
     var r = HITS[i];
     if (pt[0] >= r.x && pt[0] <= r.x + r.w && pt[1] >= r.y && pt[1] <= r.y + r.h){
-      r.fn();
+      try {
+        r.fn();
+      } catch (e) {
+        try { console.warn("shop tap failed:", e && e.message); } catch (e2) {}
+        shopRecover("tap");
+      }
       return true;
     }
   }
@@ -804,22 +809,51 @@ function hitShop(pt){
 }
 
 var _shopDraw = draw;
+/* 一层兜底：某一页画崩了就把状态拉回「队伍页」，绝不让整个渲染循环死掉 */
+function shopRecover(where){
+  if (window.__shopErr && window.__shopErr.where === where && performance.now() - window.__shopErr.t < 800) return;
+  window.__shopErr = { where: where, t: performance.now() };
+  try {
+    SHOP.page = '';
+    SHOP.codex = false;
+    SHOP.codexPage = 0;
+    SHOP.detail = -1;
+    SHOP.detailTab = 0;
+    SHOP.decompArm = null;
+    SHOP.rats = SHOP.rats || [];
+    SHOP.sel = Math.max(0, Math.min(SHOP.sel | 0, SHOP.rats.length - 1));
+    if (typeof SHOP.mainTab === "undefined") SHOP.mainTab = "team";
+  } catch (e) {}
+  try { console.warn("shop page recovered from:", where); } catch (e) {}
+}
 draw = function(){
   if (S.phase !== 'shop'){ _shopDraw(); return; }
-  var scene = SHOP.codex ? drawCodex
-    : (SHOP.page === 'gacha' ? drawGacha
-    : (SHOP.page === 'fuse' ? drawFuse
-    : (SHOP.page === 'rat' ? drawRatDetail
-    : (SHOP.page === 'box' ? drawBoxPage : drawShop))));
-  if (SAFE_TOP || SAFE_BOT){
-    ctx.save();
-    ctx.fillStyle = C.bg;
-    ctx.fillRect(0, 0, W, H + SAFE_TOP + SAFE_BOT);
-    ctx.translate(0, SAFE_TOP);
-    scene();
-    ctx.restore();
-  } else {
-    scene();
+  var where = SHOP.codex ? "codex"
+    : (SHOP.page === 'gacha' ? 'gacha'
+    : (SHOP.page === 'fuse' ? 'fuse'
+    : (SHOP.page === 'rat' ? 'rat'
+    : (SHOP.page === 'box' ? 'box' : 'team'))));
+  var scene = where === "codex" ? drawCodex
+    : (where === 'gacha' ? drawGacha
+    : (where === 'fuse' ? drawFuse
+    : (where === 'rat' ? drawRatDetail
+    : (where === 'box' ? drawBoxPage : drawShop))));
+  try {
+    if (SAFE_TOP || SAFE_BOT){
+      ctx.save();
+      ctx.fillStyle = C.bg;
+      ctx.fillRect(0, 0, W, H + SAFE_TOP + SAFE_BOT);
+      ctx.translate(0, SAFE_TOP);
+      scene();
+      ctx.restore();
+    } else {
+      scene();
+    }
+  } catch (e) {
+    try { ctx.restore(); } catch (e2) {}
+    try { console.warn("shop draw failed:", where, e && e.message); } catch (e2) {}
+    shopRecover(where);
+    try { drawShop(); } catch (e3) {}
   }
 };
 
@@ -1016,7 +1050,15 @@ function gachaBackBtn(pad){
   ctx.fillStyle = C.panel2; ctx.fill();
   ctx.lineWidth = 1; ctx.strokeStyle = C.line; ctx.stroke();
   txt('返回', bx + bw / 2, by + 16, Math.max(9, Math.round(W * 0.028)), C.ink, 'center', true);
-  shopHit(bx, by, bw, bh, function(){ SHOP.page = ''; sfx('tap'); });
+  shopHit(bx, by, bw, bh, function(){
+    SHOP.page = "";
+    SHOP.codex = false;
+    SHOP.decompArm = null;
+    SHOP.rats = SHOP.rats || [];
+    SHOP.sel = Math.max(0, Math.min(SHOP.sel | 0, SHOP.rats.length - 1));
+    if (SHOP.detail >= SHOP.rats.length) SHOP.detail = SHOP.sel;
+    sfx('tap');
+  });
 }
 
 /* 池子展示条：五条线的成年鼠横排，让玩家一眼看到"能抽到什么" */
@@ -1260,6 +1302,13 @@ function drawSkillBlock(x, y, w, rat){
    原来把天赋 / 技能 / 转职证 / 能力全堆在一屏，手机上会被裁掉且无法下拉。
    现在拆成四个页签，每页只画一块内容，底部操作固定。 */
 function drawRatDetail(){
+  /* 索引兜底：仓鼠被存盒/分解后可能越界 */
+  if (!SHOP.rats || !SHOP.rats[SHOP.detail | 0]){
+    SHOP.page = '';
+    SHOP.detail = Math.max(0, Math.min(SHOP.sel | 0, (SHOP.rats || []).length - 1));
+    drawShop();
+    return;
+  }
   HITS = [];
   var pad = L.pad;
   var idx = SHOP.detail | 0;

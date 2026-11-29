@@ -154,6 +154,9 @@ window.__sfxProbe = function(name){
   try { sfx(name); return 'ok'; } catch (e) { return 'ERR ' + e.message; }
 };
 function sfx(name, opt){
+  try { return sfx0(name, opt); } catch (e) { return; }
+}
+function sfx0(name, opt){
   if (SAVE.mute) return;
   opt = opt || {};
   if (name === 'tap'){
