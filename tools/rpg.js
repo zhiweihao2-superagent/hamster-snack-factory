@@ -34,7 +34,7 @@ var RPGR = RULES.rpg || {};
 var CFG = {
   hp: 100, armorMax: 60, partsMax: 30, energyMax: 100,
   // 每格产出（花生→能量 / 饼干→护甲 / 瓜子→零件）
-  yieldPer: { energy: 4, armor: 2, parts: 1 },
+  yieldPer: { energy: 4, armor: 3, parts: 1 },
   cascade: [1, 1.5, 2, 3],
   turret: { cost: 10, dmg: 6 },       // 公共炮台：余量零件自动开火
   ult: { cost: 100, dmg: 25 },        // 大招：消耗全部能量，全体伤害
@@ -380,6 +380,11 @@ function makeUnit(id, slot){
     eats: def.eats || null, need: need,
     hp: def.hp + hpBonus, hpMax: def.hp + hpBonus,
     charge: 0, ready: false, alive: true, slot: slot,
+    /* 花生充的技能能量：满 100 → 额外放一次技能（冷却保底仍在） */
+    skillEng: 0,
+    /* 个人护盾（第 1 步只做数据与显示） */
+    shield: 0,
+    shieldMax: Math.max(8, Math.round((def.hp + hpBonus) * ((def.cls === "tank") ? 0.55 : (def.cls === "hex" || def.cls === "care") ? 0.30 : 0.45))),
     act: def.act || null, tank: !!def.tank, thorns: def.thorns || 0,
     atkMs: def.atkMs || 0, baseDmg: def.baseDmg || 0,
     timerMs: 0, empowered: false,
@@ -433,8 +438,16 @@ function rpgResetBattle(){
   R.outOfStock = false; R.graceUntil = 0;
   // 波间补给只在本关有效：开新关时清空
   R.buffArmorMax = 0; R.buffDmgMul = 1; R.buffAtkMul = 1; R.pick = null;
+  /* 三色绑定：{energy,armor,parts} → 我方槽位；-1 = 未绑定（自动分配） */
+  if (!R.feed) R.feed = { energy: -1, armor: -1, parts: -1 };
+
   buildSquad();
   applyPassives();
+  /* 第 1 步：开局给每只鼠半管个人护盾（公共盾仍在，等于多一层底） */
+  for (var ri = 0; ri < R.units.length; ri++){
+    var ru = R.units[ri];
+    if (ru && ru.shieldMax) ru.shield = Math.round(ru.shieldMax * 0.5);
+  }
   R.waveTotal = (CHAPTER.waves || []).length || 1;
   spawnWave(0);
 }
@@ -634,8 +647,88 @@ function eatersOf(res){
   return out;
 }
 
+/* 饼干 → 个人护盾：绑定了某只就全给它，否则全队平均分 */
+function shieldGive(u, amount){
+  if (!u || !u.alive) return 0;
+  var room = Math.max(0, (u.shieldMax || 0) - (u.shield || 0));
+  if (room <= 0.01) return 0;
+  var put = Math.min(room, amount);
+  u.shield = (u.shield || 0) + put;
+  return put;
+}
+function distributeArmor(amount){
+  if (amount <= 0) return;
+  var left = amount;
+  if (R.feed && R.feed.armor >= 0){
+    var bu = R.units[R.feed.armor];
+    if (bu && bu.alive) left -= shieldGive(bu, left);
+  }
+  for (var pass = 0; pass < 4 && left > 0.01; pass++){
+    var list = [];
+    for (var i = 0; i < R.units.length; i++){
+      var u = R.units[i];
+      if (u && u.alive && (u.shield || 0) < (u.shieldMax || 0) - 0.01) list.push(u);
+    }
+    if (!list.length) break;
+    var share = left / list.length, moved = 0;
+    for (var k = 0; k < list.length && left > 0.01; k++){
+      var give = Math.min(share, left);
+      var put2 = shieldGive(list[k], give);
+      left -= put2; moved += put2;
+    }
+    if (moved <= 0.001) break;
+  }
+}
+
+/* 花生 → 技能能量：绑定了某只就全给它，否则全队平均 */
+function skillEngGive(u, amount){
+  if (!u || !u.alive) return 0;
+  var room = Math.max(0, 100 - (u.skillEng || 0));
+  if (room <= 0.01) return 0;
+  var put = Math.min(room, amount);
+  u.skillEng = (u.skillEng || 0) + put;
+  return put;
+}
+function distributeSkillEnergy(amount){
+  if (amount <= 0) return;
+  var left = amount;
+  if (R.feed && R.feed.energy >= 0){
+    var bu = R.units[R.feed.energy];
+    if (bu && bu.alive) left -= skillEngGive(bu, left);
+  }
+  for (var pass = 0; pass < 3 && left > 0.01; pass++){
+    var list = [];
+    for (var i = 0; i < R.units.length; i++){
+      var u = R.units[i];
+      if (u && u.alive && (u.skillEng || 0) < 99.99 && unitSkills(u).length) list.push(u);
+    }
+    if (!list.length) break;
+    var share = left / list.length, moved = 0;
+    for (var k = 0; k < list.length && left > 0.01; k++){
+      var give = Math.min(share, left);
+      var put2 = skillEngGive(list[k], give);
+      left -= put2; moved += put2;
+    }
+    if (moved <= 0.001) break;
+  }
+}
+
 function distributeResource(res, amount){
   if (amount <= 0) return;
+  /* 绑定优先：这一色绑了某只鼠，就先把它灌满 */
+  if (R.feed && R.feed[res] >= 0){
+    var bu = R.units[R.feed[res]];
+    if (bu && bu.alive && bu.need > 0){
+      var room = Math.max(0, bu.need - bu.charge);
+      if (room > 0.01){
+        var give0 = Math.min(room, amount);
+        bu.charge += give0;
+        amount -= give0;
+        if (bu.charge >= bu.need - 0.001){ bu.charge = bu.need; bu.ready = true; }
+      }
+    }
+    if (amount <= 0.01) return;
+  }
   var eaters = eatersOf(res);
   var bank = res === 'parts' ? 'parts' : 'energy';
   if (!eaters.length){
@@ -1032,6 +1125,25 @@ function spawnFx(id, x, y, opt){
   if (R.fx.length > 20) R.fx.shift();
 }
 window.__spawnFx = spawnFx;   /* 调试钩子 */
+function drawFeedOverlay(){
+  if (S.phase !== "play") return;
+  if (R.cancelFor >= 0 && R.units && R.units[R.cancelFor] && R.units[R.cancelFor].alive){
+    var cu = R.units[R.cancelFor];
+    var cx2 = unitX(cu), cy2 = unitY(cu) - 62;
+    rr(cx2 - 26, cy2 - 10, 52, 20, 10);
+    ctx.fillStyle = "rgba(20,16,28,.92)"; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = "rgba(232,172,80,.8)"; ctx.stroke();
+    txt('取消', cx2 + 8, cy2 + 5, 10, '#ffd98a', 'center', true);
+    drawSnackGlyph(cx2 - 13, cy2, 10, 1);
+  }
+  if (FEED_DRAG && FEED_PT){
+    ctx.save();
+    ctx.globalAlpha = 0.8;
+    drawSnackGlyph(FEED_PT[0], FEED_PT[1] - 20, 16, FEED_DRAG.type);
+    ctx.restore();
+  }
+}
+
 function drawFxLayer(now){
   if (!R.fx || !R.fx.length) return;
   for (var i = R.fx.length - 1; i >= 0; i--){
@@ -1145,6 +1257,16 @@ function castSkill(u, sk){
 /* 每帧推进技能冷却 */
 function skillTick(dtMs, now){
   if (!skillsEnabled()) return;
+  /* 花生能量满 → 额外放一次（不占冷却）；冷却到点照常放 */
+  for (var bi = 0; bi < R.units.length; bi++){
+    var bu = R.units[bi];
+    if (!bu || !bu.alive || (bu.skillEng || 0) < 99.99) continue;
+    var blist = unitSkills(bu);
+    for (var bk = 0; bk < blist.length; bk++){
+      if (!skillCfg(blist[bk].id)) continue;
+      if (castSkill(bu, blist[bk])){ bu.skillEng = 0; break; }
+    }
+  }
   var cdMul = (RULES.skills && typeof RULES.skills.cdMul === 'number') ? RULES.skills.cdMul : 1;
   for (var i = 0; i < R.units.length; i++){
     var u = R.units[i];
@@ -1256,15 +1378,17 @@ function applyUnitDamage(u, dmg, pierce, kind){
   var res = unitRes(u, kind);
   if (res > 0) left = left * (1 - Math.min(0.6, res));
   var pierceAmt = (typeof pierce === 'number') ? pierce : (pierce ? 1 : 0);
-  if (pierceAmt < 1 && kind !== 'mag' && R.armor > 0){
-    var absorb = Math.min(R.armor, left * (1 - pierceAmt));
-    R.armor -= absorb;
-    left -= absorb;
-    if (absorb > 0){
-      floatText('盾 -' + Math.round(absorb), stageXOf(u, false), stageYOf(u, false) - 10, '#9fc6ff');
-      sfx('shield');
+  /* 先扣这只鼠自己的护盾 */
+  if (pierceAmt < 1 && kind !== 'mag' && u.shield > 0){
+    var pAbsorb = Math.min(u.shield, left * (1 - pierceAmt));
+    u.shield -= pAbsorb;
+    left -= pAbsorb;
+    if (pAbsorb > 0){
+      floatText('盾 -' + Math.round(pAbsorb), stageXOf(u, false), stageYOf(u, false) - 10, '#9fc6ff');
     }
   }
+  if (left <= 0) return;
+  /* 公共盾已下线：个人护盾在上面扣过了 */
   if (left <= 0) return;
   u.hp -= left;
   multBreak();                        /* 真掉血才衰减：护盾吃掉不算 */
@@ -1748,11 +1872,12 @@ function rpgTurn(wasStep){
   var p = R.pending;
   if (p.armor > 0){
     var armorGain = Math.min(p.armor, CFG.armorStepCap || 999);
-    R.armor = clamp(R.armor + armorGain, 0, R.armorMax);
+    distributeArmor(armorGain);
     floatText('盾 +' + Math.round(armorGain), stageXOf(null, false), L.giftY + L.giftH - 46, '#9fc6ff');
   }
   distributeResource('parts', p.parts);
   distributeResource('energy', p.energy);
+  distributeSkillEnergy(p.energy);
   R.pending = { energy: 0, armor: 0, parts: 0 };
 
   // ② 我方行动（槽位顺序，每步每单位最多 1 次）
@@ -1939,6 +2064,91 @@ drawPick = function(){
 };
 
 /* 资源说明三页：点屏幕任意处翻页，翻完自动开打 */
+/* ---- 三色拖动绑定 ---- */
+var SNACK_RES = { 0: "energy", 1: "armor", 2: "parts" };
+var FEED_DRAG = null;
+var FEED_PT = null;
+function allyAtPoint(px, py){
+  var best = null, bestD = 1e9;
+  for (var i = 0; i < (R.units || []).length; i++){
+    var u = R.units[i];
+    if (!u || !u.alive) continue;
+    var dx2 = unitX(u) - px, dy2 = (unitY(u) - 26) - py;
+    var d = dx2 * dx2 + dy2 * dy2;
+    if (d < 46 * 46 && d < bestD){ bestD = d; best = u; }
+  }
+  return best;
+}
+function bindSnackTo(res, u){
+  if (!R.feed) R.feed = { energy: -1, armor: -1, parts: -1 };
+  for (var k in R.feed){ if (R.feed[k] === u.slot) R.feed[k] = -1; }
+  R.feed[res] = u.slot;
+  R.cancelFor = -1;
+  var nm = { energy: "花生", armor: "饼干", parts: "瓜子" }[res] || res;
+  floatText(nm + ' → ' + (u.name || '仓鼠'), unitX(u), unitY(u) - 54, '#ffd166', false);
+  sfx('pick');
+}
+function clearBindings(slot){
+  if (!R.feed) return 0;
+  var n = 0;
+  for (var k2 in R.feed){ if (R.feed[k2] === slot){ R.feed[k2] = -1; n++; } }
+  if (n) sfx("tap");
+  return n;
+}
+canvas.addEventListener("pointerdown", function(e){
+  try {
+    if (S.phase !== "play") return;
+    var rect = canvas.getBoundingClientRect();
+    var px = e.clientX - rect.left, py = e.clientY - rect.top - SAFE_TOP;
+    FEED_PT = [px, py];
+    if (R.cancelFor >= 0){
+      var cu = R.units[R.cancelFor];
+      if (cu && cu.alive){
+        var cx2 = unitX(cu), cy2 = unitY(cu) - 62;
+        if (Math.abs(px - cx2) < 26 && Math.abs(py - cy2) < 12){
+          clearBindings(R.cancelFor);
+          R.cancelFor = -1;
+          e.preventDefault(); e.stopImmediatePropagation();
+          return;
+        }
+      }
+      R.cancelFor = -1;
+    }
+    var cell = (typeof hitCell === "function") ? hitCell(px, py) : null;
+    if (cell){
+      var t = S.board[cell[0]] ? S.board[cell[0]][cell[1]] : null;
+      FEED_DRAG = (t === 0 || t === 1 || t === 2) ? { type: t, x0: px, y0: py } : null;
+      return;
+    }
+    var u2 = allyAtPoint(px, py);
+    if (u2){
+      var has = R.feed && (R.feed.energy === u2.slot || R.feed.armor === u2.slot || R.feed.parts === u2.slot);
+      R.cancelFor = has ? u2.slot : -1;
+    }
+  } catch (err) {}
+}, true);
+canvas.addEventListener("pointermove", function(e){
+  try {
+    var rect = canvas.getBoundingClientRect();
+    FEED_PT = [e.clientX - rect.left, e.clientY - rect.top - SAFE_TOP];
+  } catch (err) {}
+}, true);
+canvas.addEventListener("pointerup", function(e){
+  try {
+    if (!FEED_DRAG || S.phase !== "play"){ FEED_DRAG = null; return; }
+    var rect = canvas.getBoundingClientRect();
+    var px = e.clientX - rect.left, py = e.clientY - rect.top - SAFE_TOP;
+    var moved = Math.abs(px - FEED_DRAG.x0) + Math.abs(py - FEED_DRAG.y0);
+    var t = FEED_DRAG.type;
+    FEED_DRAG = null;
+    var u = allyAtPoint(px, py);
+    if (u && moved > 24){
+      bindSnackTo(SNACK_RES[t], u);
+      e.preventDefault(); e.stopImmediatePropagation();
+    }
+  } catch (err) {}
+}, true);
+
 canvas.addEventListener('pointerdown', function(e){
   if (!(R.tut && R.tutSwap && !R.tutUlt)) return;
   try {
@@ -2428,6 +2638,7 @@ function drawStage(){
 
   drawShots(now);
   drawBlastFx(now);
+  drawFeedOverlay();
   drawFxLayer(now);
 
   /* 排队条：改到舞台右下，横排，不再和敌方卡抢右边缘 */
@@ -3285,6 +3496,30 @@ function drawTalentBadges(u, x, y){
   txt(String(sum), bx3 + 13, by3 + 8.6, 8, hot ? "#ffd166" : "#ffd98a", "center", true);
 }
 
+/* 零食身份：形状为主、颜色为辅（换棋盘美术只改这里） */
+function snackColor(type){
+  var ty = (typeof TYPES !== "undefined" && TYPES[type]) || null;
+  return ty ? ty.base : ["#e8ac50", "#d96d55", "#69a69c"][type] || "#e8ac50";
+}
+function drawSnackGlyph(cx, cy, size, type){
+  ctx.save();
+  ctx.fillStyle = snackColor(type);
+  if (type === 0){
+    ctx.beginPath(); ctx.arc(cx - size * 0.22, cy, size * 0.30, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + size * 0.22, cy, size * 0.30, 0, Math.PI * 2); ctx.fill();
+  } else if (type === 1){
+    ctx.beginPath(); ctx.arc(cx, cy, size * 0.46, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(0,0,0,.55)";
+    var r2 = size * 0.11;
+    ctx.beginPath(); ctx.arc(cx, cy - size * 0.22, r2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx - size * 0.22, cy + size * 0.16, r2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + size * 0.22, cy + size * 0.16, r2, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.beginPath(); ctx.ellipse(cx, cy, size * 0.30, size * 0.52, 0.5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawUnitSprite(o, isFoe, now){
   var gy = unitY(o);                       /* 脚底就在地面上的 (x, y) */
   var s = STAGE2.sprite * depthScale(gy);  /* 越靠下（越近）越大 */
@@ -3306,6 +3541,10 @@ function drawUnitSprite(o, isFoe, now){
   var bw = Math.max(24, Math.round(s * 0.72));
   var bx = x - bw / 2, by = gy - s * 0.86 - 4;
   bar(bx, by, bw, 3, o.hp / Math.max(1, o.hpMax), isFoe ? '#d96d55' : '#79c98a', 'rgba(0,0,0,.6)');
+  /* 技能能量条（紫）：满 = 额外放一次技能 */
+  if (!isFoe && (o.skillEng || 0) > 0.5){
+    bar(bx, by + 5, bw, 2, (o.skillEng || 0) / 100, '#c7b6ff', 'rgba(0,0,0,.55)');
+  }
   if (isFoe){
     var ratio = CFG.realtime ? (o.timerMs / Math.max(1, o.chargeMs)) : (o.charge / Math.max(1, o.chargeMax));
     bar(bx, by + 4, bw, 2, ratio, ratio > 0.72 ? '#ff8a5c' : '#e8ac50', 'rgba(0,0,0,.6)');
@@ -3324,6 +3563,21 @@ function drawUnitSprite(o, isFoe, now){
     ctx.restore();
   }
 
+  /* 脚下：三色绑定徽章（形状为主） */
+  if (!isFoe && R.feed){
+    var feedTypes = ["armor", "parts", "energy"];
+    var tMap = { armor: 1, parts: 2, energy: 0 };
+    var bset = [];
+    for (var fi = 0; fi < feedTypes.length; fi++){
+      if (R.feed[feedTypes[fi]] === o.slot) bset.push(feedTypes[fi]);
+    }
+    if (bset.length){
+      var bx0 = Math.round(x - (bset.length * 10) / 2);
+      for (var bi2 = 0; bi2 < bset.length; bi2++){
+        drawSnackGlyph(bx0 + bi2 * 10 + 5, Math.round(gy + 5), 9, tMap[bset[bi2]]);
+      }
+    }
+  }
   if (!isFoe) drawTalentBadges(o, x, by - 2);
   drawBuffIcons(o, x, by + 8, now);
   if (isFoe && o.elite) drawEliteMark(x, gy, s, now);
