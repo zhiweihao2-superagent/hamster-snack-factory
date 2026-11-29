@@ -1622,10 +1622,11 @@ function walkTick(dtMs){
         targetX = isFoe ? Math.max(front + reach * 0.95, midX + 10)
                         : Math.min(front - reach * 0.95, midX - 10);
       } else {
-        /* 近战：贴到"两个精灵刚好挨着"；同侧按 rank 依次往后退半身，肉盾最前 */
+        /* 近战/肉盾：站到"自己正在打的那个目标"旁边（各贴各的，不分先后） */
         var touch = STAGE2.sprite * 0.52;
-        var depth = STAGE2.sprite * 0.62 * (frontRank(o) + 0);
-        targetX = isFoe ? front + touch + depth : front - touch - depth;
+        var ownT = targetOf(o, isFoe);
+        if (ownT) targetX = isFoe ? unitX(ownT) + touch : unitX(ownT) - touch;
+        else targetX = isFoe ? front + touch : front - touch;
       }
     }
     if (isFoe) targetX = Math.max(targetX, midX + 6);
@@ -1639,7 +1640,8 @@ function walkTick(dtMs){
       var mate = list[i];
       if (!mate || !mate.alive || mate === o) continue;
       if (laneRowOf(mate) !== laneRowOf(o)) continue;
-      /* 我比他更该在前排（肉盾 vs 近战）→ 允许越过他 */
+      /* 同为近战家族（肉盾/近战）→ 互不阻挡，各贴各的 */
+      if (frontRank(o) <= 1 && frontRank(mate) <= 1) continue;
       if (frontRank(o) < frontRank(mate)) continue;
       var mx = unitX(mate);
       if (isFoe){
@@ -1648,7 +1650,8 @@ function walkTick(dtMs){
         if (mx > unitX(o) + 0.5){ selfIsAhead = false; if (aheadX === null || mx > aheadX) aheadX = mx; }
       }
     }
-    if (!selfIsAhead && aheadX !== null){
+    /* 只有后排单位受"不许超车"约束；近战/肉盾各贴各的 */
+    if (frontRank(o) > 1 && !selfIsAhead && aheadX !== null){
       if (isFoe) targetX = Math.max(targetX, aheadX + gap);
       else targetX = Math.min(targetX, aheadX - gap);
     }
@@ -1657,7 +1660,7 @@ function walkTick(dtMs){
     /* 近战/中距：目标是活的就贴到它那一行（贴身后才真的"面对面"） */
     var engageTgt = (o.range === "far") ? null : targetOf(o, isFoe);
     if (engageTgt){
-      var wob = ((o.slot || 0) % 2 === 0) ? -5 : 5;
+      var wob = ((o.slot || 0) % 2 === 0) ? -12 : 12;
       laneY = clamp(unitY(engageTgt) + wob, f.top + 8, f.bottom - 2);
     }
     var dx = targetX - o.x;
