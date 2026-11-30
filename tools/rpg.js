@@ -657,21 +657,41 @@ function activePreviewUnit(){
 }
 
 function triggerBigClearCombo(cellCount, colCnt){
-  if (!aliveEnemies().length) return;
+  var foes = aliveEnemies();
+  if (!foes.length) return;
   var now = performance.now();
+  R.comboBeams = R.comboBeams || [];
   if (cellCount >= 5){
-    /* 5 消 / L / T / 大面积：全队合击齐射！ */
+    /* 5 消 / L / T / 大面积：全队合击齐射！带全员金色合击光束 + 敌方连锁爆裂特效 */
     var units = aliveUnits();
     for (var i = 0; i < units.length; i++){
-      unitStrike(units[i], true);
+      var u5 = units[i];
+      u5.animStrike = now;
+      var f5 = foes[i % foes.length];
+      if (f5){
+        R.comboBeams.push({
+          t0: now + i * 45, dur: 320,
+          sx: stageXOf(u5, false) + 12, sy: stageYOf(u5, false) - 8,
+          tx: stageXOf(f5, true), ty: stageYOf(f5, true) - 10,
+          col: '#ffd466', wide: true
+        });
+        spawnFx('charge', stageXOf(u5, false), stageYOf(u5, false) - 14, { delay: i * 35, scale: 0.52 });
+      }
+      unitStrike(u5, true);
     }
+    for (var fi = 0; fi < foes.length; fi++){
+      var fx5 = stageXOf(foes[fi], true), fy5 = stageYOf(foes[fi], true);
+      spawnFx('cleave', fx5, fy5 - 8, { delay: 110 + fi * 70, scale: 0.68 });
+      spawnFx('boom', fx5, fy5 - 6, { delay: 180 + fi * 70, scale: 0.68 });
+    }
+    R.ultAnim = { t0: now, dur: 520, col: '#ffd466', soft: true };
     R.frenzyUntil = Math.max(R.frenzyUntil || 0, now + 3800);
     R.comboBanner = { text: '全队合击!', sub: cellCount + '格大消 · 全员齐射', color: '#ffd466', t0: now, dur: 1150 };
     juice('crit');
     sfx('combo', { round: 3 });
     pushLog('全队合击！' + cellCount + '格大消触发全员齐射');
   } else if (cellCount >= 4){
-    /* 4 消：参与列仓鼠立刻追击一次强化攻击 */
+    /* 4 消：参与列仓鼠立刻追击一次强化攻击 + 协同光束与斩击火花 */
     var seen = {};
     var strikers = [];
     for (var c = 0; c < 5; c++){
@@ -688,9 +708,23 @@ function triggerBigClearCombo(cellCount, colCnt){
       if (au.length) strikers.push(au[0]);
     }
     for (var j = 0; j < strikers.length; j++){
-      unitStrike(strikers[j], true);
+      var u4 = strikers[j];
+      u4.animStrike = now;
+      var f4 = foes[j % foes.length];
+      if (f4){
+        R.comboBeams.push({
+          t0: now + j * 40, dur: 280,
+          sx: stageXOf(u4, false) + 10, sy: stageYOf(u4, false) - 8,
+          tx: stageXOf(f4, true), ty: stageYOf(f4, true) - 10,
+          col: '#ffbe55', wide: false
+        });
+        spawnFx('slash', stageXOf(f4, true), stageYOf(f4, true) - 8, { delay: 90 + j * 60, scale: 0.64 });
+        spawnFx('crit', stageXOf(f4, true), stageYOf(f4, true) - 12, { delay: 150 + j * 60, scale: 0.52 });
+      }
+      unitStrike(u4, true);
     }
     R.comboBanner = { text: '协同合击!', sub: '4消追加强化突袭', color: '#ffbe55', t0: now, dur: 950 };
+    juice('hitBig');
     sfx('combo', { round: 2 });
     pushLog('协同合击！4消追加强化攻击');
   }
@@ -1130,7 +1164,14 @@ function unitStrike(u, empowered){
     if (atkKind === 'mag'){
       finalDmg = Math.round(unitMag(u) * (dmg / Math.max(1, u.baseDmg || 1)));
     }
-    if (foe) hurtFoe(foe, finalDmg, !!(act && act.pierce), u, atkKind);
+    if (foe){
+      if (typeof rangeBandOf === 'function' && rangeBandOf(u) === 'melee'){
+        var mx = Math.round((stageXOf(u, false) + stageXOf(foe, true)) * 0.5);
+        var my = Math.round((stageYOf(u, false) + stageYOf(foe, true)) * 0.5);
+        spawnFx('hit', mx, my, { scale: empowered ? 0.56 : 0.44, flip: false });
+      }
+      hurtFoe(foe, finalDmg, !!(act && act.pierce), u, atkKind);
+    }
   }
   if (empowered) floatText('强化', stageXOf(u, false), stageYOf(u, false) - 14, C.amber);
   /* 治疗走专用音，攻击还是走消除/连击音（打得响就等于打中了） */
@@ -1685,7 +1726,17 @@ function foeAct(foe){
     fDmg = Math.round(fDmg * 1.6);
     floatText('暴击!', stageXOf(foe, true), stageYOf(foe, true) - 16, '#ffd166', true);
   }
-  if (foe.atk > 0) hurtTeam(fDmg, fPierce);
+  if (foe.atk > 0){
+    if (typeof rangeBandOf === 'function' && rangeBandOf(foe) === 'melee'){
+      var wk0 = weakestAlly();
+      if (wk0){
+        var fmx = Math.round((stageXOf(foe, true) + stageXOf(wk0, false)) * 0.5);
+        var fmy = Math.round((stageYOf(foe, true) + stageYOf(wk0, false)) * 0.5);
+        spawnFx('hit', fmx, fmy, { scale: 0.42, flip: true });
+      }
+    }
+    hurtTeam(fDmg, fPierce);
+  }
   /* 嗜血天赋：打完回血 */
   var fHeal = talentSum(foe, 'blade', 'heal');
   if (fHeal > 0 && foe.hp < foe.hpMax){
@@ -1961,7 +2012,7 @@ function walkTick(dtMs){
                       : (midX - Math.round(halfW * 0.52));
     } else {
       var isTank = !!(o.tank || o.cls === 'tank' || o.type === 'crate');
-      var frontOffset = isTank ? 24 : 38;
+      var frontOffset = isTank ? 15 : 22;
       targetX = isFoe ? (midX + frontOffset) : (midX - frontOffset);
     }
 
@@ -2835,14 +2886,26 @@ function formationAt(side, idx){
   var p = list[idx % list.length];
   return (p && p.length >= 2) ? p : null;
 }
-function homePos(idx, isFoe, total){
+function homePos(idx, isFoe, total, o){
   var f = floorRect(), r = floorYRange();
-  var custom = formationAt(isFoe ? 'foe' : 'ally', idx);
-  if (custom){
-    return {
-      x: f.left + (f.right - f.left) * clamp(Number(custom[0]) || 0, 0, 1),
-      y: r.top + r.h * clamp(Number(custom[1]) || 0, 0, 1)
-    };
+  var midX = (f.left + f.right) / 2;
+  var halfW = Math.max(70, (f.right - f.left) * 0.5);
+  var guard = Math.round(STAGE2.sprite * 0.42);
+  /* 按职业射程直接落在对应排（前排近战 / 中排法术 / 后排远程），避免开场远程站前排 */
+  if (o && typeof rangeBandOf === 'function'){
+    var band = rangeBandOf(o);
+    var bx;
+    if (band === 'far'){
+      bx = isFoe ? (f.right - Math.max(30, guard + 4)) : (f.left + Math.max(30, guard + 4));
+    } else if (band === 'mid'){
+      bx = isFoe ? (midX + Math.round(halfW * 0.52)) : (midX - Math.round(halfW * 0.52));
+    } else {
+      var isTank = !!(o.tank || o.cls === 'tank' || o.type === 'crate');
+      var off = isTank ? 22 : 32;
+      bx = isFoe ? (midX + off) : (midX - off);
+    }
+    var by = (typeof bandYOf === 'function') ? bandYOf(o, isFoe, f) : (r.top + r.h * 0.5);
+    return { x: bx, y: by };
   }
   total = Math.max(1, total || (CFG.slots || 5));
   var col = idx % 2, row = Math.floor(idx / 2);
@@ -2855,15 +2918,15 @@ function homePos(idx, isFoe, total){
 /* 初始站位夹在"守卫带"内，避免第一帧就贴边 */
 function ensurePosClamped(o, f){
   if (!o) return;
-  var guard = Math.round(STAGE2.sprite * 0.5);
+  var guard = Math.round(STAGE2.sprite * 0.42);
   o.x = clamp(o.x, f.left + guard, f.right - guard);
-  o.y = clamp(o.y, f.top + 8, f.bottom - 2);
+  o.y = clamp(o.y, f.top + 6, f.bottom - 4);
 }
 
 function ensurePos(o, idx, isFoe, total){
   if (!o) return;
   if (typeof o.x !== 'number' || typeof o.y !== 'number'){
-    var p = homePos(idx, isFoe, total);
+    var p = homePos(idx, isFoe, total, o);
     o.x = p.x; o.y = p.y;
   }
 }
@@ -4117,6 +4180,72 @@ function drawFrenzyAndComboHud(now){
     ctx.restore();
   }
 
+  /* 全厂爆产 / 全队合击 舞台光浪与冲击环 */
+  if (R.ultAnim && L){
+    var ua = R.ultAnim;
+    var uAge = now - ua.t0;
+    if (uAge >= ua.dur){
+      R.ultAnim = null;
+    } else {
+      var up = uAge / ua.dur;
+      var uFade = 1 - up;
+      var ux = L.pad, uy = L.giftY, uw = W - L.pad * 2, uh = L.giftH;
+      ctx.save();
+      ctx.beginPath();
+      rr(ux, uy, uw, uh, 12);
+      ctx.clip();
+      /* 全屏金闪 + 从左向右扫过的爆产光带 */
+      ctx.fillStyle = 'rgba(255,212,102,' + ((ua.soft ? 0.14 : 0.24) * uFade).toFixed(2) + ')';
+      ctx.fillRect(ux, uy, uw, uh);
+      var sweepX = ux - 40 + (uw + 80) * up;
+      var sg = ctx.createLinearGradient(sweepX - 45, 0, sweepX + 45, 0);
+      sg.addColorStop(0, 'rgba(255,236,150,0)');
+      sg.addColorStop(0.5, 'rgba(255,244,186,' + ((ua.soft ? 0.42 : 0.65) * uFade).toFixed(2) + ')');
+      sg.addColorStop(1, 'rgba(255,236,150,0)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(sweepX - 45, uy, 90, uh);
+      /* 中心扩散冲击环 */
+      var rcx = ux + uw * 0.52, rcy = uy + uh * 0.56;
+      ctx.strokeStyle = 'rgba(255,224,112,' + (0.75 * uFade).toFixed(2) + ')';
+      ctx.lineWidth = 3 * uFade + 1;
+      ctx.beginPath();
+      ctx.arc(rcx, rcy, 16 + up * uw * 0.58, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  /* 全队合击 / 协同合击 / 爆产 金色连携光束 */
+  if (R.comboBeams && R.comboBeams.length){
+    for (var bi = R.comboBeams.length - 1; bi >= 0; bi--){
+      var bm = R.comboBeams[bi];
+      var bAge = now - bm.t0;
+      if (bAge < 0) continue;
+      if (bAge >= bm.dur){ R.comboBeams.splice(bi, 1); continue; }
+      var bp = bAge / bm.dur;
+      var bFade = 1 - bp;
+      var headT = Math.min(1, bp * 1.45);
+      var tailT = Math.max(0, bp * 1.2 - 0.35);
+      var x1 = bm.sx + (bm.tx - bm.sx) * tailT;
+      var y1 = bm.sy + (bm.ty - bm.sy) * tailT;
+      var x2 = bm.sx + (bm.tx - bm.sx) * headT;
+      var y2 = bm.sy + (bm.ty - bm.sy) * headT;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, bFade * 1.3);
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = bm.col || '#ffd466';
+      ctx.lineWidth = bm.wide ? 7 : 5;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.strokeStyle = '#fffbe6';
+      ctx.lineWidth = bm.wide ? 3 : 2;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      if (typeof drawFourPointStar === 'function'){
+        drawFourPointStar(x2, y2, bm.wide ? 8 : 6, bp * 5, '#fffbe6');
+      }
+      ctx.restore();
+    }
+  }
+
   /* 4消协同合击 / 5消全队合击 顶部轻量横幅（不挡仓鼠） */
   if (R.comboBanner){
     var cb = R.comboBanner;
@@ -4150,11 +4279,24 @@ draw = function(){
   }
 };
 
-/* 抬手时朝对面探身（左右对峙：我方往右、敌方往左），让"要打人了"看得见 */
+/* 抬手/出手时朝对面猛探身（近战大幅前冲做出贴身厮杀感） */
 function lungeDX(o, isFoe){
-  if (!o || !(o.windup > 0)) return 0;
-  var p = 1 - o.windup / STAGE.windupMs;
-  return Math.sin(clamp(p, 0, 1) * Math.PI) * 5 * (isFoe ? -1 : 1);
+  if (!o) return 0;
+  var dir = isFoe ? -1 : 1;
+  var isMelee = (typeof rangeBandOf === 'function') ? (rangeBandOf(o) === 'melee') : (o.range !== 'far');
+  var amp = isMelee ? 14 : 5;
+  var dx = 0;
+  if (o.windup > 0){
+    var p = 1 - o.windup / STAGE.windupMs;
+    dx = Math.sin(clamp(p, 0, 1) * Math.PI) * amp * dir;
+  }
+  if (o.animStrike){
+    var sa = performance.now() - o.animStrike;
+    if (sa >= 0 && sa < 160){
+      dx += Math.sin((1 - sa / 160) * Math.PI) * (isMelee ? 12 : 4) * dir;
+    }
+  }
+  return dx;
 }
 
 /* ---------- 像素贴图（Tessera 出的 16×16，注入成 64×64 data URL） ----------
@@ -5167,14 +5309,41 @@ function useUlt(){
   if (R.mod && R.mod.noUlt) return false;       // 某些关卡停电：大招停用
   if (R.energy < CFG.ult.cost) return false;
   R.energy = 0;
+  var now = performance.now();
   var list = aliveEnemies();
+  var allies = aliveUnits();
   /* 5 人版：伤害随上阵人数走，别让"少上人"变成更划算的选择 */
-  var dmg = 14 + 4 * aliveUnits().length;
-  for (var i = 0; i < list.length; i++) hurtFoe(list[i], dmg, true);
+  var dmg = 14 + 4 * allies.length;
+
+  /* 爆产大招动画：全屏金色光浪 + 全队蓄力齐射光束 + 敌方连锁爆裂 */
+  R.ultAnim = { t0: now, dur: 760, col: '#ffd466', soft: false };
+  R.comboBeams = R.comboBeams || [];
+  for (var ai = 0; ai < allies.length; ai++){
+    var au = allies[ai];
+    au.animStrike = now;
+    spawnFx('charge', stageXOf(au, false), stageYOf(au, false) - 14, { delay: ai * 30, scale: 0.62 });
+    if (list.length){
+      var tgt = list[ai % list.length];
+      R.comboBeams.push({
+        t0: now + 60 + ai * 40, dur: 340,
+        sx: stageXOf(au, false) + 12, sy: stageYOf(au, false) - 10,
+        tx: stageXOf(tgt, true), ty: stageYOf(tgt, true) - 10,
+        col: '#ffd466', wide: true
+      });
+    }
+  }
+  for (var i = 0; i < list.length; i++){
+    var ex = stageXOf(list[i], true), ey = stageYOf(list[i], true);
+    spawnFx('boom', ex, ey - 10, { delay: 110 + i * 75, scale: 0.78 });
+    spawnFx('crit', ex, ey - 16, { delay: 150 + i * 75, scale: 0.62 });
+    spawnFx('zap', ex, ey - 8, { delay: 190 + i * 75, scale: 0.62 });
+    hurtFoe(list[i], dmg, true);
+  }
   if (R.tut) R.tutUlt = true;
-  R.ultFlash = performance.now() + 420;
-  floatText('全厂爆产 ' + dmg, W / 2, L.giftY + L.giftH * 0.22, C.amber, true);
-  sfx('tool');
+  R.ultFlash = now + 520;
+  R.comboBanner = { text: '全厂爆产!', sub: '全屏穿透重击 ' + dmg, color: '#ffd466', t0: now, dur: 1100 };
+  juice('crit');
+  sfx('combo', { round: 3 });
   checkBattleEnd();
   return true;
 }
