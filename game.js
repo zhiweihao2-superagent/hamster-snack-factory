@@ -1003,7 +1003,7 @@ function layout(){
   H = (canvas.clientHeight || 844) - SAFE_TOP - SAFE_BOT;
   var pad = Math.round(W * 0.045);
   var headerH = Math.max(36, Math.round(H * 0.048));
-  var bottomH = Math.max(48, Math.round(H * 0.068));
+  var bottomH = 14;
   var cs = Math.floor(Math.min((W - pad * 2) / N, (H * 0.46) / N));
   var boardW = cs * N;
   var boardY, giftY, giftH;
@@ -1386,65 +1386,7 @@ function drawParts(){
 }
 
 function drawBottom(){
-  var y = H - L.bottomH;
-  var hb = L.bottomH - Math.round(L.bottomH * 0.18);
-  rr(L.pad, y, W - L.pad * 2, hb, 10);
-  ctx.fillStyle = C.panel; ctx.fill();
-  ctx.lineWidth = 1; ctx.strokeStyle = C.line; ctx.stroke();
-
-  // 重开
-  var bw = Math.round(W * 0.15), bh = Math.round(hb * 0.62);
-  var bx = W - L.pad - 8 - bw, byy = y + Math.round((hb - bh) / 2);
-  rr(bx, byy, bw, bh, bh / 2);
-  ctx.fillStyle = C.panel2; ctx.fill();
-  ctx.lineWidth = 1; ctx.strokeStyle = C.line; ctx.stroke();
-  txt('重开', bx + bw / 2, byy + bh * 0.68, Math.max(10, Math.round(W * 0.032)), C.muted, 'center', true);
-  HIT.restart = [bx, byy, bw, bh];
-
-  // 三个工具：点一下用一次。有库存时亮着，用光变灰；等选格子的那个按下后描边变亮
-  var chip = Math.round(hb * 0.66);
-  var cy = y + Math.round((hb - chip) / 2);
-  var cx = L.pad + 8;
-  var roomW = bx - 8 - cx;
-  var gap = 6;
-  var bw2 = Math.min(Math.round(chip * 2.2), Math.floor((roomW - gap * 2) / 3));
-  var now = performance.now();
-  for (var i = 0; i < TOOLS.length; i++){
-    var t = TOOLS[i], n = S.tools[i] || 0;
-    var tx = cx + i * (bw2 + gap);
-    var on = n > 0, armed = S.arm === i;
-    rr(tx, cy, bw2, chip, 9);
-    ctx.fillStyle = on ? '#4a4160' : '#2a2338';
-    ctx.fill();
-    ctx.lineWidth = armed ? Math.max(2, Math.round(chip * 0.07)) : 1;
-    ctx.strokeStyle = armed ? C.amber : (on ? '#6d6188' : C.line);
-    ctx.stroke();
-    // 图标在左，文字「机 ×2」在右，各自占一块，谁也不压谁
-    var s = Math.round(chip * 0.56);
-    drawToolMark(tx + 7 + s / 2, cy + chip / 2, s, i, on);
-    var fs = Math.max(9, Math.round(chip * 0.34));
-    txt(t.mark + ' ×' + n, tx + bw2 - 7, cy + chip * 0.62, fs, on ? C.ink : '#6a6480', 'right', true);
-    if (armed && now % 900 < 560){
-      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(232,172,80,.6)';
-      rr(tx - 2, cy - 2, bw2 + 4, chip + 4, 10); ctx.stroke();
-    }
-    HIT['tool' + i] = [tx, cy, bw2, chip];
-  }
-  if (S.arm >= 0){
-    // 选了要指定格子的工具：给一句提示，否则玩家不知道下一步点哪儿。
-    // 只能放在礼盒区中间（盘上会盖住方块、盘下只有十几像素、工具条里没位置），
-    // 提示是临时的，压住礼盒剪影不挡任何操作。
-    var tipFs = Math.max(10, Math.round(W * 0.031));
-    ctx.font = '700 ' + tipFs + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
-    var tw = ctx.measureText(TOOLS[S.arm].tip).width;
-    var th = Math.round(tipFs * 2.0);
-    var tbx = Math.round((W - tw) / 2) - 11;
-    var tby = L.giftY + Math.round(L.giftH * 0.5) - Math.round(th / 2);
-    rr(tbx, tby, tw + 22, th, th / 2);
-    ctx.fillStyle = 'rgba(28,23,40,.96)'; ctx.fill();
-    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(232,172,80,.65)'; ctx.stroke();
-    txt(TOOLS[S.arm].tip, W / 2, tby + th * 0.67, tipFs, C.amber, 'center', true);
-  }
+  /* 底部三道具已精简移除，重开按钮移至顶栏右上角 */
 }
 
 /* 工具图标：全是代码画，跟零食方块一个语言 */
@@ -2855,18 +2797,23 @@ var ROSTER = {
 /* 基础血量：玩家侧现在有"5 鼠 + 倍率 + 天赋"三重增幅，所以基数抬到这里的量级，
    关卡表里的 hpMul 就能回到 1.x（P4）。改这里 = 改全游戏敌人血量基准。 */
 var FOES = {
-  crate: { name: '纸箱鼠', hp: 46,  charge: 3, atk: 15,  box: 1, cls: 'tank',  tier: 2, range: 'melee' },
-  shell: { name: '抛壳鼠', hp: 56,  charge: 3, atk: 19, pierce: 1, cls: 'blade', tier: 2, range: 'melee' },
-  thief: { name: '拾荒鼠', hp: 60,  charge: 4, atk: 0, cls: 'shot',  tier: 2, range: 'far' },
-  boss:  { name: '质检机', hp: 210, charge: 4, atk: 34, boss: 1, cls: 'hex', tier: 2, range: 'mid' },
-  glue:  { name: '喷胶鼠', hp: 70,  charge: 4, atk: 8,  cls: 'care',  tier: 2, range: 'far' },
-  blast: { name: '引信鼠', hp: 44,  charge: 4, atk: 9,  blast: 1, cls: 'blade', tier: 2, range: 'melee' },
+  crate: { name: '纸箱鼠', hp: 62,  charge: 3, atk: 19,  box: 1, cls: 'tank',  tier: 2, range: 'melee' },
+  shell: { name: '抛壳鼠', hp: 74,  charge: 3, atk: 24, pierce: 1, cls: 'blade', tier: 2, range: 'melee' },
+  thief: { name: '拾荒鼠', hp: 80,  charge: 4, atk: 0, cls: 'shot',  tier: 2, range: 'far' },
+  boss:  { name: '质检机', hp: 280, charge: 4, atk: 44, boss: 1, cls: 'hex', tier: 2, range: 'mid' },
+  glue:  { name: '喷胶鼠', hp: 92,  charge: 4, atk: 11, cls: 'care',  tier: 2, range: 'far' },
+  blast: { name: '引信鼠', hp: 60,  charge: 4, atk: 12, blast: 1, cls: 'blade', tier: 2, range: 'melee' },
 };
 (function(){
   var src = RPGR.foes || {};
   for (var k in src){
     FOES[k] = FOES[k] || {};
     for (var f in src[k]) FOES[k][f] = src[k][f];
+  }
+  /* 方案 B 难度提升：移除了底部道具与波间三选一，并整体上调敌方血量与攻击 */
+  for (var ek in FOES){
+    if (FOES[ek].hp) FOES[ek].hp = Math.round(FOES[ek].hp * 1.32);
+    if (FOES[ek].atk) FOES[ek].atk = Math.round(FOES[ek].atk * 1.28);
   }
 })();
 
@@ -5229,13 +5176,9 @@ function checkBattleEnd(){
   // 没有步数限制：不存在"用尽"这个状态
 }
 
-/* 三选一的频次：每 N 波给一次（默认 2 → 5 波里给 2 次：第 2 波后、第 4 波后）。
-   pickEveryN = 1 是"每波都给"，0 表示关掉。 */
+/* 波间三选一已移除：局内专注三消喂鼠与爆产大招，养成回归局外补给站 */
 function shouldPick(){
-  var n = CFG.pickEveryN;
-  if (n === undefined) n = 2;
-  if (!n || n <= 0) return false;
-  return ((R.wave + 1) % n) === 0;
+  return false;
 }
 
 /* ---------- 13.5 波间三选一（临时增益，只在本关有效） ---------- */
@@ -7977,11 +7920,21 @@ function drawFoeArt(x, y, s, foe){
   ctx.restore();
 }
 
-/* ---------- 17. 顶栏接管：精简单行标题栏（敌方血量已在战场各自头顶显示） ---------- */
+/* ---------- 17. 顶栏接管：精简单行标题栏 + 右上角重开按钮 ---------- */
 drawHeader = function(){
   var p = L.pad, y = Math.round(L.headerH * 0.66);
-  txt('第 ' + S.level + ' 关 · ' + CHAPTER.name, p, y, Math.round(W * 0.042), C.ink, 'left', true);
-  txt('消除 ' + (S.swapCount || 0) + ' 次 · 无限步', W - p, y, Math.round(W * 0.032), C.muted, 'right', true);
+  txt('第 ' + S.level + ' 关 · ' + CHAPTER.name, p, y, Math.round(W * 0.041), C.ink, 'left', true);
+
+  /* 右上角极简「重开」胶囊（原底部道具栏已移除） */
+  var rw = 44, rh = 22;
+  var rx = W - p - rw, ry = Math.round((L.headerH - rh) / 2) + 2;
+  rr(rx, ry, rw, rh, 11);
+  ctx.fillStyle = C.panel2; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = C.line; ctx.stroke();
+  txt('重开', rx + rw / 2, ry + 15, 10, C.muted, 'center', true);
+  HIT.restart = [rx, ry, rw, rh];
+
+  txt('消除 ' + (S.swapCount || 0) + ' 次', rx - 8, y, Math.round(W * 0.030), C.muted, 'right', true);
 };
 
 /* ---------- 18. 结算卡片：换成 RPG 数据 ---------- */

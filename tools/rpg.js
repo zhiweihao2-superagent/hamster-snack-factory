@@ -131,18 +131,23 @@ var ROSTER = {
 /* 基础血量：玩家侧现在有"5 鼠 + 倍率 + 天赋"三重增幅，所以基数抬到这里的量级，
    关卡表里的 hpMul 就能回到 1.x（P4）。改这里 = 改全游戏敌人血量基准。 */
 var FOES = {
-  crate: { name: '纸箱鼠', hp: 46,  charge: 3, atk: 15,  box: 1, cls: 'tank',  tier: 2, range: 'melee' },
-  shell: { name: '抛壳鼠', hp: 56,  charge: 3, atk: 19, pierce: 1, cls: 'blade', tier: 2, range: 'melee' },
-  thief: { name: '拾荒鼠', hp: 60,  charge: 4, atk: 0, cls: 'shot',  tier: 2, range: 'far' },
-  boss:  { name: '质检机', hp: 210, charge: 4, atk: 34, boss: 1, cls: 'hex', tier: 2, range: 'mid' },
-  glue:  { name: '喷胶鼠', hp: 70,  charge: 4, atk: 8,  cls: 'care',  tier: 2, range: 'far' },
-  blast: { name: '引信鼠', hp: 44,  charge: 4, atk: 9,  blast: 1, cls: 'blade', tier: 2, range: 'melee' },
+  crate: { name: '纸箱鼠', hp: 62,  charge: 3, atk: 19,  box: 1, cls: 'tank',  tier: 2, range: 'melee' },
+  shell: { name: '抛壳鼠', hp: 74,  charge: 3, atk: 24, pierce: 1, cls: 'blade', tier: 2, range: 'melee' },
+  thief: { name: '拾荒鼠', hp: 80,  charge: 4, atk: 0, cls: 'shot',  tier: 2, range: 'far' },
+  boss:  { name: '质检机', hp: 280, charge: 4, atk: 44, boss: 1, cls: 'hex', tier: 2, range: 'mid' },
+  glue:  { name: '喷胶鼠', hp: 92,  charge: 4, atk: 11, cls: 'care',  tier: 2, range: 'far' },
+  blast: { name: '引信鼠', hp: 60,  charge: 4, atk: 12, blast: 1, cls: 'blade', tier: 2, range: 'melee' },
 };
 (function(){
   var src = RPGR.foes || {};
   for (var k in src){
     FOES[k] = FOES[k] || {};
     for (var f in src[k]) FOES[k][f] = src[k][f];
+  }
+  /* 方案 B 难度提升：移除了底部道具与波间三选一，并整体上调敌方血量与攻击 */
+  for (var ek in FOES){
+    if (FOES[ek].hp) FOES[ek].hp = Math.round(FOES[ek].hp * 1.32);
+    if (FOES[ek].atk) FOES[ek].atk = Math.round(FOES[ek].atk * 1.28);
   }
 })();
 
@@ -2505,13 +2510,9 @@ function checkBattleEnd(){
   // 没有步数限制：不存在"用尽"这个状态
 }
 
-/* 三选一的频次：每 N 波给一次（默认 2 → 5 波里给 2 次：第 2 波后、第 4 波后）。
-   pickEveryN = 1 是"每波都给"，0 表示关掉。 */
+/* 波间三选一已移除：局内专注三消喂鼠与爆产大招，养成回归局外补给站 */
 function shouldPick(){
-  var n = CFG.pickEveryN;
-  if (n === undefined) n = 2;
-  if (!n || n <= 0) return false;
-  return ((R.wave + 1) % n) === 0;
+  return false;
 }
 
 /* ---------- 13.5 波间三选一（临时增益，只在本关有效） ---------- */
@@ -5253,11 +5254,21 @@ function drawFoeArt(x, y, s, foe){
   ctx.restore();
 }
 
-/* ---------- 17. 顶栏接管：精简单行标题栏（敌方血量已在战场各自头顶显示） ---------- */
+/* ---------- 17. 顶栏接管：精简单行标题栏 + 右上角重开按钮 ---------- */
 drawHeader = function(){
   var p = L.pad, y = Math.round(L.headerH * 0.66);
-  txt('第 ' + S.level + ' 关 · ' + CHAPTER.name, p, y, Math.round(W * 0.042), C.ink, 'left', true);
-  txt('消除 ' + (S.swapCount || 0) + ' 次 · 无限步', W - p, y, Math.round(W * 0.032), C.muted, 'right', true);
+  txt('第 ' + S.level + ' 关 · ' + CHAPTER.name, p, y, Math.round(W * 0.041), C.ink, 'left', true);
+
+  /* 右上角极简「重开」胶囊（原底部道具栏已移除） */
+  var rw = 44, rh = 22;
+  var rx = W - p - rw, ry = Math.round((L.headerH - rh) / 2) + 2;
+  rr(rx, ry, rw, rh, 11);
+  ctx.fillStyle = C.panel2; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = C.line; ctx.stroke();
+  txt('重开', rx + rw / 2, ry + 15, 10, C.muted, 'center', true);
+  HIT.restart = [rx, ry, rw, rh];
+
+  txt('消除 ' + (S.swapCount || 0) + ' 次', rx - 8, y, Math.round(W * 0.030), C.muted, 'right', true);
 };
 
 /* ---------- 18. 结算卡片：换成 RPG 数据 ---------- */
