@@ -2665,7 +2665,14 @@ function stageYOf(u, isFoe){ return u ? unitY(u) - STAGE2.sprite * 0.45 : floorY
 /* 舞台背景图：构建时由 studio 注入成 window.GAME.assets.stage_bg（data URL） */
 var BG_IMG = null;
 function stageBgImg(){
-  /* ① 优先 game_studio 注入的 assets.stage_bg */
+  /* ① 关卡专属贴图优先：stage-bg-1..6（每关一张） */
+  if (typeof artFromMap === "function"){
+    var lv = (((S && S.level) || 1) - 1) % 6 + 1;
+    var img = artFromMap(unitArtMap(), ['stage-bg-' + lv]);
+    if (!img) img = artFromMap(unitArtMap(), ['stage-bg']);
+    if (img) return img;
+  }
+  /* ② 退路：game_studio 注入的通用 assets.stage_bg */
   var src = (typeof window !== 'undefined' && window.GAME && window.GAME.assets)
     ? window.GAME.assets.stage_bg : null;
   if (src){
@@ -2676,14 +2683,6 @@ function stageBgImg(){
       BG_IMG.src = src;
     }
     if (BG_IMG.__ready) return BG_IMG;
-  }
-  /* ② 否则用关卡专属贴图：stage-bg-1..6，缺了就退回 stage-bg */
-  if (typeof artFromMap === "function"){
-    var lv = (((S && S.level) || 1) - 1) % 6 + 1;
-    var key = 'stage-bg-' + lv;
-    var img = artFromMap(unitArtMap(), [key]);
-    if (!img) img = artFromMap(unitArtMap(), ['stage-bg']);
-    if (img) return img;
   }
   return null;
 }
@@ -2729,10 +2728,25 @@ function drawFloorBg(now, bx, by, bw, bh){
   if (img){
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    /* 铺满整个舞台盒（墙在上、地板在下），再压一层暗纱保证文字可读 */
-    ctx.drawImage(img, bx + 1, by + 1, bw - 2, bh - 2);
-    ctx.fillStyle = 'rgba(20,16,30,.18)';
-    ctx.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
+    /* 背景图按"宽度铺满 + 顶部对齐"：美术是按 2:1 宽画幅设计的（上墙下地、中间留空），
+       拉伸会变形、cover 裁切又会把两侧道具裁掉，所以只用它的上半段，下面接我们自己的地板 */
+    var boxW = bw - 2, boxH = bh - 2;
+    var iw = img.width || 330, ih = img.height || 168;
+    var dh = Math.round(boxW * ih / Math.max(1, iw));
+    ctx.drawImage(img, bx + 1, by + 1, boxW, dh);
+    /* 图与地板之间做渐变过渡，避免一条硬边 */
+    var fadeH = Math.min(Math.round(dh * 0.5), Math.round(boxH * 0.5));
+    var fg = ctx.createLinearGradient(0, by + 1 + dh - fadeH, 0, by + 1 + dh);
+    fg.addColorStop(0, "rgba(20,16,30,0)");
+    fg.addColorStop(1, "rgba(20,16,30,.92)");
+    ctx.fillStyle = fg;
+    ctx.fillRect(bx + 1, by + 1 + dh - fadeH, boxW, fadeH);
+    if (boxH > dh){
+      ctx.fillStyle = "rgba(20,16,30,.92)";
+      ctx.fillRect(bx + 1, by + 1 + dh, boxW, boxH - dh);
+    }
+    ctx.fillStyle = "rgba(20,16,30,.02)";
+    ctx.fillRect(bx + 1, by + 1, boxW, boxH);
     ctx.restore();
     /* 地面区再盖一层轻薄的地砖格线，给"能站人的地面"以尺度 */
     ctx.save();
