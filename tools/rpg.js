@@ -1443,24 +1443,16 @@ function triggerUnitBurstSkill(u, isManual){
 
 /* 每帧推进技能冷却 */
 function skillTick(dtMs, now){
-  /* 花生能量满 → 先给 2.8 秒金框跳动窗口（支持玩家主动点头像卡时机，或等新波进场），超时自动保底释放 */
+  /* 花生能量满 100% → 有敌方在场时立刻自动释放技能（波间无怪时自动攒住，下波进场瞬间秒放） */
   var hasFoes = aliveEnemies().length > 0;
-  var fastAuto = (CFG.timeScale || 1) > 1.5;
   for (var bi = 0; bi < R.units.length; bi++){
     var bu = R.units[bi];
     if (!bu || !bu.alive || (bu.skillEng || 0) < 99.99){
       if (bu) bu.skillReadyAt = 0;
       continue;
     }
-    if (!hasFoes){
-      /* 波间无怪时稳稳攒住，等下波怪进场再计时/点放 */
-      bu.skillReadyAt = 0;
-      continue;
-    }
-    if (!bu.skillReadyAt) bu.skillReadyAt = now;
-    if (fastAuto || (now - bu.skillReadyAt >= 2800)){
-      triggerUnitBurstSkill(bu, false);
-    }
+    if (!hasFoes) continue;
+    triggerUnitBurstSkill(bu, false);
   }
   if (!skillsEnabled()) return;
   var cdMul = (RULES.skills && typeof RULES.skills.cdMul === 'number') ? RULES.skills.cdMul : 1;
@@ -2598,30 +2590,13 @@ function clearBindings(slot){
   if (n) sfx("tap");
   return n;
 }
-/* 5列仓鼠头像卡点击放技 + 棋盘拖动/按住列实时预览高亮（绝不拦截三消交换） */
+/* 棋盘拖动/按住列实时预览高亮（技能已改为满能自动释放，绝不拦截三消交换） */
 canvas.addEventListener('pointerdown', function(e){
   try {
     if (S.phase !== 'play' || !L) return;
     if (R.tut && R.tutSwap && !R.tutUlt) return;
     var rect = canvas.getBoundingClientRect();
     var px = e.clientX - rect.left, py = e.clientY - rect.top - SAFE_TOP;
-    /* ① 点到列顶仓鼠头像卡：能量满 100% 时立刻主动卡时机放技 */
-    if (L.colBarY !== undefined && L.colBarH &&
-        py >= L.colBarY - 6 && py <= L.colBarY + L.colBarH + 2 &&
-        px >= L.boardX && px < L.boardX + L.boardW){
-      var colIdx = Math.floor((px - L.boardX) / L.cs);
-      if (colIdx >= 0 && colIdx < N){
-        var cu = R.units && R.units[colIdx];
-        if (cu && cu.alive && (cu.skillEng || 0) >= 99.99){
-          if (triggerUnitBurstSkill(cu, true)){
-            if (e.preventDefault) e.preventDefault();
-            e.stopImmediatePropagation();
-            return;
-          }
-        }
-      }
-    }
-    /* ② 点在棋盘上：记录当前列用于实时点亮上方仓鼠头像与战场脚底光环 */
     var cell = (typeof hitCell === 'function') ? hitCell(px, py) : null;
     R.dragCol = cell ? cell[1] : -1;
   } catch (err) {}
@@ -3425,7 +3400,7 @@ function drawColHamsterBar(){
       if (alive){
         /* 右上状态标：满技⚡点放 > 残血急盾 > 瓜子攻↑ > 职业简称 */
         if (skillReady){
-          txt('点放', bx + bw / 2, cy + 12, 9, '#fff099', 'center', true);
+          txt('满能', bx + bw / 2, cy + 12, 9, '#fff099', 'center', true);
         } else if (lowHp){
           txt('急盾', bx + bw / 2, cy + 12, 9, '#ff867c', 'center', true);
         } else if (atkBoosted){
