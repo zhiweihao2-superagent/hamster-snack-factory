@@ -12695,24 +12695,29 @@ function drawShop(){
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
   drawShopBg();
 
-  /* 顶栏 */
+  /* 顶栏：左标题 · 右金币 + 轻量「图鉴」胶囊按钮 */
   var hY = Math.round(H * 0.056);
   if (!SHOP.mainTab) SHOP.mainTab = 'team';
   txt(SHOP.mainTab === 'shop' ? '商店' : '我的队伍', pad, hY, Math.round(W * 0.045), C.ink, 'left', true);
-  txt('金币 ' + SHOP.coins, W - pad, hY, Math.round(W * 0.041), '#ffd166', 'right', true);
 
-  /* 顶部六个按钮一行对齐：队伍 / 商店 / 组装 / 盒 / 背包 / 图鉴 */
-  var barN = 6, barGap = 5, barH2 = 34;
+  var cdW = 46, cdH = 22, cdX = W - pad - cdW, cdY = hY - 16;
+  rr(cdX, cdY, cdW, cdH, 11);
+  ctx.fillStyle = 'rgba(34,27,48,.92)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(199,182,255,.36)'; ctx.stroke();
+  txt('图鉴', cdX + cdW / 2, cdY + 15, 10, '#d5c8ff', 'center', true);
+  shopHit(cdX, cdY, cdW, cdH, function(){ SHOP.codex = true; sfx('tap'); });
+
+  txt('金币 ' + SHOP.coins, cdX - 10, hY, Math.round(W * 0.039), '#ffd166', 'right', true);
+
+  /* 顶部精简为 3 个宽大主导航：队伍 / 组装 / 商店（一步直达） */
+  var barN = 3, barGap = 8, barH2 = 34;
   var barX = pad, barY = hY + 12;
   var barW = Math.floor((W - pad * 2 - barGap * (barN - 1)) / barN);
   var boxN2 = boxList().length;
   var barItems = [
     { label: '队伍', kind: 'tab', key: 'team' },
-    { label: '商店', kind: 'tab', key: 'shop' },
     { label: '组装', kind: 'page', page: 'fuse' },
-    { label: boxN2 ? ('盒 ' + boxN2) : '盒', kind: 'page', page: 'box', hot: boxN2 > 0 },
-    { label: '背包', kind: 'page', page: 'bag' },
-    { label: '图鉴', kind: 'page', page: 'codex' }
+    { label: '商店', kind: 'tab', key: 'shop' }
   ];
   for (var bi = 0; bi < barItems.length; bi++){
     var it = barItems[bi];
@@ -12721,23 +12726,16 @@ function drawShop(){
     if (active){
       pxBtn(bxx, barY, barW, barH2, C.amber, '#9c5f18', '#ffe1a3', true);
     } else {
-      pxPanel(bxx, barY, barW, barH2, it.hot ? 'rgba(80,62,118,.9)' : 'rgba(34,27,48,.92)',
-              it.hot ? 'rgba(199,182,255,.85)' : 'rgba(199,182,255,.32)', 1);
+      pxPanel(bxx, barY, barW, barH2, 'rgba(34,27,48,.92)', 'rgba(199,182,255,.32)', 1);
     }
-    txt(it.label, bxx + barW / 2, barY + (active ? 21 : 22), Math.max(11, Math.round(W * 0.028)),
-        active ? '#24150e' : (it.hot ? '#efeaff' : '#d5c8ff'), 'center', true);
+    txt(it.label, bxx + barW / 2, barY + (active ? 21 : 22), Math.max(12, Math.round(W * 0.032)),
+        active ? '#24150e' : '#dfd4ff', 'center', true);
     (function(item){
       shopHit(bxx, barY, barW, barH2, function(){
         if (item.kind === 'tab'){
           if (SHOP.mainTab !== item.key){ SHOP.mainTab = item.key; sfx('tap'); }
         } else if (item.page === 'fuse'){
           SHOP.page = 'fuse'; FUSE.result = null; FUSE.main = -1; FUSE.sub = -1; sfx('tap');
-        } else if (item.page === 'box'){
-          SHOP.page = 'box'; sfx('tap');
-        } else if (item.page === 'bag'){
-          SHOP.page = 'bag'; sfx('tap');
-        } else {
-          SHOP.codex = true; sfx('tap');
         }
       });
     })(it);
@@ -12746,11 +12744,38 @@ function drawShop(){
   /* 商店页整块交给 drawStorePage，队伍页不画货架 */
   if (SHOP.mainTab === 'shop'){ drawStorePage(pad); return; }
 
-  var cardX = pad, cardW = W - pad * 2;
-  var ratsY = barY + barH2 + 24;
+  /* 队伍页内轻量资产切换栏：仓鼠栏 / 仓鼠盒 / 背包 + 右侧上场数 */
+  var subY = barY + barH2 + 8, subH = 24;
+  var bagN = gearCountAll();
+  var bks = SHOP.books || {};
+  for (var bkk in bks) bagN += (bks[bkk] | 0);
+  var subPills = [
+    { label: '仓鼠栏 ' + SHOP.rats.length + '/' + rosterCap(), active: true, hot: false, onClick: null },
+    { label: boxN2 ? ('仓鼠盒 ' + boxN2) : '仓鼠盒', active: false, hot: boxN2 > 0, onClick: function(){ SHOP.page = 'box'; sfx('tap'); } },
+    { label: bagN ? ('背包 ' + bagN) : '背包', active: false, hot: bagN > 0, onClick: function(){ SHOP.page = 'bag'; sfx('tap'); } }
+  ];
+  var sx2 = pad;
+  for (var sp = 0; sp < subPills.length; sp++){
+    var pill = subPills[sp];
+    var pw2 = sp === 0 ? 86 : (sp === 1 ? (boxN2 ? 68 : 54) : (bagN ? 58 : 46));
+    rr(sx2, subY, pw2, subH, 12);
+    ctx.fillStyle = pill.active ? 'rgba(232,172,80,.22)' : (pill.hot ? 'rgba(84,64,124,.88)' : 'rgba(34,27,48,.82)');
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = pill.active ? C.amber : (pill.hot ? 'rgba(199,182,255,.8)' : 'rgba(255,255,255,.14)');
+    ctx.stroke();
+    txt(pill.label, sx2 + pw2 / 2, subY + 15.5, 9.5,
+        pill.active ? '#ffd98a' : (pill.hot ? '#efeaff' : '#a89ec0'), 'center', true);
+    if (pill.onClick){
+      shopHit(sx2, subY, pw2, subH, pill.onClick);
+    }
+    sx2 += pw2 + 6;
+  }
   var onCount = squadOnCount();
-  txt('我的仓鼠 ' + SHOP.rats.length + '/' + rosterCap() + ' · 上场 ' + onCount + '/' + fieldCap(),
-      pad, ratsY - 7, Math.max(10, Math.round(W * 0.026)), '#b5acc9', 'left');
+  txt('上场 ' + onCount + '/' + fieldCap(), W - pad, subY + 15.5, 10, '#9ce8b2', 'right', true);
+
+  var cardX = pad, cardW = W - pad * 2;
+  var ratsY = subY + subH + 8;
   /* 每页 6 只（3×2） */
   var COLS = 2, PER_PAGE = 6;
   var gx = 8;
