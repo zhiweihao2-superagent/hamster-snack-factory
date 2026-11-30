@@ -3370,10 +3370,12 @@ var COMBO_GESTURES = {
   star5:         { title: '五职齐聚 · 五色五芒星', hint: '连划「☆」五芒星阵',  col: '#ffe680', dur: 4000, pts: [[0.52,0.22],[0.74,0.78],[0.22,0.44],[0.82,0.44],[0.30,0.78],[0.52,0.22]] }
 };
 
-/* 4消 / 5消+ 职业羁绊合击：
+/* 单次移动触发连消（Cascade >= 2）合击：
    - 单鼠无法合击（需至少 2 只存活仓鼠参与）
-   - 触发后在舞台弹出限时手势轨道（R.comboQte），玩家需在倒计时内用手指划出相同轨道才真正释放合击，超时则消失 */
-function triggerBigClearCombo(cellCount, colCnt){
+   - 严格统计本次移动所有连消命中的列对应的存活仓鼠职业，按职业组合触发对应手势轨道与合击演出
+   - 若单次移动触发 4 连消及以上，直接号召全队存活仓鼠共同参战（轻松触发五鼠合击） */
+function triggerBigClearCombo(cascadeRounds, colScores){
+  if ((cascadeRounds | 0) < 2) return;
   var foes = aliveEnemies();
   if (!foes.length) return;
   var aliveAll = aliveUnits();
@@ -3384,40 +3386,35 @@ function triggerBigClearCombo(cellCount, colCnt){
   var strikers = [];
   var leadUnit = null;
   var bestColScore = -1;
+  var seen = {};
   for (var c0 = 0; c0 < 5; c0++){
-    var cc0 = colCnt && colCnt[c0];
-    var sc0 = cc0 ? (cc0.energy + cc0.armor + cc0.parts) : 0;
-    if (sc0 > bestColScore){
-      var uCol = colTargetUnit(c0);
-      if (uCol && uCol.alive){ bestColScore = sc0; leadUnit = uCol; }
-    }
-  }
-
-  if (cellCount >= 5){
-    strikers = aliveAll.slice(0, 5);
-  } else {
-    var seen = {};
-    for (var c = 0; c < 5; c++){
-      var cc = colCnt && colCnt[c];
-      if (!cc || (cc.energy + cc.armor + cc.parts) <= 0) continue;
-      var tu = colTargetUnit(c);
-      if (tu && tu.alive && !seen[tu.slot]){
-        seen[tu.slot] = true;
-        strikers.push(tu);
+    var sc0 = (colScores && colScores[c0]) ? colScores[c0] : 0;
+    if (sc0 <= 0) continue;
+    var uCol = colTargetUnit(c0);
+    if (uCol && uCol.alive){
+      if (sc0 > bestColScore){ bestColScore = sc0; leadUnit = uCol; }
+      if (!seen[uCol.slot]){
+        seen[uCol.slot] = true;
+        strikers.push(uCol);
       }
     }
+  }
+  /* 4 连消及以上超强连锁：全队存活仓鼠共同响应参战 */
+  if (cascadeRounds >= 4){
+    strikers = aliveAll.slice(0, 5);
   }
   var n = Math.min(5, strikers.length);
   if (n < 2) return; /* 参与仓鼠不足 2 只，不触发合击 */
 
-  /* 汇总参与仓鼠的总攻击基数 */
+  /* 汇总参与仓鼠的总攻击基数（连消段数越高威力越强） */
+  var cascadeBonus = 1 + Math.min(0.60, Math.max(0, cascadeRounds - 2) * 0.15);
   var teamPower = 0;
   var hpSum = 0, hpMaxSum = 0;
   var clsMap = { tank: [], blade: [], shot: [], hex: [], care: [] };
   for (var si = 0; si < strikers.length; si++){
     var su = strikers[si];
     var baseP = (su.act && su.act.dmg) ? su.act.dmg : (su.baseDmg || 8);
-    teamPower += Math.round(baseP * colAtkFactor(su));
+    teamPower += Math.round(baseP * colAtkFactor(su) * cascadeBonus);
     hpSum += su.hp || 0;
     hpMaxSum += su.hpMax || 1;
     clsMap[comboClsOf(su)].push(su);
@@ -3443,6 +3440,10 @@ function triggerBigClearCombo(cellCount, colCnt){
   } else if (n >= 3 && dpsList.length >= 3 && avgHpPct >= 0.55){
     recipe = 'meteor';
     castUnits = dpsList.slice(0, 4);
+  } else if (n >= 3 && clsMap.tank.length && clsMap.hex.length && (clsMap.blade.length || clsMap.shot.length)){
+    /* 盾+刃+法 / 盾+射+法 等 3 职攻防法组合：触发熔岩震地/火雨三鼠合击 */
+    recipe = clsMap.blade.length ? 'lava_slam' : 'meteor';
+    castUnits = [clsMap.tank[0], clsMap.hex[0], clsMap.blade[0] || clsMap.shot[0]];
   } else {
     var uA = (leadUnit && strikers.indexOf(leadUnit) >= 0) ? leadUnit : strikers[0];
     var uB = null;
@@ -3759,8 +3760,15 @@ commitClear = function(cells, round, log, rec, label){
              + (R.cascadeBonus || 0)) * multYield();
     addYield(cnt, mult, colCnt);
     if (typeof spawnStarGuides === 'function' && starCells.length) spawnStarGuides(starCells);
-    /* 大面积消除（4消 / 5消+）触发合击 */
-    if (cells.length >= 4) triggerBigClearCombo(cells.length, colCnt);
+    /* 累计本次移动的连消段数与各列消除量，在 trySwap 结束时统一判定合击 */
+    if (R.moveCombo){
+      R.moveCombo.rounds = Math.max(R.moveCombo.rounds, r);
+      R.moveCombo.cells += cells.length;
+      for (var mc = 0; mc < 5; mc++){
+        var mcc = colCnt[mc];
+        R.moveCombo.colScores[mc] += (mcc.energy + mcc.armor + mcc.parts);
+      }
+    }
     /* 连消（Cascade >= 2）触发狂热加速（全队攻速 +45%） */
     if (r >= 2){
       var nowF = performance.now();
@@ -5805,8 +5813,14 @@ trySwap = function(a, b){
   // 没有步数限制：只要小队还在，就能一直消
   var before = S.swapCount || 0;
   R.stepThisTurn = false;
+  R.moveCombo = { rounds: 0, cells: 0, colScores: [0, 0, 0, 0, 0] };
   var ok = _rpgTrySwap.apply(null, arguments);
+  var mc = R.moveCombo;
+  R.moveCombo = null;
   if (ok && (S.swapCount || 0) > before) R.stepThisTurn = true;   // 有效交换（含连锁的那一手）
+  if (ok && mc && mc.rounds >= 2){
+    triggerBigClearCombo(mc.rounds, mc.colScores);
+  }
   if (R.tut && ok && !R.tutSwap) R.tutSwap = true;                 // 教学关：第一次成功消除就开打
   return ok;
 };
