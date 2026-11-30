@@ -1734,8 +1734,28 @@ function onDown(e){
   var pt = [e.clientX - rect.left, e.clientY - rect.top - SAFE_TOP];
   drag = { start: pt, cell: hitCell(pt[0], pt[1]), done: false };
 
-  // 动画期间不接操作，否则连点会把还没演完的那一步顶掉
+  /* 胜负结算按钮与重开按钮：即使棋盘消除动画还没播完也立刻响应，绝不卡点击 */
+  if ((S.phase === 'win' || S.phase === 'lose') && inRect(pt, HIT.again)){
+    S.anim = null; S.sel = null;
+    if (S.phase === 'win') newRun((Date.now() ^ 0x5f3a) & 0x7fffffff);
+    else startLevel(S.level);
+    drag = null;
+    return;
+  }
+  if (inRect(pt, HIT.restart)){
+    S.anim = null; S.sel = null;
+    newRun((Date.now() ^ 0x1f) & 0x7fffffff);
+    drag = null;
+    return;
+  }
+
+  // 动画期间不接棋盘操作，否则连点会把还没演完的那一步顶掉
   if (S.anim){ drag = null; return; }
+  // 开局特色倒计时期间锁定棋盘，不许提前消除
+  if (S.phase === 'play' && typeof R !== 'undefined' && R.intro && performance.now() < R.intro.t0 + R.intro.dur){
+    drag = null;
+    return;
+  }
   if (S.phase === 'play' && S.hintOpen){
     if (inRect(pt, HIT.ok)){ S.hintOpen = false; drag = null; }
     return;
@@ -1747,13 +1767,6 @@ function onDown(e){
     }
     return;
   }
-  if ((S.phase === 'win' || S.phase === 'lose') && inRect(pt, HIT.again)){
-    if (S.phase === 'win') newRun((Date.now() ^ 0x5f3a) & 0x7fffffff);
-    else startLevel(S.level);
-    drag = null;
-    return;
-  }
-  if (inRect(pt, HIT.restart)){ newRun((Date.now() ^ 0x1f) & 0x7fffffff); drag = null; return; }
 
   // 底部三个工具：点一下用一次。需要选格子的按下后进入「待点」状态，再点盘面。
   if (S.phase === 'play'){
@@ -1789,6 +1802,7 @@ function onDown(e){
 
 function onMove(e){
   if (!drag || drag.done || S.phase !== 'play' || S.hintOpen) return;
+  if (typeof R !== 'undefined' && R.intro && performance.now() < R.intro.t0 + R.intro.dur) return;
   var rect = canvas.getBoundingClientRect();
   var px = e.clientX - rect.left, py = e.clientY - rect.top - SAFE_TOP;
   var dx = px - drag.start[0], dy = py - drag.start[1];
@@ -1809,6 +1823,7 @@ function onMove(e){
 function onUp(e){
   if (!drag) return;
   if (S.anim){ drag = null; return; }
+  if (typeof R !== 'undefined' && R.intro && performance.now() < R.intro.t0 + R.intro.dur){ drag = null; return; }
   var rect = canvas.getBoundingClientRect();
   var pt = [e.clientX - rect.left, e.clientY - rect.top - SAFE_TOP];
   if (!drag.done && S.phase === 'play' && !S.hintOpen){
@@ -4363,6 +4378,7 @@ function aliveUnits(){
 function loseTeam(){
   if (S.phase !== 'play') return;
   S.phase = 'lose';
+  S.anim = null; S.sel = null; R.dragCol = -1;
   pushLog('全队阵亡，工厂失守');
   sfx('lose');
 }
@@ -5267,6 +5283,7 @@ function checkBattleEnd(){
       else spawnWave(R.wave + 1);            // 不给卡就直接进下一波
     } else if (S.phase === 'play'){
       S.phase = 'win';
+      S.anim = null; S.sel = null; R.dragCol = -1;
       if (R.eventCoin && typeof addCoins === 'function'){
         addCoins(R.eventCoin);
         pushLog('事件奖励：+' + R.eventCoin + ' 金币');
@@ -6693,6 +6710,12 @@ function drawIntroOverlay(){
     else if (left < 500) alpha = Math.max(0, left / 500);
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    /* 倒计时期间轻压暗棋盘，明确提示倒计时结束后才可消除 */
+    if (L && L.boardW){
+      ctx.fillStyle = 'rgba(12,9,18,.42)';
+      rr(L.boardX - 4, L.boardY - 4, L.boardW + 8, L.boardW + 8, 14);
+      ctx.fill();
+    }
     var bw2 = W - L.pad * 2 - 24, bh2 = 116;
     var bx2 = L.pad + 12, by2 = L.giftY + Math.round(L.giftH * 0.32);
     rr(bx2, by2, bw2, bh2, 16);

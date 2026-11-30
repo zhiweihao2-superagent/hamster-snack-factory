@@ -1697,6 +1697,7 @@ function aliveUnits(){
 function loseTeam(){
   if (S.phase !== 'play') return;
   S.phase = 'lose';
+  S.anim = null; S.sel = null; R.dragCol = -1;
   pushLog('全队阵亡，工厂失守');
   sfx('lose');
 }
@@ -2601,6 +2602,7 @@ function checkBattleEnd(){
       else spawnWave(R.wave + 1);            // 不给卡就直接进下一波
     } else if (S.phase === 'play'){
       S.phase = 'win';
+      S.anim = null; S.sel = null; R.dragCol = -1;
       if (R.eventCoin && typeof addCoins === 'function'){
         addCoins(R.eventCoin);
         pushLog('事件奖励：+' + R.eventCoin + ' 金币');
@@ -4027,6 +4029,12 @@ function drawIntroOverlay(){
     else if (left < 500) alpha = Math.max(0, left / 500);
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    /* 倒计时期间轻压暗棋盘，明确提示倒计时结束后才可消除 */
+    if (L && L.boardW){
+      ctx.fillStyle = 'rgba(12,9,18,.42)';
+      rr(L.boardX - 4, L.boardY - 4, L.boardW + 8, L.boardW + 8, 14);
+      ctx.fill();
+    }
     var bw2 = W - L.pad * 2 - 24, bh2 = 116;
     var bx2 = L.pad + 12, by2 = L.giftY + Math.round(L.giftH * 0.32);
     rr(bx2, by2, bw2, bh2, 16);
