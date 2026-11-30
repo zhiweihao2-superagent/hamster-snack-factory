@@ -3118,6 +3118,7 @@ function rpgResetBattle(){
   R.armor = 0; R.parts = 0; R.energy = 0;
   R.enemies = []; R.queue = []; R.wave = 0;
   R.shots = []; R.fx = [];
+  R.comboQte = null; R.comboScene = null; R.comboBanner = null;
   R.hitstopUntil = 0; R.shakeUntil = 0; R.shakeMag = 0;
   R.dmgDealt = 0; R.kills = 0; R.floats = []; R.pending = { energy: 0, armor: 0, parts: 0 };
   R.pendingCol = [
@@ -3354,9 +3355,24 @@ function comboClsOf(u){
   return u.range === 'melee' ? 'blade' : 'shot';
 }
 
+/* 11 套职业合击对应的手势轨道（归一化舞台坐标 [0..1, 0..1]，单笔连划即可触发） */
+var COMBO_GESTURES = {
+  cross:         { title: '近战合击 · 十字裂空斩', hint: '划出「×」交叉斩',     col: '#ffbe55', dur: 3200, pts: [[0.20,0.28],[0.80,0.78],[0.80,0.28],[0.20,0.78]] },
+  shield_snipe:  { title: '盾射合击 · 盾墙狙击',   hint: '向右划出贯穿直线 →', col: '#7de0ff', dur: 3000, pts: [[0.16,0.56],[0.50,0.56],[0.86,0.56]] },
+  lava_slam:     { title: '盾法合击 · 熔岩震地',   hint: '向下重划砸地 ↓',     col: '#ff8a4c', dur: 3000, pts: [[0.52,0.24],[0.52,0.54],[0.52,0.82]] },
+  barrage_slash: { title: '刃射合击 · 弹幕追击斩', hint: '划出「Z」字疾风斩',   col: '#6ef2d6', dur: 3400, pts: [[0.22,0.30],[0.80,0.30],[0.24,0.76],[0.82,0.76]] },
+  flame_vortex:  { title: '刃法合击 · 炎刃龙卷',   hint: '画圈卷起炎刃龙卷 ○', col: '#ff7043', dur: 3400, pts: [[0.52,0.26],[0.76,0.54],[0.52,0.80],[0.28,0.54],[0.52,0.26]] },
+  star_barrage:  { title: '射法合击 · 星火陨弹',   hint: '划出「V」字召唤陨弹', col: '#c48aff', dur: 3100, pts: [[0.20,0.30],[0.52,0.80],[0.84,0.30]] },
+  holy_burst:    { title: '圣光合击 · 圣光加护',   hint: '划出「∧」圣光拱弧',  col: '#74f2a8', dur: 3100, pts: [[0.20,0.78],[0.52,0.26],[0.84,0.78]] },
+  tri_holy:      { title: '铁三角合击 · 圣盾三角阵', hint: '划出「△」三角法阵', col: '#ffd466', dur: 3400, pts: [[0.52,0.24],[0.80,0.76],[0.24,0.76],[0.52,0.24]] },
+  meteor:        { title: '输出团合击 · 乱舞火雨阵', hint: '向右下斜划火流星 ↘', col: '#ffae5c', dur: 3000, pts: [[0.18,0.26],[0.52,0.54],[0.86,0.80]] },
+  allout:        { title: '满编合击 · 全军总攻',   hint: '划出冲锋箭矢 →',     col: '#ffd466', dur: 3200, pts: [[0.16,0.56],[0.50,0.30],[0.86,0.56]] },
+  star5:         { title: '五职齐聚 · 五色五芒星', hint: '连划「☆」五芒星阵',  col: '#ffe680', dur: 4000, pts: [[0.52,0.22],[0.74,0.78],[0.22,0.44],[0.82,0.44],[0.30,0.78],[0.52,0.22]] }
+};
+
 /* 4消 / 5消+ 职业羁绊合击：
    - 单鼠无法合击（需至少 2 只存活仓鼠参与）
-   - 优先以本次消除贡献最大的列对应仓鼠为主角，与队友按职业组合触发专属合击演出与实战效果 */
+   - 触发后在舞台弹出限时手势轨道（R.comboQte），玩家需在倒计时内用手指划出相同轨道才真正释放合击，超时则消失 */
 function triggerBigClearCombo(cellCount, colCnt){
   var foes = aliveEnemies();
   if (!foes.length) return;
@@ -3400,7 +3416,6 @@ function triggerBigClearCombo(cellCount, colCnt){
   var clsMap = { tank: [], blade: [], shot: [], hex: [], care: [] };
   for (var si = 0; si < strikers.length; si++){
     var su = strikers[si];
-    su.animStrike = now;
     var baseP = (su.act && su.act.dmg) ? su.act.dmg : (su.baseDmg || 8);
     teamPower += Math.round(baseP * colAtkFactor(su));
     hpSum += su.hp || 0;
@@ -3408,7 +3423,6 @@ function triggerBigClearCombo(cellCount, colCnt){
     clsMap[comboClsOf(su)].push(su);
   }
   var avgHpPct = hpMaxSum > 0 ? (hpSum / hpMaxSum) : 1;
-  var sortedFoes = foes.slice().sort(function(a, b){ return a.hp - b.hp; });
 
   /* 挑选羁绊类型与出镜主角 */
   var recipe = '';
@@ -3430,7 +3444,6 @@ function triggerBigClearCombo(cellCount, colCnt){
     recipe = 'meteor';
     castUnits = dpsList.slice(0, 4);
   } else {
-    /* 双人职业羁绊：优先以主角列仓鼠 + 另一只不同职业队友配对；血线低时优先拉奶鼠救场 */
     var uA = (leadUnit && strikers.indexOf(leadUnit) >= 0) ? leadUnit : strikers[0];
     var uB = null;
     if (avgHpPct < 0.65 && clsMap.care.length){
@@ -3453,34 +3466,70 @@ function triggerBigClearCombo(cellCount, colCnt){
 
     if (cA === 'care' || cB === 'care'){
       recipe = 'holy_burst';
-      castUnits = cA === 'care' ? [uA, uB] : [uB, uA]; /* [0]=care, [1]=partner */
+      castUnits = cA === 'care' ? [uA, uB] : [uB, uA];
     } else if (isMelee(cA) && isMelee(cB)){
       recipe = 'cross';
     } else if (pairHas('tank', 'shot')){
       recipe = 'shield_snipe';
-      castUnits = cA === 'tank' ? [uA, uB] : [uB, uA]; /* [0]=tank, [1]=shot */
+      castUnits = cA === 'tank' ? [uA, uB] : [uB, uA];
     } else if (pairHas('tank', 'hex')){
       recipe = 'lava_slam';
-      castUnits = cA === 'tank' ? [uA, uB] : [uB, uA]; /* [0]=tank, [1]=hex */
+      castUnits = cA === 'tank' ? [uA, uB] : [uB, uA];
     } else if (pairHas('blade', 'shot')){
       recipe = 'barrage_slash';
-      castUnits = cA === 'blade' ? [uA, uB] : [uB, uA]; /* [0]=blade, [1]=shot */
+      castUnits = cA === 'blade' ? [uA, uB] : [uB, uA];
     } else if (pairHas('blade', 'hex')){
       recipe = 'flame_vortex';
-      castUnits = cA === 'blade' ? [uA, uB] : [uB, uA]; /* [0]=blade, [1]=hex */
+      castUnits = cA === 'blade' ? [uA, uB] : [uB, uA];
     } else if (pairHas('shot', 'hex')){
       recipe = 'star_barrage';
-      castUnits = cA === 'shot' ? [uA, uB] : [uB, uA]; /* [0]=shot, [1]=hex */
+      castUnits = cA === 'shot' ? [uA, uB] : [uB, uA];
     } else if (cA === 'hex' && cB === 'hex'){
       recipe = 'meteor';
     } else {
-      recipe = 'barrage_slash'; /* 双射等纯远程组合 */
+      recipe = 'barrage_slash';
     }
   }
 
-  /* 执行对应职业羁绊的特效演出与实战效果 */
+  /* 若当前已有手势在划，且新合击人数不高于当前，则保留当前手势不打断玩家 */
+  if (R.comboQte && now < R.comboQte.t0 + R.comboQte.dur && R.comboQte.n >= n) return;
+
+  var gDef = COMBO_GESTURES[recipe] || COMBO_GESTURES.cross;
+  R.comboQte = {
+    recipe: recipe,
+    n: n,
+    castUnits: castUnits,
+    teamPower: teamPower,
+    title: gDef.title,
+    hint: gDef.hint,
+    col: gDef.col,
+    pts: gDef.pts,
+    t0: now,
+    dur: gDef.dur,
+    step: 0,
+    drawing: false,
+    trail: []
+  };
+  sfx('tap');
+  pushLog('合击就绪！限时划出「' + gDef.hint + '」触发 ' + gDef.title);
+}
+
+/* 玩家在限时内划完对应轨道后，真正执行合击演出与实战伤害 */
+function executeComboRecipe(qte){
+  if (!qte) return;
+  var foes = aliveEnemies();
+  if (!foes.length) return;
+  var aliveAll = aliveUnits();
+  if (aliveAll.length < 2) return;
+  var now = performance.now();
+  var recipe = qte.recipe;
+  var castUnits = (qte.castUnits || []).filter(function(u){ return u && u.alive; });
+  if (castUnits.length < 2) castUnits = aliveAll.slice(0, Math.min(5, qte.n || 2));
+  for (var si = 0; si < castUnits.length; si++) castUnits[si].animStrike = now;
+  var teamPower = qte.teamPower || 24;
+  var sortedFoes = foes.slice().sort(function(a, b){ return a.hp - b.hp; });
+
   if (recipe === 'cross'){
-    /* 近战+近战：十字裂空斩 — 左上/右上对向合斩，高额破甲重击 + 自身加盾 */
     var tgtsC = sortedFoes.slice(0, 2);
     var dmgC = Math.max(12, Math.round(teamPower * 0.78));
     R.comboScene = { kind: 'cross', t0: now, dur: 580, units: castUnits.slice(0, 2) };
@@ -3499,7 +3548,6 @@ function triggerBigClearCombo(cellCount, colCnt){
     pushLog('近战合击·十字裂空斩！破甲重创 ' + tgtsC.length + ' 敌');
 
   } else if (recipe === 'shield_snipe'){
-    /* 盾+射：盾墙狙击 — 盾鼠中场展开能量盾墙，射鼠穿透盾墙轰出贯穿激光 */
     var dmgSS = Math.max(12, Math.round(teamPower * 0.72));
     R.comboScene = { kind: 'shield_snipe', t0: now, dur: 620, units: castUnits.slice(0, 2) };
     for (var is = 0; is < aliveAll.length; is++){
@@ -3509,14 +3557,13 @@ function triggerBigClearCombo(cellCount, colCnt){
     for (var js = 0; js < sortedFoes.length; js++){
       var ftS = sortedFoes[js];
       spawnFx('crit', stageXOf(ftS, true), stageYOf(ftS, true) - 8, { delay: 220 + js * 45, scale: 0.62 });
-      hurtFoe(ftS, dmgSS, true, castUnits[1], 'phys');
+      hurtFoe(ftS, dmgSS, true, castUnits[1] || castUnits[0], 'phys');
     }
     R.comboBanner = { text: '盾射合击 · 盾墙狙击!', sub: '全队+16厚盾 · 贯穿破甲激光', color: '#7de0ff', t0: now, dur: 1100 };
     juice('crit'); sfx('combo', { round: 2 });
     pushLog('盾射合击·盾墙狙击！全队加盾并穿透狙杀');
 
   } else if (recipe === 'lava_slam'){
-    /* 盾+法：熔岩震地 — 法鼠火球灌注盾鼠，高空重砸炸出熔岩震地波 */
     var dmgLS = Math.max(13, Math.round(teamPower * 0.66));
     R.comboScene = { kind: 'lava_slam', t0: now, dur: 640, units: castUnits.slice(0, 2) };
     for (var jl = 0; jl < sortedFoes.length; jl++){
@@ -3534,7 +3581,6 @@ function triggerBigClearCombo(cellCount, colCnt){
     pushLog('盾法合击·熔岩震地！全屏灼烧震退');
 
   } else if (recipe === 'barrage_slash'){
-    /* 刃+射（或双射）：弹幕追击斩 — 扇形弹雨压制 + Z字疾风三连斩 */
     var tgtsB = sortedFoes.slice(0, 3);
     var dmgB = Math.max(12, Math.round(teamPower * 0.74));
     R.comboScene = { kind: 'barrage_slash', t0: now, dur: 600, units: castUnits.slice(0, 2) };
@@ -3549,7 +3595,6 @@ function triggerBigClearCombo(cellCount, colCnt){
     pushLog('刃射合击·弹幕追击斩！疾风连斩 ' + tgtsB.length + ' 敌');
 
   } else if (recipe === 'flame_vortex'){
-    /* 刃+法：炎刃龙卷 — 烈焰旋风缠绕刃鼠横扫敌阵，全队攻击暴涨 */
     var dmgFV = Math.max(13, Math.round(teamPower * 0.68));
     R.comboScene = { kind: 'flame_vortex', t0: now, dur: 640, units: castUnits.slice(0, 2) };
     for (var af = 0; af < aliveAll.length; af++){
@@ -3567,21 +3612,19 @@ function triggerBigClearCombo(cellCount, colCnt){
     pushLog('刃法合击·炎刃龙卷！烈焰横扫全队攻+30%');
 
   } else if (recipe === 'star_barrage'){
-    /* 射+法：星火陨弹 — 裂隙法阵展开 + 天降魔法流星弹幕 */
     var dmgSB = Math.max(13, Math.round(teamPower * 0.70));
     R.comboScene = { kind: 'star_barrage', t0: now, dur: 660, units: castUnits.slice(0, 2) };
     for (var jsb = 0; jsb < sortedFoes.length; jsb++){
       var ftSB = sortedFoes[jsb];
       spawnFx('boom', stageXOf(ftSB, true), stageYOf(ftSB, true) - 8, { delay: 180 + jsb * 55, scale: 0.64 });
       spawnFx('zap', stageXOf(ftSB, true), stageYOf(ftSB, true) - 10, { delay: 230 + jsb * 55, scale: 0.58 });
-      hurtFoe(ftSB, dmgSB, false, castUnits[1], 'mag');
+      hurtFoe(ftSB, dmgSB, false, castUnits[1] || castUnits[0], 'mag');
     }
     R.comboBanner = { text: '射法合击 · 星火陨弹!', sub: '裂隙星弹轰炸全屏', color: '#c48aff', t0: now, dur: 1100 };
     juice('crit'); sfx('combo', { round: 2 });
     pushLog('射法合击·星火陨弹！裂隙流星弹轰炸全场');
 
   } else if (recipe === 'holy_burst'){
-    /* 任意+奶：圣光加护 — 奶鼠圣光光柱加持搭档，全队回血+加盾+净化波 */
     var dmgHB = Math.max(10, Math.round(teamPower * 0.58));
     R.comboScene = { kind: 'holy_burst', t0: now, dur: 640, units: castUnits.slice(0, 2) };
     for (var ah = 0; ah < aliveAll.length; ah++){
@@ -3601,7 +3644,6 @@ function triggerBigClearCombo(cellCount, colCnt){
     pushLog('圣光合击·圣光加护！全队回复并净化敌阵');
 
   } else if (recipe === 'tri_holy'){
-    /* 3~4只铁三角（盾+输出+奶）：圣盾三角阵 — 金/赤/翠三色法阵全能爆发 */
     var dmgTH = Math.max(13, Math.round(teamPower * 0.62));
     R.comboScene = { kind: 'tri_holy', t0: now, dur: 660, units: castUnits.slice(0, 3) };
     for (var at = 0; at < aliveAll.length; at++){
@@ -3614,14 +3656,13 @@ function triggerBigClearCombo(cellCount, colCnt){
     for (var jt = 0; jt < sortedFoes.length; jt++){
       var ftT = sortedFoes[jt];
       spawnFx('zap', stageXOf(ftT, true), stageYOf(ftT, true) - 8, { delay: 160 + jt * 55, scale: 0.66 });
-      hurtFoe(ftT, dmgTH, false, castUnits[1], 'mag');
+      hurtFoe(ftT, dmgTH, false, castUnits[1] || castUnits[0], 'mag');
     }
     R.comboBanner = { text: '铁三角合击 · 圣盾三角阵!', sub: '攻防奶全能 · 回血+15盾+18技', color: '#ffd466', t0: now, dur: 1150 };
     juice('crit'); sfx('combo', { round: 3 });
     pushLog('铁三角合击·圣盾三角阵！攻防奶全能爆发');
 
   } else if (recipe === 'meteor'){
-    /* 3~4只纯输出（或双法）：乱舞火雨阵 — 多色轨迹交织 + 天降四道火流星 */
     var dmgM = Math.max(14, Math.round(teamPower * 0.62));
     R.comboScene = { kind: 'meteor', t0: now, dur: 680, units: castUnits.slice(0, 4) };
     for (var am = 0; am < aliveAll.length; am++){
@@ -3643,7 +3684,6 @@ function triggerBigClearCombo(cellCount, colCnt){
     pushLog('输出团合击·乱舞火雨阵！天降流星轰炸全场');
 
   } else if (recipe === 'allout'){
-    /* 5只非五职满编：全军总攻狂潮 — 五鼠楔阵齐冲 + 各职业光束齐射 */
     var dmgA = Math.max(16, Math.round(teamPower * 0.65));
     R.comboScene = { kind: 'allout', t0: now, dur: 760, units: castUnits.slice(0, 5) };
     for (var aa = 0; aa < aliveAll.length; aa++){
@@ -3664,7 +3704,6 @@ function triggerBigClearCombo(cellCount, colCnt){
     pushLog('满编合击·全军总攻！五鼠齐射全队狂热');
 
   } else {
-    /* 5只五职齐聚（盾+刃+射+法+奶）：五色五芒星·终极奥义 */
     var dmg5 = Math.max(20, Math.round(teamPower * 0.74));
     R.comboScene = { kind: 'star5', t0: now, dur: 840, units: castUnits.slice(0, 5) };
     for (var a5 = 0; a5 < aliveAll.length; a5++){
@@ -5624,6 +5663,77 @@ function clearBindings(slot){
   if (n) sfx("tap");
   return n;
 }
+/* 合击手势轨道坐标映射（舞台内部安全绘制区） */
+function comboQteScreenPt(pt){
+  var ux = L.pad, uy = L.giftY, uw = W - L.pad * 2, uh = L.giftH;
+  var gx = ux + 8, gy = uy + 52, gw = uw - 16, gh = Math.max(80, uh - 84);
+  return [gx + pt[0] * gw, gy + pt[1] * gh];
+}
+function comboQteAdvance(qte, px, py){
+  if (!qte || !qte.pts) return false;
+  var hitR = 36;
+  while (qte.step < qte.pts.length){
+    var wp = comboQteScreenPt(qte.pts[qte.step]);
+    var dx = px - wp[0], dy = py - wp[1];
+    if (dx * dx + dy * dy <= hitR * hitR){
+      qte.step++;
+      sfx('tap');
+    } else {
+      break;
+    }
+  }
+  if (qte.step >= qte.pts.length){
+    var done = qte;
+    R.comboQte = null;
+    executeComboRecipe(done);
+    return true;
+  }
+  return false;
+}
+
+/* 限时合击手势划轨交互（舞台区域内拦截拖动，棋盘区域仍可正常三消） */
+canvas.addEventListener('pointerdown', function(e){
+  try {
+    if (S.phase !== 'play' || !L || !R.comboQte) return;
+    var now = performance.now();
+    if (now >= R.comboQte.t0 + R.comboQte.dur){ R.comboQte = null; return; }
+    var rect = canvas.getBoundingClientRect();
+    var px = e.clientX - rect.left, py = e.clientY - rect.top - SAFE_TOP;
+    var ux = L.pad, uy = L.giftY, uw = W - L.pad * 2, uh = L.giftH;
+    if (px >= ux - 6 && px <= ux + uw + 6 && py >= uy - 6 && py <= uy + uh + 10){
+      R.comboQte.drawing = true;
+      R.comboQte.step = 0;
+      R.comboQte.trail = [[px, py]];
+      comboQteAdvance(R.comboQte, px, py);
+      if (e.preventDefault) e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  } catch (err) {}
+}, true);
+canvas.addEventListener('pointermove', function(e){
+  try {
+    if (S.phase !== 'play' || !L || !R.comboQte || !R.comboQte.drawing) return;
+    var now = performance.now();
+    if (now >= R.comboQte.t0 + R.comboQte.dur){ R.comboQte = null; return; }
+    var rect = canvas.getBoundingClientRect();
+    var px = e.clientX - rect.left, py = e.clientY - rect.top - SAFE_TOP;
+    R.comboQte.trail.push([px, py]);
+    if (R.comboQte.trail.length > 48) R.comboQte.trail.shift();
+    comboQteAdvance(R.comboQte, px, py);
+    if (e.preventDefault) e.preventDefault();
+    e.stopImmediatePropagation();
+  } catch (err) {}
+}, true);
+function endComboQteStroke(){
+  if (R.comboQte && R.comboQte.drawing){
+    R.comboQte.drawing = false;
+    R.comboQte.step = 0;
+    R.comboQte.trail = [];
+  }
+}
+canvas.addEventListener('pointerup', endComboQteStroke, true);
+canvas.addEventListener('pointercancel', endComboQteStroke, true);
+
 /* 棋盘拖动/按住列实时预览高亮（技能已改为满能自动释放，绝不拦截三消交换） */
 canvas.addEventListener('pointerdown', function(e){
   try {
@@ -7539,9 +7649,163 @@ function drawComboScene(now){
   ctx.restore();
 }
 
+/* ---------- 限时合击手势轨道指引（玩家划出相同轨道触发合击，超时消失） ---------- */
+function drawComboQte(now){
+  var q = R.comboQte;
+  if (!q || !L) return;
+  if (S.phase !== 'play' || !aliveEnemies().length || aliveUnits().length < 2){
+    R.comboQte = null;
+    return;
+  }
+  var ux = L.pad, uy = L.giftY, uw = W - L.pad * 2, uh = L.giftH;
+  var leftMs = q.t0 + q.dur - now;
+  if (leftMs <= 0){
+    R.comboQte = null;
+    floatText('合击超时', ux + uw * 0.5, uy + uh * 0.48, '#cfc2b4', false);
+    return;
+  }
+  var frac = clamp(leftMs / q.dur, 0, 1);
+  var pts = [];
+  for (var i = 0; i < q.pts.length; i++) pts.push(comboQteScreenPt(q.pts[i]));
+
+  ctx.save();
+  ctx.beginPath();
+  rr(ux, uy, uw, uh, 12);
+  ctx.clip();
+
+  /* 半透明暗底 + 脉冲外框，突出手势轨道 */
+  ctx.fillStyle = 'rgba(10, 8, 22, 0.44)';
+  ctx.fillRect(ux, uy, uw, uh);
+  var urgent = leftMs < 900;
+  var pulse = 0.5 + 0.5 * Math.sin(now / (urgent ? 85 : 160));
+  ctx.strokeStyle = urgent ? ('rgba(255,96,96,' + (0.65 + 0.35 * pulse).toFixed(2) + ')') : q.col;
+  ctx.lineWidth = 2.6;
+  rr(ux + 1.5, uy + 1.5, uw - 3, uh - 3, 11);
+  ctx.stroke();
+
+  /* 顶部合击提示条 + 倒计时进度条 */
+  var barX = ux + 10, barY = uy + 8, barW = uw - 20, barH = 38;
+  rr(barX, barY, barW, barH, 9);
+  ctx.fillStyle = 'rgba(18,14,32,0.88)';
+  ctx.fill();
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = urgent ? '#ff6b6b' : q.col;
+  ctx.stroke();
+
+  txt(q.title + ' · ' + q.hint, barX + 10, barY + 15.5, 10.5, '#fff6df', 'left', true);
+  txt((leftMs / 1000).toFixed(1) + 's', barX + barW - 10, barY + 15.5, 10.5, urgent ? '#ff7b7b' : q.col, 'right', true);
+
+  /* 倒计时条 */
+  var tX = barX + 10, tY = barY + 24, tW = barW - 20, tH = 6;
+  rr(tX, tY, tW, tH, 3);
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  ctx.fill();
+  if (frac > 0.01){
+    rr(tX, tY, Math.max(6, tW * frac), tH, 3);
+    ctx.fillStyle = urgent ? '#ff6464' : q.col;
+    ctx.fill();
+  }
+
+  /* 虚线引导轨道 */
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.setLineDash([7, 7]);
+  ctx.lineDashOffset = -(now * 0.045);
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  for (var p0 = 0; p0 < pts.length; p0++){
+    if (p0 === 0) ctx.moveTo(pts[p0][0], pts[p0][1]);
+    else ctx.lineTo(pts[p0][0], pts[p0][1]);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  /* 已划通的实线高亮段 */
+  if (q.step >= 2){
+    ctx.strokeStyle = q.col;
+    ctx.lineWidth = 6.5;
+    ctx.beginPath();
+    for (var p1 = 0; p1 < Math.min(q.step, pts.length); p1++){
+      if (p1 === 0) ctx.moveTo(pts[p1][0], pts[p1][1]);
+      else ctx.lineTo(pts[p1][0], pts[p1][1]);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  /* 沿整条轨道循环滑动的引导光点，直观展示滑动方向 */
+  if (pts.length >= 2){
+    var segs = pts.length - 1;
+    var cyc = ((now - q.t0) % 1200) / 1200;
+    var fIdx = cyc * segs;
+    var sIdx = Math.min(segs - 1, Math.floor(fIdx));
+    var sFrac = fIdx - sIdx;
+    var gx = pts[sIdx][0] + (pts[sIdx + 1][0] - pts[sIdx][0]) * sFrac;
+    var gy = pts[sIdx][1] + (pts[sIdx + 1][1] - pts[sIdx][1]) * sFrac;
+    ctx.save();
+    ctx.fillStyle = q.col;
+    ctx.globalAlpha = 0.35;
+    ctx.beginPath(); ctx.arc(gx, gy, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.95;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(gx, gy, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  /* 各个路径节点（倒序绘制，确保起点 1 始终盖在闭合终点之上；已点亮=金白实心，下一目标=脉动光圈） */
+  for (var ni = pts.length - 1; ni >= 0; ni--){
+    var nx = pts[ni][0], ny = pts[ni][1];
+    var doneN = ni < q.step;
+    var isNext = ni === q.step;
+    /* 若起点已完成且闭合终点尚未到达，不重复绘制已完成的起点压住终点 */
+    if (doneN && ni === 0 && pts.length > 2 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1]) continue;
+    ctx.save();
+    if (isNext){
+      ctx.strokeStyle = q.col;
+      ctx.lineWidth = 2.4;
+      ctx.globalAlpha = 0.55 + 0.45 * pulse;
+      ctx.beginPath(); ctx.arc(nx, ny, 14 + 4 * pulse, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = doneN ? q.col : (isNext ? '#fffbe8' : 'rgba(24,20,38,0.86)');
+    ctx.beginPath(); ctx.arc(nx, ny, doneN ? 8 : (isNext ? 10 : 8), 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = doneN ? '#ffffff' : q.col;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    if (!doneN){
+      txt(String(ni + 1), nx, ny + 3.5, 9, isNext ? '#241a10' : '#fff6df', 'center', true);
+    }
+    ctx.restore();
+  }
+
+  /* 玩家实时手指划出的发光轨迹 */
+  if (q.trail && q.trail.length >= 2){
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = q.col;
+    ctx.lineWidth = 9;
+    ctx.globalAlpha = 0.72;
+    ctx.beginPath();
+    ctx.moveTo(q.trail[0][0], q.trail[0][1]);
+    for (var ti = 1; ti < q.trail.length; ti++) ctx.lineTo(q.trail[ti][0], q.trail[ti][1]);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3.5;
+    ctx.globalAlpha = 0.96;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
 /* ---------- 狂热加速舞台光环 + 4消/5消合击横幅 ---------- */
 function drawFrenzyAndComboHud(now){
   drawComboScene(now);
+  drawComboQte(now);
   /* 狂热加速（Cascade >= 2）：舞台金边呼吸 + 右上「狂热 ×1.45」徽章 */
   if (R.frenzyUntil && now < R.frenzyUntil && L){
     var leftMs = R.frenzyUntil - now;
