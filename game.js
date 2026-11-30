@@ -6461,6 +6461,19 @@ function drawColHamsterBar(){
   var baseCy = L.colBarY;
   var ch = L.colBarH - 3;
   var prevCol = activePreviewCol();
+  /* 检查当前是否有合击（QTE 待划轨或演出中），高亮对应参与列仓鼠 */
+  var comboSlots = null, comboCol = '#ffe066';
+  var activeComboUnits = (R.comboQte && R.comboQte.castUnits) ? R.comboQte.castUnits
+                       : (R.comboScene && R.comboScene.units ? R.comboScene.units : null);
+  if (activeComboUnits && activeComboUnits.length){
+    comboSlots = {};
+    comboCol = (R.comboQte && R.comboQte.col) ? R.comboQte.col : '#ffe066';
+    for (var ci = 0; ci < activeComboUnits.length; ci++){
+      if (activeComboUnits[ci] && activeComboUnits[ci].slot !== undefined){
+        comboSlots[activeComboUnits[ci].slot] = true;
+      }
+    }
+  }
 
   for (var c = 0; c < N; c++){
     var cx = L.boardX + c * cs + 2;
@@ -6478,20 +6491,29 @@ function drawColHamsterBar(){
     var skillNear = alive && enVal >= 75 && !skillReady;
     var lowHp = alive && hpPct0 < 0.38;
     var isPreview = (prevCol === c);
+    var inCombo = !!(alive && comboSlots && comboSlots[c]);
 
-    /* 满能量 100% 时整张头像卡微微向上跳动，提示可点击放技 */
-    var bounceY = skillReady ? Math.round(Math.abs(Math.sin(now / 155 + c * 0.7)) * 3.5) : 0;
+    /* 满能量或参与合击时整张头像卡微微向上跳动 */
+    var bounceY = (inCombo || skillReady) ? Math.round(Math.abs(Math.sin(now / 135 + c * 0.7)) * (inCombo ? 4.5 : 3.5)) : 0;
     var cy = baseCy - bounceY;
-    var pulse = 0.55 + 0.45 * Math.sin(now / 180 + c * 0.8);
+    var pulse = 0.55 + 0.45 * Math.sin(now / 160 + c * 0.8);
 
     ctx.save();
+    if (comboSlots && !inCombo && alive) ctx.globalAlpha = 0.52;
     /* 卡片底板（像素斜切风） */
     rr(cx, cy, cw, ch, 6);
-    ctx.fillStyle = alive ? (skillReady ? '#3a2e1e' : (lowHp ? '#391f2a' : '#2b223d')) : '#211a30';
+    ctx.fillStyle = alive ? (inCombo ? '#42301e' : (skillReady ? '#3a2e1e' : (lowHp ? '#391f2a' : '#2b223d'))) : '#211a30';
     ctx.fill();
 
-    /* 状态呼吸底色：满技金光 > 残血红警 > 拖动预览 > 消除闪光 */
-    if (skillReady){
+    /* 状态呼吸底色：合击参与 > 满技金光 > 残血红警 > 拖动预览 > 消除闪光 */
+    if (inCombo){
+      ctx.save();
+      ctx.globalAlpha = 0.24 + 0.20 * pulse;
+      rr(cx + 1, cy + 1, cw - 2, ch - 2, 5);
+      ctx.fillStyle = comboCol;
+      ctx.fill();
+      ctx.restore();
+    } else if (skillReady){
       ctx.save();
       ctx.globalAlpha = 0.16 + 0.14 * pulse;
       rr(cx + 1, cy + 1, cw - 2, ch - 2, 5);
@@ -6526,21 +6548,29 @@ function drawColHamsterBar(){
     ctx.fillStyle = alive ? 'rgba(255,255,255,0.13)' : 'rgba(255,255,255,0.04)';
     ctx.fillRect(cx + 4, cy + 1, cw - 8, 1);
 
-    /* 边框优先级：满技金框 > 拖动预览亮框 > 残血红警 > 消除亮色 > 攻↑绿框 > 将满微金 > 常态 */
-    var borderCol = skillReady ? '#ffe066'
+    /* 边框优先级：合击参与 > 满技金框 > 拖动预览亮框 > 残血红警 > 消除亮色 > 攻↑绿框 > 将满微金 > 常态 */
+    var borderCol = inCombo ? comboCol
+                  : (skillReady ? '#ffe066'
                   : (isPreview ? '#fff2b2'
                   : (lowHp ? '#f05c50'
                   : (flOn ? (fl.color || '#ffd166')
                   : (atkBoosted ? '#79c98a'
-                  : (skillNear ? '#c9a64d' : (alive ? '#554973' : '#3a3150'))))));
-    var borderW = skillReady ? (1.8 + 0.6 * pulse)
+                  : (skillNear ? '#c9a64d' : (alive ? '#554973' : '#3a3150')))))));
+    var borderW = inCombo ? (2.2 + 0.6 * pulse)
+                : (skillReady ? (1.8 + 0.6 * pulse)
                 : (isPreview ? 2.0
                 : (lowHp ? (1.5 + 0.5 * pulse)
-                : (flOn ? 1.8 : (atkBoosted || skillNear ? 1.4 : 1))));
+                : (flOn ? 1.8 : (atkBoosted || skillNear ? 1.4 : 1)))));
     rr(cx, cy, cw, ch, 6);
     ctx.lineWidth = borderW;
     ctx.strokeStyle = borderCol;
     ctx.stroke();
+    if (inCombo){
+      var hbw = 26, hbh = 12, hbx = cx + cw - hbw - 2, hby = cy - 5;
+      rr(hbx, hby, hbw, hbh, 6);
+      ctx.fillStyle = comboCol; ctx.fill();
+      txt('合击', hbx + hbw / 2, hby + 9, 7.5, '#1e1628', 'center', true);
+    }
 
     /* 底部指向本列的小三角，一眼看懂"这一列喂给上面这只鼠" */
     var tx = Math.round(cx + cw * 0.5);
@@ -7616,6 +7646,77 @@ function drawComboScene(now){
     if (p > 0.30) fx('boom', cx, cy + 16, clamp((p - 0.30) / 0.62, 0, 1), 1.4, 0, false, 0.95, 'lighter');
     sparks(cx, cy, 28, 120, '#ffe680', '#c48aff', 11);
   }
+  /* 舞台底部参战仓鼠头像切入条，一眼看清本次合击由哪几只仓鼠联合释放 */
+  drawComboCastStrip(us, ux, uy, uw, uh, (COMBO_GESTURES[cs.kind] && COMBO_GESTURES[cs.kind].col) || '#ffe066', fade, now, '×');
+  ctx.restore();
+}
+
+/* ---------- 参战仓鼠头像切入条（合击 QTE 与合击演出共用，直观标出本次由哪些仓鼠联合出招） ---------- */
+function drawComboCastStrip(units, ux, uy, uw, uh, col, alpha, now, sep){
+  if (!units || !units.length) return;
+  var clsLabel = { tank: '盾', blade: '刃', shot: '射', hex: '法', care: '奶' };
+  var clsCol   = { tank: '#ffd466', blade: '#ff8a66', shot: '#7de0ff', hex: '#c48aff', care: '#74f2a8' };
+  var cnt = Math.min(5, units.length);
+  var compact = cnt >= 4;
+  var pillW = compact ? 54 : (cnt === 3 ? 86 : 108);
+  var pillH = 26;
+  var gap = compact ? 10 : 14;
+  var totalW = cnt * pillW + (cnt - 1) * gap;
+  var bx = ux + Math.round((uw - totalW) / 2);
+  var by = uy + uh - pillH - 36; /* 紧贴舞台底部护甲/零件条上方，不遮挡中场 */
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  /* 柔和底托条 */
+  rr(bx - 8, by - 4, totalW + 16, pillH + 8, 12);
+  ctx.fillStyle = 'rgba(16,12,28,0.84)';
+  ctx.fill();
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = col || '#ffe066';
+  ctx.stroke();
+
+  for (var i = 0; i < cnt; i++){
+    var u = units[i];
+    if (!u) continue;
+    var px = bx + i * (pillW + gap);
+    var cKey = comboClsOf(u);
+    var cTag = clsLabel[cKey] || '战';
+    var cClr = clsCol[cKey] || '#ffd466';
+
+    rr(px, by, pillW, pillH, 8);
+    ctx.fillStyle = 'rgba(42,32,62,0.92)';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = cClr;
+    ctx.stroke();
+
+    /* 像素头像 */
+    var art = (typeof unitArtImg === 'function') ? unitArtImg(unitArtKey(u), false, u, now) : null;
+    if (art && art.complete && art.naturalWidth > 0){
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(art, px + 3, by + 2, 22, 22);
+      ctx.restore();
+    }
+    if (compact){
+      /* 4~5 只时紧凑显示：头像 + 职业角标 */
+      rr(px + 28, by + 6, 20, 14, 5);
+      ctx.fillStyle = cClr; ctx.fill();
+      txt(cTag, px + 38, by + 16, 8.5, '#1e1628', 'center', true);
+    } else {
+      /* 2~3 只时显示：头像 + 仓鼠名 + 职业角标 */
+      var nm = (u.name || '仓鼠').slice(0, 3);
+      txt(nm, px + 28, by + 16, 9, '#fff6df', 'left', true);
+      rr(px + pillW - 19, by + 6, 15, 14, 5);
+      ctx.fillStyle = cClr; ctx.fill();
+      txt(cTag, px + pillW - 11.5, by + 16, 8, '#1e1628', 'center', true);
+    }
+
+    /* 头像之间的连接符（+ 或 ×） */
+    if (i < cnt - 1){
+      txt(sep || '+', px + pillW + gap / 2, by + 17, 11, col || '#ffe066', 'center', true);
+    }
+  }
   ctx.restore();
 }
 
@@ -7652,6 +7753,25 @@ function drawComboQte(now){
   ctx.lineWidth = 2.6;
   rr(ux + 1.5, uy + 1.5, uw - 3, uh - 3, 11);
   ctx.stroke();
+
+  /* 舞台上参与合击的仓鼠脚底聚光环，一眼看见台上谁在待命 */
+  var qUs = q.castUnits || [];
+  for (var qi = 0; qi < qUs.length; qi++){
+    var qu = qUs[qi];
+    if (!qu || !qu.alive) continue;
+    var qx = stageXOf(qu, false), qy = stageYOf(qu, false) + 14;
+    ctx.save();
+    ctx.strokeStyle = q.col;
+    ctx.lineWidth = 2.2;
+    ctx.globalAlpha = 0.55 + 0.40 * pulse;
+    ctx.beginPath();
+    ctx.ellipse(qx, qy, 18 + 3 * pulse, 7 + 1.5 * pulse, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* 底部参战仓鼠头像条 */
+  drawComboCastStrip(qUs, ux, uy, uw, uh, q.col, 0.96, now, '+');
 
   /* 顶部合击提示条 + 倒计时进度条 */
   var barX = ux + 10, barY = uy + 8, barW = uw - 20, barH = 38;
