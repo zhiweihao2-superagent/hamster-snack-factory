@@ -2838,22 +2838,22 @@ function drawMultBadge(x, y, w){
   var m = multNow();
   var hot = (R.multPop || 0) > now;
   var hurt = (R.multHurt || 0) > now;
-  var col = m >= 3 ? '#ffd166' : (m >= 1.8 ? '#e8ac50' : '#8f86a6');
-  if (hurt) col = '#d96d55';
+  var col = m >= 3 ? '#ffd166' : (m >= 1.8 ? '#e8ac50' : '#d5cde6');
+  if (hurt) col = '#ff8a75';
   var fs = Math.max(10, Math.round(W * 0.03));
   var label = '×' + m.toFixed(1);
-  var bw = Math.round(fs * 3.6), bh = Math.round(fs * 1.7);
-  var bx = x + w - bw - 10, by = y;
+  var bw = Math.round(fs * 3.8), bh = Math.round(fs * 1.75);
+  var bx = x + w - bw - 4, by = y;
   rr(bx, by, bw, bh, bh / 2);
-  ctx.fillStyle = hurt ? 'rgba(217,109,85,.18)' : (hot ? 'rgba(232,172,80,.20)' : 'rgba(255,255,255,.04)');
+  ctx.fillStyle = hurt ? 'rgba(95,28,24,.82)' : (hot ? 'rgba(72,50,18,.84)' : 'rgba(14,10,22,.76)');
   ctx.fill();
   ctx.lineWidth = hot || hurt ? 2 : 1;
   ctx.strokeStyle = col;
   ctx.stroke();
   ctx.save();
   if (hurt) ctx.translate(Math.sin(now / 40) * 1.5, 0);
-  txt(label, bx + bw * 0.34, by + bh * 0.68, fs, col, 'center', true);
-  txt('连', bx + bw * 0.78, by + bh * 0.68, Math.round(fs * 0.72), C.muted, 'center');
+  txt(label, bx + bw * 0.36, by + bh * 0.68, fs, col, 'center', true);
+  txt('连', bx + bw * 0.78, by + bh * 0.68, Math.round(fs * 0.74), '#b9aecb', 'center');
   ctx.restore();
 }
 
@@ -2869,17 +2869,23 @@ function drawStage(){
   ctx.fillStyle = C.panel; ctx.fill();
   ctx.lineWidth = 1; ctx.strokeStyle = C.line; ctx.stroke();
 
-  /* 标题行：左=章节，右=波次 + 双方当前站场数量（玩家能直接确认"我 5 只都在台上"） */
-  txt(CHAPTER.name, x + 12, y + SZ.title + 6, SZ.title, C.muted, 'left', true);
+  /* ---------- 地面：一块有纵深的"车间地板"，角色在这个矩形里两轴自由走 ---------- */
+  drawFloorBg(now, x, y, w, h);
+  if (R.showGrid) drawFormationGrid();
+
+  /* 舞台顶栏（画在背景图之上，不再被 drawFloorBg 盖住）：左=章节，右=波次 + 双方数量 */
+  var hdrH = Math.round(SZ.title) + 12;
+  ctx.save();
+  rr(x + 1, y + 1, w - 2, hdrH, 11);
+  ctx.fillStyle = 'rgba(14,10,22,.68)';
+  ctx.fill();
+  ctx.restore();
+  txt(CHAPTER.name, x + 10, y + SZ.title + 4, SZ.title, '#e9e2f5', 'left', true);
   var allyCount = 0, foeCount = 0;
   for (var ai = 0; ai < R.units.length; ai++) if (R.units[ai]) allyCount++;
   for (var fi = 0; fi < R.enemies.length; fi++) if (R.enemies[fi]) foeCount++;
   txt('第 ' + (R.wave + 1) + '/' + R.waveTotal + ' 波 · 我 ' + allyCount + ' / 敌 ' + foeCount,
-      x + w - 12, y + SZ.title + 6, SZ.title, C.muted, 'right', true);
-
-  /* ---------- 地面：一块有纵深的"车间地板"，角色在这个矩形里两轴自由走 ---------- */
-  drawFloorBg(now, x, y, w, h);
-  if (R.showGrid) drawFormationGrid();
+      x + w - 10, y + SZ.title + 4, SZ.title, '#d5cde6', 'right', true);
 
   /* 我方空位的脚印：没有卡片，就用地面上的虚线脚印提示"这儿能站人" */
   for (var e = 0; e < (CFG.slots || 5); e++){
@@ -2918,19 +2924,20 @@ function drawStage(){
   drawFxLayer(now);
 
   /* 排队条：改到舞台右下，横排，不再和敌方卡抢右边缘 */
-  drawQueueRow(x + w - 12, y + h - SZ.stripH - 26);
+  drawQueueRow(x + w - 12, y + h - SZ.stripH - 28);
 
-  /* 底部：护甲 / 零件 / 大招 */
-  var stripY = y + h - SZ.stripH - 18;
-  var stripW = Math.round((w - 36 - SZ.ult) * 0.5);
+  /* 底部：护甲 / 零件 / 大招（两根条之间加大间距，数值不再粘连） */
+  var stripY = y + h - SZ.stripH - 16;
+  var stripGap = 14;
+  var stripW = Math.round((w - 20 - stripGap - 10 - SZ.ult) * 0.5);
   drawStrip(x + 10, stripY, stripW, '护甲', R.armor, R.armorMax, '#9fc6ff');
-  drawStrip(x + 10 + stripW + 8, stripY, stripW, '零件', R.parts, R.partsMax, '#c7b6ff');
+  drawStrip(x + 10 + stripW + stripGap, stripY, stripW, '零件', R.parts, R.partsMax, '#c7b6ff');
   drawUltButton(x + w - SZ.ult - 10, stripY - Math.round((SZ.ult - SZ.stripH) / 2), now);
 
-  /* 战况面板：压住中段的空白，也给"刚刚发生了什么"一个交代 */
-  /* 战况挪到标题下面当"滚动条"，把舞台下半让给地面 —— 角色活动范围才不会被压成上半截 */
-  drawBattleLog(x + 10, y + Math.round(SZ.title) + 20, w - 20, 1);
-  drawMultBadge(x + 10, y + Math.round(SZ.title) + 6, w - 20);
+  /* 战况条 + 倍率徽章：紧贴顶栏下方，半透明深底保证亮背景也清晰 */
+  var logTop = y + hdrH + 4;
+  drawBattleLog(x + 8, logTop + 20, w - 16, 1);
+  drawMultBadge(x + 8, logTop + 1, w - 16);
 
   /* 飘字 */
   for (var f = R.floats.length - 1; f >= 0; f--){
@@ -3039,19 +3046,32 @@ function dashBox(x, y, w, h, r){
 
 function drawBattleLog(x, bottomY, w, rows){
   rows = rows || 3;
+  if (rows === 1){
+    var pillH = 20;
+    var pillY = bottomY - pillH;
+    var pillW = Math.max(120, w - 76);   /* 给右侧倍率徽章留位 */
+    rr(x, pillY, pillW, pillH, 10);
+    ctx.fillStyle = 'rgba(14,10,22,.68)'; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.10)'; ctx.stroke();
+    var line1 = R.log[R.log.length - 1] || '消掉零食，把力气送进车间';
+    if (line1.length > 18) line1 = line1.slice(0, 17) + '…';
+    txt('战况', x + 7, pillY + 14, SZ.log, '#ffd98a', 'left', true);
+    txt('· ' + line1, x + 34, pillY + 14, SZ.log, '#d8d0e8', 'left');
+    return;
+  }
   var lineH = 12;
   var boxH = rows * lineH + 18;
   var boxY = bottomY - boxH;
   rr(x, boxY, w, boxH, 8);
-  ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.fill();
-  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.stroke();
-  txt('战况', x + 8, boxY + 12, SZ.log, C.muted, 'left', true);
+  ctx.fillStyle = 'rgba(14,10,22,.64)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.stroke();
+  txt('战况', x + 8, boxY + 12, SZ.log, '#ffd98a', 'left', true);
   var start = Math.max(0, R.log.length - rows);
   for (var i = 0; i < rows; i++){
     var line = R.log[start + i];
     if (!line && i === 0) line = '消掉零食，把力气送进车间';
     if (!line) continue;
-    txt('· ' + line, x + 8, boxY + 12 + (i + 1) * lineH, SZ.log, '#948caa', 'left');
+    txt('· ' + line, x + 8, boxY + 12 + (i + 1) * lineH, SZ.log, '#d5cde6', 'left');
   }
 }
 
@@ -3078,14 +3098,14 @@ function drawStrip(x, y, w, label, val, max, col){
 
   /* 外框（深槽） */
   rr(x - 1, y - 1, w + 2, h + 2, (h + 2) / 2);
-  ctx.fillStyle = 'rgba(12,9,18,.85)'; ctx.fill();
+  ctx.fillStyle = 'rgba(12,9,18,.88)'; ctx.fill();
   ctx.lineWidth = 1;
-  ctx.strokeStyle = 'rgba(232,172,80,.35)';
+  ctx.strokeStyle = 'rgba(232,172,80,.4)';
   ctx.stroke();
 
   /* 底色 */
   rr(x, y, w, h, h / 2);
-  ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fill();
 
   /* 填充 */
   if (ratio > 0){
@@ -3095,7 +3115,7 @@ function drawStrip(x, y, w, label, val, max, col){
     ctx.fillStyle = col;
     ctx.fillRect(x, y, Math.max(h, w * ratio), h);
     /* 顶部高光 */
-    ctx.fillStyle = 'rgba(255,255,255,.22)';
+    ctx.fillStyle = 'rgba(255,255,255,.26)';
     ctx.fillRect(x, y, Math.max(h, w * ratio), Math.max(1, Math.round(h * 0.35)));
     ctx.restore();
   }
@@ -3111,15 +3131,12 @@ function drawStrip(x, y, w, label, val, max, col){
     ctx.stroke();
   }
 
-  /* 数值：放在条上方右侧（浅色），空条时也读得清 */
+  /* 数值 + 标签：放在条上方（半透明深底防背景穿帮） */
   var fs = Math.max(9, Math.round(SZ.log));
-  txt(v + '/' + max, x + w, y - 3, fs, 'rgba(233,226,245,.92)', 'right', true);
-
-  /* 标签 + 小方点图标 */
-  var iconCol = col;
-  ctx.fillStyle = iconCol;
-  ctx.fillRect(x, y - fs - 4, 4, 4);
-  txt(label, x + 8, y - 3, fs, C.muted, 'left');
+  txt(v + '/' + max, x + w - 1, y - 3, fs, 'rgba(238,232,248,.96)', 'right', true);
+  ctx.fillStyle = col;
+  ctx.fillRect(x + 1, y - fs - 2, 4, 4);
+  txt(label, x + 8, y - 3, fs, '#cfc6e2', 'left', true);
 }
 
 /* 步数用尽只是"不能再消"，不再有横幅、也不参与胜负（只在战况里记一行）。 */

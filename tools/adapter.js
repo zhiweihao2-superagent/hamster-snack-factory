@@ -353,16 +353,16 @@ function toggleMute(){
 }
 
 function drawMuteChip(){
-  var w = Math.round(Math.min(96, W * 0.24));
-  var h = Math.round(Math.min(30, Math.max(22, W * 0.072)));
+  var w = Math.round(Math.min(100, W * 0.25));
+  var h = Math.round(Math.min(34, Math.max(28, W * 0.082)));
   var x = W - L.pad - w, y = Math.round(Math.max(14, H * 0.022));
   rr(x, y, w, h, h / 2);
-  ctx.fillStyle = C.panel2; ctx.fill();
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = SAVE.mute ? C.line : C.amber;
+  ctx.fillStyle = SAVE.mute ? 'rgba(24,19,36,.84)' : 'rgba(34,26,48,.88)'; ctx.fill();
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = SAVE.mute ? 'rgba(155,146,180,.5)' : 'rgba(232,172,80,.85)';
   ctx.stroke();
-  txt(SAVE.mute ? '音效 关' : '音效 开', x + w / 2, y + h * 0.66,
-      Math.max(10, Math.round(W * 0.029)), SAVE.mute ? C.muted : C.amber, 'center', true);
+  txt(SAVE.mute ? '音效 关' : '音效 开', x + w / 2, y + h * 0.65,
+      Math.max(11, Math.round(W * 0.03)), SAVE.mute ? '#b0a6c6' : '#ffd98a', 'center', true);
   HIT.mute = [x, y, w, h];
 }
 
