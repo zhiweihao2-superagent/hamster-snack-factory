@@ -8,16 +8,35 @@
     "maxColors": 16,
     "outline": "#241d2e single pixel outer stroke",
     "align": "feet at bottom edge, horizontally centered",
-    "forbidden": ["gradient", "feathering", "drop shadow", "text", "border", "watermark", "cropping"],
+    "forbidden": [
+      "gradient",
+      "feathering",
+      "drop shadow",
+      "text",
+      "border",
+      "watermark",
+      "cropping"
+    ],
     "delivery": "<id>@4x.png only, put in art/tessera/picks/",
-    "doNotTouch": ["game.js", "game.json", "art/tasks.json", "tools/*"]
+    "doNotTouch": [
+      "game.js",
+      "game.json",
+      "art/tasks.json",
+      "tools/*"
+    ]
   },
   "required": [
     {
       "id": "stage-bg",
       "name": "战斗舞台背景",
-      "size": [165, 84],
-      "at4x": [660, 336],
+      "size": [
+        165,
+        84
+      ],
+      "at4x": [
+        660,
+        336
+      ],
       "path": "art/tessera/picks/stage-bg@4x.png",
       "prompt": "top down pixel art factory floor, metal plates with rivets, conveyor belt on the left with crates, pipe on the right, dim warm lamp light, empty center area, no characters, no text",
       "notes": "中间必须留空（单位站位），左右高对比、中间低对比"
@@ -25,8 +44,14 @@
     {
       "id": "title-art",
       "name": "标题插画",
-      "size": [195, 260],
-      "at4x": [780, 1040],
+      "size": [
+        195,
+        260
+      ],
+      "at4x": [
+        780,
+        1040
+      ],
       "path": "art/tessera/picks/title-art@4x.png",
       "prompt": "pixel art illustration, five hamsters in a snack factory line, one with shield one with sword one with cannon one with torch one with medkit, warm amber lighting, dark purple background, no text",
       "notes": "五个角色分别对应肉盾/近战/远程/魔法/辅助；标题文字由代码绘制，图里不要带字"
@@ -34,41 +59,85 @@
     {
       "id": "shop-bg",
       "name": "商店/背包底纹",
-      "size": [195, 130],
-      "at4x": [780, 520],
+      "size": [
+        195,
+        130
+      ],
+      "at4x": [
+        780,
+        520
+      ],
       "prompt": "pixel art factory shelf wallpaper, crates and gears, very dark, low contrast, seamless, no text, no characters",
       "path": "art/tessera/picks/shop-bg@4x.png",
       "notes": "必须可平铺；整体亮度压到 15% 以下，不能抢文字"
+    },
+    {
+      "id": "tile-peanut | tile-cookie | tile-seed（每种 0–2 共 3 套 = 9 张）",
+      "name": "三消棋盘棋子",
+      "size": [
+        64,
+        64
+      ],
+      "at4x": [
+        256,
+        256
+      ],
+      "path": "art/tessera/picks/tile-<peanut|cookie|seed>-<0|1|2>@4x.png",
+      "prompt": "64x64 pixel art game tile, single snack filling the whole square, rounded square 12% corner, thick dark outline, flat colors, no gradient, no text, centered, transparent outside the rounded square, chunky readable shape",
+      "notes": "整格贴图（自带底色+形状），三种零食各 3 个花纹变体且必须同一画风；缩到 40px 仍要一眼分辨形状；花生=双圆、饼干=圆+三孔、瓜子=斜椭圆，形状优先于颜色",
+      "why": "现有 art/tessera/icons/snack-*-0..5 是 6 个内容不同的图标（有饼干、礼盒、红盒），风格不统一，不能直接铺到棋盘上"
     }
   ],
   "optional": [
     {
       "id": "stage-bg-1..6",
       "name": "六关背景变体",
-      "size": [165, 84],
-      "at4x": [660, 336],
+      "size": [
+        165,
+        84
+      ],
+      "at4x": [
+        660,
+        336
+      ],
       "path": "art/tessera/picks/stage-bg-<1..6>@4x.png",
-      "themes": ["工厂开张", "订单加急", "挑食订单", "鼠海", "质检日", "夜班"],
+      "themes": [
+        "工厂开张",
+        "订单加急",
+        "挑食订单",
+        "鼠海",
+        "质检日",
+        "夜班"
+      ],
       "notes": "同一套透视与配色，只换道具与灯光；夜班要最暗"
     },
     {
       "id": "app-icon",
       "name": "小游戏图标",
-      "size": [512, 512],
+      "size": [
+        512,
+        512
+      ],
       "path": "art/store/app-icon-512.png",
       "notes": "微信小游戏提交必需；仓鼠+零食+工厂三元素极简构图，可带 1px 描边但不能有细字"
     },
     {
       "id": "share-card",
       "name": "分享图",
-      "size": [800, 640],
+      "size": [
+        800,
+        640
+      ],
       "path": "art/store/share-card.png",
       "notes": "5:4；留出上方 1/3 给标题文字（代码叠加）"
     },
     {
       "id": "loading",
       "name": "加载插画",
-      "size": [300, 300],
+      "size": [
+        300,
+        300
+      ],
       "path": "art/store/loading.png",
       "notes": "首包加载占位，构图居中，四周留 20px 安全区"
     }
@@ -79,7 +148,6 @@
     "天赋徽章 ◆N（代码绘制）",
     "战斗特效 9 套（已有 pixelfx 图集）",
     "单位多帧动画 12 组（已有）",
-    "三消零食 3 种 × 6 变体（已有）",
     "图鉴未收集剪影（代码灰度处理）"
   ]
 }

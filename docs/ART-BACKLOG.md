@@ -59,6 +59,23 @@
 
 ---
 
+### 4. `tile-*` —— 三消棋盘棋子（**这条是被漏掉的**）
+
+| 项 | 值 |
+|---|---|
+| 数量 | 3 种 × 3 变体 = **9 张** |
+| id | `tile-peanut-0..2` / `tile-cookie-0..2` / `tile-seed-0..2` |
+| 尺寸 | **64×64**（@4x = 256×256） |
+| 目标路径 | `art/tessera/picks/tile-<peanut\|cookie\|seed>-<0\|1\|2>@4x.png` |
+| prompt | `64x64 pixel art game tile, single snack filling the whole square, rounded square 12% corner, thick dark outline, flat colors, no gradient, no text, centered, transparent outside the rounded square, chunky readable shape` |
+| 要求 | **整格贴图**（自带底色+形状）；三种零食各 3 个花纹变体但**必须同一画风**；缩到 40px 仍能一眼分辨形状 |
+
+> **为什么必须重做**：`art/tessera/icons/snack-*-0..5` 那 18 张是 6 个**内容各不相同**的图标
+> （有饼干、礼盒、红盒子混在一起），铺到棋盘上完全不像同一套棋子。
+> 现在棋盘用的是**代码画的矢量形状**（圆+三孔 / 双圆 / 斜椭圆），风格统一但比较素。
+
+---
+
 ## 三、统一规范（照做，别自由发挥）
 
 | 项 | 要求 |
