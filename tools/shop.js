@@ -3847,7 +3847,7 @@ drawTitle = function(){
   if (!hasTitleArt) drawTeamStrip();
   var bh = Math.round(Math.min(54, H * 0.07));
   var y = Math.round(H * 0.68) + bh + 34;
-  var fs = Math.max(11, Math.round(W * 0.031));
+  var fs = Math.min(14, Math.max(11, Math.round(W * 0.031)));
   ctx.fillStyle = C.bg;
   ctx.fillRect(0, y - fs - 4, W, fs * 2 + 8);
   var pillW = Math.min(W - L.pad * 2, 290), pillH = 30;

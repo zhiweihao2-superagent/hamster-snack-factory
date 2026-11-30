@@ -1662,21 +1662,32 @@ function drawTitle(){
   if (tArt){
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    var tw2 = W, th2 = Math.round(tw2 * (tArt.height / Math.max(1, tArt.width)));
-    var ty2 = Math.round(H * 0.03);
-    var drawH = Math.min(th2, Math.round(H * 0.60));
-    ctx.drawImage(tArt, 0, ty2, tw2, drawH);
+    var ty2 = 0;
+    var drawH = Math.round(H * 0.66);
+    var imgW = tArt.naturalWidth || tArt.width || 1;
+    var imgH = tArt.naturalHeight || tArt.height || 1;
+    var srcRatio = imgW / imgH;
+    var dstRatio = W / Math.max(1, drawH);
+    var sx = 0, sy = 0, sw = imgW, sh = imgH;
+    if (srcRatio > dstRatio){
+      sw = Math.round(imgH * dstRatio);
+      sx = Math.round((imgW - sw) * 0.5);
+    } else {
+      sh = Math.round(imgW / dstRatio);
+      sy = Math.round((imgH - sh) * 0.78);
+    }
+    ctx.drawImage(tArt, sx, sy, sw, sh, 0, ty2, W, drawH);
     /* 顶部与底部柔和渐隐，融入背景 */
-    var tg = ctx.createLinearGradient(0, ty2, 0, ty2 + 48);
-    tg.addColorStop(0, 'rgba(20,16,30,.72)');
+    var tg = ctx.createLinearGradient(0, ty2, 0, ty2 + 44);
+    tg.addColorStop(0, 'rgba(20,16,30,.58)');
     tg.addColorStop(1, 'rgba(20,16,30,0)');
     ctx.fillStyle = tg;
-    ctx.fillRect(0, ty2, W, 48);
-    var bgFade = ctx.createLinearGradient(0, ty2 + drawH - 72, 0, ty2 + drawH + 2);
+    ctx.fillRect(0, ty2, W, 44);
+    var bgFade = ctx.createLinearGradient(0, ty2 + drawH - 80, 0, ty2 + drawH + 2);
     bgFade.addColorStop(0, 'rgba(20,16,30,0)');
     bgFade.addColorStop(1, '#1a1524');
     ctx.fillStyle = bgFade;
-    ctx.fillRect(0, ty2 + drawH - 72, W, 74);
+    ctx.fillRect(0, ty2 + drawH - 80, W, 82);
     ctx.restore();
   }
 
@@ -11882,7 +11893,7 @@ drawTitle = function(){
   if (!hasTitleArt) drawTeamStrip();
   var bh = Math.round(Math.min(54, H * 0.07));
   var y = Math.round(H * 0.68) + bh + 34;
-  var fs = Math.max(11, Math.round(W * 0.031));
+  var fs = Math.min(14, Math.max(11, Math.round(W * 0.031)));
   ctx.fillStyle = C.bg;
   ctx.fillRect(0, y - fs - 4, W, fs * 2 + 8);
   var pillW = Math.min(W - L.pad * 2, 290), pillH = 30;
