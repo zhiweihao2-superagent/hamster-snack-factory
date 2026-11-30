@@ -3170,9 +3170,40 @@ function drawStage(){
   drawStrip(x + 10 + stripW + stripGap, stripY, stripW, '零件', R.parts, R.partsMax, '#c7b6ff');
   drawUltButton(x + w - SZ.ult - 10, stripY - Math.round((SZ.ult - SZ.stripH) / 2), now);
 
-  /* 战况条 + 倍率徽章：紧贴顶栏下方，半透明深底保证亮背景也清晰 */
+  /* 战况 / 横幅合一栏：紧贴舞台顶栏下方；有波次/事件/自爆横幅时直接原地亮金播报，绝不挡仓鼠 */
   var logTop = y + hdrH + 4;
-  drawBattleLog(x + 8, logTop + 20, w - 16, 1);
+  var bannerShown = false;
+  if (R.banner){
+    var hold = R.banner.holdMs || 1200;
+    var bAge = now - R.banner.t0;
+    if (bAge > hold){
+      R.banner = null;
+    } else {
+      var bp = bAge / hold;
+      var bAlpha = bp < 0.75 ? 1 : Math.max(0, (1 - (bp - 0.75) / 0.25));
+      var bPillW = Math.max(120, (w - 16) - 76);
+      var bPillH = 20;
+      ctx.save();
+      ctx.globalAlpha = bAlpha;
+      rr(x + 8, logTop, bPillW, bPillH, 10);
+      ctx.fillStyle = 'rgba(48,34,14,0.92)'; ctx.fill();
+      ctx.lineWidth = 1.2; ctx.strokeStyle = '#ffd466'; ctx.stroke();
+      var bText = String(R.banner.text || '').replace(/·/g, ' · ');
+      var bFs = Math.max(9, SZ.log);
+      ctx.font = '700 ' + bFs + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+      var bMaxW = bPillW - 18;
+      if (ctx.measureText(bText).width > bMaxW){
+        while (bText.length > 4 && ctx.measureText(bText + '…').width > bMaxW) bText = bText.slice(0, -1);
+        bText += '…';
+      }
+      txt(bText, x + 8 + bPillW / 2, logTop + 14, bFs, '#ffe694', 'center', true);
+      ctx.restore();
+      bannerShown = true;
+    }
+  }
+  if (!bannerShown){
+    drawBattleLog(x + 8, logTop + 20, w - 16, 1);
+  }
   drawMultBadge(x + 8, logTop + 1, w - 16);
 
   /* 飘字 */
@@ -3185,7 +3216,6 @@ function drawStage(){
     ctx.globalAlpha = 1 - p * p;
     var fy = ft.y - 18 * p;
     if (ft.icon && ft.kind === 'skill'){
-      var ic2 = (typeof unitFrameImg === 'function') ? null : null;
       var simg = (typeof artFromMap === 'function') ? artFromMap(unitArtMap(), ['skill-' + ft.icon]) : null;
       if (simg){
         var isz2 = 16;
@@ -3195,29 +3225,6 @@ function drawStage(){
     }
     txt(ft.text, ft.x, ft.y - 18 * p, ft.big ? SZ.float - 1 : Math.max(8, SZ.float - 3), ft.col, 'center', true);
     ctx.restore();
-  }
-
-  /* 横幅：波次（1.1s）或教学提示（3.6s，按「·」拆成多行） */
-  if (R.banner){
-    var hold = R.banner.holdMs || 1100;
-    var bAge = now - R.banner.t0;
-    if (bAge > hold) R.banner = null;
-    else {
-      var bp = bAge / hold;
-      ctx.save();
-      ctx.globalAlpha = bp < 0.7 ? 1 : (1 - (bp - 0.7) / 0.3);
-      var ty = floorRect().top + 54;   /* 让开战况那一行 */
-      if (R.banner.holdMs){
-        var parts = String(R.banner.text).split('·');
-        var size = Math.max(10, Math.round(W * 0.031));
-        for (var pi = 0; pi < parts.length && pi < 3; pi++){
-          txt(parts[pi].trim(), W / 2, ty - (parts.length - 1 - pi) * (size + 4), size, C.amber, 'center', true);
-        }
-      } else {
-        txt(R.banner.text, W / 2, ty, Math.round(W * 0.046), C.amber, 'center', true);
-      }
-      ctx.restore();
-    }
   }
   ctx.restore();
 }
@@ -4110,23 +4117,23 @@ function drawFrenzyAndComboHud(now){
     ctx.restore();
   }
 
-  /* 4消协同合击 / 5消全队合击 横幅 */
+  /* 4消协同合击 / 5消全队合击 顶部轻量横幅（不挡仓鼠） */
   if (R.comboBanner){
     var cb = R.comboBanner;
     var age = now - cb.t0;
     if (age >= cb.dur){ R.comboBanner = null; return; }
     var p = age / cb.dur;
     var alpha = p < 0.14 ? (p / 0.14) : (p > 0.72 ? Math.max(0, (1 - p) / 0.28) : 1);
-    var slideY = p < 0.14 ? (1 - p / 0.14) * 10 : 0;
-    var cx = W / 2, cy = L.giftY + Math.round(L.giftH * 0.44) - slideY;
+    var slideY = p < 0.14 ? (1 - p / 0.14) * 6 : 0;
+    var cx = W / 2, cy = L.giftY + 60 - slideY;
     ctx.save();
     ctx.globalAlpha = alpha;
-    var bw = 178, bh = 44;
-    rr(cx - bw / 2, cy - bh / 2, bw, bh, 12);
-    ctx.fillStyle = 'rgba(22,15,32,0.9)'; ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = cb.color || '#ffd466'; ctx.stroke();
-    txt(cb.text, cx, cy - 1, 15, cb.color || '#ffd466', 'center', true);
-    if (cb.sub) txt(cb.sub, cx, cy + 14, 10, '#efe6fa', 'center', false);
+    var bw = 186, bh = 26;
+    rr(cx - bw / 2, cy - bh / 2, bw, bh, 13);
+    ctx.fillStyle = 'rgba(28,19,38,0.92)'; ctx.fill();
+    ctx.lineWidth = 1.6; ctx.strokeStyle = cb.color || '#ffd466'; ctx.stroke();
+    var lineTxt = cb.sub ? (cb.text + ' · ' + cb.sub) : cb.text;
+    txt(lineTxt, cx, cy + 4, 10.5, cb.color || '#ffd466', 'center', true);
     ctx.restore();
   }
 }
