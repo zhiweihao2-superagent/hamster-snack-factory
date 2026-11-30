@@ -1915,13 +1915,39 @@ function frontRank(o){
   return 2;
 }
 
+function rangeBandOf(o){
+  if (!o) return 'melee';
+  if (o.range === 'far' || o.cls === 'shot' || o.cls === 'care' || o.type === 'thief' || o.type === 'glue') return 'far';
+  if (o.range === 'mid' || o.cls === 'hex' || o.type === 'boss') return 'mid';
+  return 'melee';
+}
+
+function bandYOf(o, isFoe, f){
+  var list = isFoe ? R.enemies : R.units;
+  var myBand = rangeBandOf(o);
+  var peers = [];
+  for (var i = 0; i < list.length; i++){
+    var u = list[i];
+    if (u && u.alive && rangeBandOf(u) === myBand) peers.push(u);
+  }
+  var idx = peers.indexOf(o);
+  if (idx < 0) idx = 0;
+  var n = Math.max(1, peers.length);
+  var h = Math.max(1, f.bottom - f.top - 12);
+  var frac;
+  if (n === 1) frac = 0.50;
+  else if (n === 2) frac = idx === 0 ? 0.24 : 0.78;
+  else frac = 0.10 + (idx / (n - 1)) * 0.82;
+  return clamp(f.top + 6 + h * frac, f.top + 6, f.bottom - 4);
+}
+
 function walkTick(dtMs){
   var step = STAGE.speed * dtMs / 1000;
   var f = floorRect();
-  var ordered = !(RULES && RULES.orderedMove === false);
-  var guard = Math.round(STAGE2.sprite * 0.45);
+  var guard = Math.round(STAGE2.sprite * 0.42);
   var minX = f.left + guard, maxX = f.right - guard;
   var midX = (f.left + f.right) / 2;
+  var halfW = Math.max(70, (f.right - f.left) * 0.5);
 
   function move(o, isFoe, idx, total){
     if (!o || !o.alive) return;
@@ -1929,95 +1955,40 @@ function walkTick(dtMs){
     ensurePos(o, idx, isFoe, total);
     ensurePosClamped(o, f);
 
-    if (!ordered){
-      var t0 = targetOf(o, isFoe);
-      if (!t0){
-        o.x = clamp(o.x + (isFoe ? -step : step) * 0.5, f.left, f.right);
-        return;
-      }
-      var wantOld = o.range === "far" ? STAGE2.reach * 1.8
-                   : (o.range === "mid" ? STAGE2.reach * 1.25 : STAGE2.reach * 0.82);
-      wantOld = Math.min(wantOld, (f.right - f.left) * 0.38);
-      var laneOld = ((o.slot || 0) - 2) * 12 * (isFoe ? -1 : 1);
-      var laneYO = clamp(unitY(t0) + laneOld, f.top, f.bottom);
-      var dxO = unitX(t0) - o.x, dyO = laneYO - o.y;
-      var dO = Math.sqrt(dxO * dxO + dyO * dyO) || 1;
-      var errO = dO - wantOld;
-      if (Math.abs(errO) < 3) return;
-      var dirO = errO > 0 ? 1 : -1;
-      o.x = clamp(o.x + (dxO / dO) * step * dirO, minX, maxX);
-      o.y = clamp(o.y + (dyO / dO) * step * dirO, f.top + 6, f.bottom - 2);
-      if (Math.abs(o.x - _px) + Math.abs(o.y - _py) > 0.35) o.movedAt = performance.now();
-      return;
-    }
-
-    var front = frontXOf(isFoe);
+    /* 清晰三排阵型：
+       - 前排（肉盾/近战）：在中线两侧正面交锋（肉盾略靠前，近战紧随）
+       - 中排（法术/BOSS）：明显退居半场中段，不和近战挤一起
+       - 后排（远程/辅助/拾荒/喷胶）：稳守己方底线，清晰拉开纵深 */
+    var band = rangeBandOf(o);
     var targetX;
-    if (front === null){
-      targetX = isFoe ? midX + 40 : midX - 40;
+    if (band === 'far'){
+      targetX = isFoe ? (f.right - Math.max(30, guard + 4))
+                      : (f.left + Math.max(30, guard + 4));
+    } else if (band === 'mid'){
+      targetX = isFoe ? (midX + Math.round(halfW * 0.52))
+                      : (midX - Math.round(halfW * 0.52));
     } else {
-      var reach = STAGE2.reach;
-      if (o.range === "far"){
-        targetX = isFoe ? Math.max(front + reach * 1.5, midX + 20)
-                        : Math.min(front - reach * 1.5, midX - 20);
-      } else if (o.range === "mid"){
-        targetX = isFoe ? Math.max(front + reach * 0.95, midX + 10)
-                        : Math.min(front - reach * 0.95, midX - 10);
-      } else {
-        /* 近战/肉盾：站到"自己正在打的那个目标"旁边（各贴各的，不分先后） */
-        var touch = STAGE2.sprite * 0.52;
-        var ownT = targetOf(o, isFoe);
-        if (ownT) targetX = isFoe ? unitX(ownT) + touch : unitX(ownT) - touch;
-        else targetX = isFoe ? front + touch : front - touch;
-      }
-    }
-    /* 我方：按槽位留出前后层次（0 号最前，往后依次退 18px），队形更清楚 */
-    if (!isFoe && o.range !== "far"){
-      var slotBack = Math.min(3, o.slot || 0) * 18;
-      targetX = Math.min(targetX, midX - 6 - slotBack * 0.35);
-    }
-    if (isFoe) targetX = Math.max(targetX, midX + 6);
-    else targetX = Math.min(targetX, midX - 6);
-
-    var gap = Math.round(STAGE2.sprite * 0.82);
-    var list = isFoe ? R.enemies : R.units;
-    /* 同车道里"更靠敌方"的那只当排头；自己不是排头就被它压住，不许超车 */
-    var aheadX = null, selfIsAhead = true;
-    for (var i = 0; i < list.length; i++){
-      var mate = list[i];
-      if (!mate || !mate.alive || mate === o) continue;
-      if (laneRowOf(mate) !== laneRowOf(o)) continue;
-      /* 同为近战家族（肉盾/近战）→ 互不阻挡，各贴各的 */
-      if (frontRank(o) <= 1 && frontRank(mate) <= 1) continue;
-      if (frontRank(o) < frontRank(mate)) continue;
-      var mx = unitX(mate);
-      if (isFoe){
-        if (mx < unitX(o) - 0.5){ selfIsAhead = false; if (aheadX === null || mx < aheadX) aheadX = mx; }
-      } else {
-        if (mx > unitX(o) + 0.5){ selfIsAhead = false; if (aheadX === null || mx > aheadX) aheadX = mx; }
-      }
-    }
-    /* 只有后排单位受"不许超车"约束；近战/肉盾各贴各的 */
-    if (frontRank(o) > 1 && !selfIsAhead && aheadX !== null){
-      if (isFoe) targetX = Math.max(targetX, aheadX + gap);
-      else targetX = Math.min(targetX, aheadX - gap);
+      var isTank = !!(o.tank || o.cls === 'tank' || o.type === 'crate');
+      var frontOffset = isTank ? 24 : 38;
+      targetX = isFoe ? (midX + frontOffset) : (midX - frontOffset);
     }
 
-    var laneY = laneYOf(o, isFoe, f);
-    /* 近战/中距：朝目标那一行靠，但只走 60% —— 保留队形，不至于全挤成一条 */
-    var engageTgt = (o.range === "far") ? null : targetOf(o, isFoe);
-    if (engageTgt){
-      var wob = ((o.slot || 0) % 2 === 0) ? -14 : 14;
-      var wantY = unitY(engageTgt) + wob;
-      var drift = isFoe ? 1 : 0.6;   /* 敌人可以完全贴过来，我方只靠 60% */
-      laneY = clamp(o.y + (wantY - o.y) * drift, f.top + 8, f.bottom - 2);
+    var targetY = bandYOf(o, isFoe, f);
+    /* 只有前排近战轻微向目标方向微靠（最多 ±12px），既显贴身交锋又不扎堆 */
+    if (band === 'melee'){
+      var engageTgt = targetOf(o, isFoe);
+      if (engageTgt){
+        var dyBias = clamp((unitY(engageTgt) - targetY) * 0.25, -12, 12);
+        targetY = clamp(targetY + dyBias, f.top + 6, f.bottom - 4);
+      }
     }
+
     var dx = targetX - o.x;
-    var dy = laneY - o.y;
+    var dy = targetY - o.y;
     var movedX = Math.abs(dx) > 1.5 ? clamp(dx, -step, step) : 0;
-    var movedY = Math.abs(dy) > 1.5 ? clamp(dy, -step * 0.6, step * 0.6) : 0;
+    var movedY = Math.abs(dy) > 1.5 ? clamp(dy, -step * 0.65, step * 0.65) : 0;
     o.x = clamp(o.x + movedX, minX, maxX);
-    o.y = clamp(o.y + movedY, f.top + 6, f.bottom - 2);
+    o.y = clamp(o.y + movedY, f.top + 6, f.bottom - 4);
     if (Math.abs(o.x - _px) + Math.abs(o.y - _py) > 0.35) o.movedAt = performance.now();
   }
 
@@ -2853,21 +2824,24 @@ var STAGE2 = {
 /* ---------- 舞台地面：角色在这个矩形里自由走（x / y 两个轴） ---------- */
 function floorRect(){
   var pad = 12;
+  var safeTop = L.giftY + 122;
+  var safeBottom = L.giftY + L.giftH - 54;
   var box = {
     left: L.pad + pad,
     right: W - L.pad - pad,
-    top: L.giftY + Math.round(SZ.title) + 52,
-    bottom: L.giftY + L.giftH - 46
+    top: safeTop,
+    bottom: Math.max(safeTop + 48, safeBottom)
   };
-  /* rules.floor：编辑器里拖出来的地面范围（相对舞台的 0–1 比例），没配就用默认值 */
+  /* rules.floor：编辑器里拖出来的地面范围（相对舞台的 0–1 比例），但始终受安全区保护不压顶栏/底条 */
   var cf = (RULES && RULES.floor) ? RULES.floor : null;
   if (cf){
     var fw = W - L.pad * 2, fh = L.giftH;
-    if (typeof cf.top === 'number') box.top = L.giftY + Math.round(fh * cf.top);
-    if (typeof cf.bottom === 'number') box.bottom = L.giftY + Math.round(fh * cf.bottom);
+    if (typeof cf.top === 'number') box.top = Math.max(safeTop, L.giftY + Math.round(fh * cf.top));
+    if (typeof cf.bottom === 'number') box.bottom = Math.min(safeBottom, L.giftY + Math.round(fh * cf.bottom));
     if (typeof cf.left === 'number') box.left = L.pad + Math.round(fw * cf.left);
     if (typeof cf.right === 'number') box.right = L.pad + Math.round(fw * cf.right);
   }
+  if (box.bottom < box.top + 48) box.bottom = box.top + 48;
   return box;
 }
 function floorYRange(){
