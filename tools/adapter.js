@@ -369,10 +369,7 @@ function drawMuteChip(){
 var _drawTitle = drawTitle;
 drawTitle = function(){
   _drawTitle();
-  var fs = Math.max(10, Math.round(W * 0.03));
-  var yb = Math.round(H * 0.68) + Math.round(Math.min(52, H * 0.07)) + 58;
-  txt('最高第 ' + SAVE.best + ' 关 · 最大单次 +' + SAVE.bestGain + ' · 通关 ' + SAVE.wins + ' 次',
-      W / 2, Math.min(H - 16, yb), fs, C.muted, 'center');
+  /* 最高关/金币那行改由 shop.js 的标题覆盖层统一出一行，这里不再重复打印 */
   drawMuteChip();
 };
 

@@ -1341,14 +1341,31 @@ function w0(){ return Math.min(W - L.pad * 2, 340); }
 
 function drawTitle(){
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  /* 标题插画（title-art）：铺在背景，压一层暗纱保证文字可读 */
+  var tArt = (typeof artFromMap === "function") ? artFromMap(unitArtMap(), ["title-art"]) : null;
+  if (tArt){
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    var tw2 = Math.round(W * 0.92), th2 = Math.round(tw2 * (tArt.height / Math.max(1, tArt.width)));
+    var tx2 = Math.round((W - tw2) / 2), ty2 = Math.round(H * 0.055);
+    ctx.globalAlpha = 0.95;
+    ctx.drawImage(tArt, tx2, ty2, tw2, Math.min(th2, Math.round(H * 0.55)));
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "rgba(16,12,24,.34)";
+    ctx.fillRect(0, 0, W, Math.round(H * 0.62));
+    ctx.restore();
+  }
   var cy = Math.round(H * 0.3);
   txt('仓鼠零食工厂', W / 2, cy, Math.round(W * 0.1), C.ink, 'center', true);
   txt('交换三消 · 掉落连击 · 集齐礼盒', W / 2, cy + Math.round(W * 0.08),
       Math.max(11, Math.round(W * 0.036)), C.muted, 'center');
 
-  var hs = Math.round(W * 0.16);
-  for (var i = 0; i < 3; i++)
-    drawHamster(W / 2 - hs * 1.9 + i * hs * 1.4, cy + Math.round(W * 0.16), hs, i % 3, 0);
+  /* 有插画时，插画里已经有五只仓鼠了，别再画代码仓鼠（否则两套角色叠在一起） */
+  if (!tArt){
+    var hs = Math.round(W * 0.16);
+    for (var i = 0; i < 3; i++)
+      drawHamster(W / 2 - hs * 1.9 + i * hs * 1.4, cy + Math.round(W * 0.16), hs, i % 3, 0);
+  }
 
   var bw = Math.round(W * 0.56), bh = Math.round(Math.min(52, H * 0.07));
   var bx = W / 2 - bw / 2, by = Math.round(H * 0.68);

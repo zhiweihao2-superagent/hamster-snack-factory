@@ -2684,8 +2684,24 @@ function drawFuse(){
   }
 }
 
+/* 商店/背包底纹（shop-bg）：低透明度铺在背景，不能抢文字 */
+function drawShopBg(){
+  var img = (typeof artFromMap === "function") ? artFromMap(unitArtMap(), ["shop-bg"]) : null;
+  if (!img) return;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  var w = W, h = Math.round(W * (img.height / Math.max(1, img.width)));
+  ctx.globalAlpha = 0.62;
+  for (var y = 0; y < H; y += h) ctx.drawImage(img, 0, y, w, h);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = "rgba(16,12,24,.42)";
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
 function drawShop(){
   HITS = [];
+  drawShopBg();
   var pad = L.pad;
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
 
@@ -3663,7 +3679,9 @@ drawTitle = function(){
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
   } catch (e) {}
-  drawTeamStrip();
+  /* 有标题插画时，插画里就是五只仓鼠，不再叠一排队伍卡 */
+  var hasTitleArt = (typeof artFromMap === "function") && !!artFromMap(unitArtMap(), ["title-art"]);
+  if (!hasTitleArt) drawTeamStrip();
   /* 原标题页那行写的是"五关订单"；关卡表改成 6 关一轮 + 无尽轮次之后这行就不准了，
      底图是纯色，直接盖一层底色再重写，比改原逻辑安全（game.orig.js 一行不动）。 */
   var bh = Math.round(Math.min(52, H * 0.07));
@@ -3671,12 +3689,11 @@ drawTitle = function(){
   var fs = Math.max(10, Math.round(W * 0.031));
   ctx.fillStyle = C.bg;
   ctx.fillRect(0, y - fs, W, fs * 2);
-  txt('6 关一轮 · 三选一强化 · 通关后无尽轮次', W / 2, y, fs, C.muted, 'center');
+  txt('6 关一轮 · 最高第 ' + SHOP.best + ' 关 · 金币 ' + SHOP.coins, W / 2, y, fs, C.muted, 'center');
   if (window.BUILD_TAG){
     txt(window.BUILD_TAG, W - 10, H - 10, Math.max(8, Math.round(W * 0.021)), '#4a4359', 'right');
   }
-  txt('最高第 ' + SHOP.best + ' 关 · 金币 ' + SHOP.coins, W / 2, Math.round(H * 0.68) + bh + 80,
-      Math.max(10, Math.round(W * 0.03)), C.amber, 'center', true);
+
 };
 
 /* 调参/测试口 */

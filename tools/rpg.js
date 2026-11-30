@@ -2665,16 +2665,27 @@ function stageYOf(u, isFoe){ return u ? unitY(u) - STAGE2.sprite * 0.45 : floorY
 /* 舞台背景图：构建时由 studio 注入成 window.GAME.assets.stage_bg（data URL） */
 var BG_IMG = null;
 function stageBgImg(){
+  /* ① 优先 game_studio 注入的 assets.stage_bg */
   var src = (typeof window !== 'undefined' && window.GAME && window.GAME.assets)
     ? window.GAME.assets.stage_bg : null;
-  if (!src) return null;
-  if (!BG_IMG){
-    BG_IMG = new Image();
-    BG_IMG.__ready = false;
-    BG_IMG.onload = function(){ BG_IMG.__ready = true; };
-    BG_IMG.src = src;
+  if (src){
+    if (!BG_IMG){
+      BG_IMG = new Image();
+      BG_IMG.__ready = false;
+      BG_IMG.onload = function(){ BG_IMG.__ready = true; };
+      BG_IMG.src = src;
+    }
+    if (BG_IMG.__ready) return BG_IMG;
   }
-  return BG_IMG.__ready ? BG_IMG : null;
+  /* ② 否则用关卡专属贴图：stage-bg-1..6，缺了就退回 stage-bg */
+  if (typeof artFromMap === "function"){
+    var lv = (((S && S.level) || 1) - 1) % 6 + 1;
+    var key = 'stage-bg-' + lv;
+    var img = artFromMap(unitArtMap(), [key]);
+    if (!img) img = artFromMap(unitArtMap(), ['stage-bg']);
+    if (img) return img;
+  }
+  return null;
 }
 
 /* 背景：优先用生成的像素背景图（assets/stage_bg.png，构建时注入）；
