@@ -782,14 +782,31 @@ function txt(s, x, y, size, color, align, bold){
 function drawTile(x, y, size, t, dim){
   var ty = TYPES[t];
   if (!ty) return;
-  rr(x, y, size, size, size * 0.26);
+  var rad = Math.max(5, Math.round(size * 0.16));
+  var bevel = Math.max(3, Math.round(size * 0.065));
+  /* 底部暗厚边：做出实体方块按压感 */
+  rr(x, y, size, size, rad);
+  ctx.fillStyle = dim ? '#1e182a' : ty.dark;
+  ctx.fill();
+  /* 主体表面（略上移 bevel） */
+  rr(x, y, size, size - bevel, rad);
   ctx.fillStyle = dim ? '#2a2338' : ty.base;
   ctx.fill();
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = dim ? '#38304d' : ty.dark;
+  /* 顶部高光细边 */
+  if (!dim){
+    ctx.save();
+    rr(x + 1, y + 1, size - 2, size - bevel - 2, Math.max(3, rad - 1));
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,.24)';
+    ctx.fillRect(x, y, size, 3);
+    ctx.restore();
+  }
+  rr(x, y, size, size, rad);
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = dim ? '#38304d' : 'rgba(28,20,38,.55)';
   ctx.stroke();
 
-  var cx = x + size / 2, cy = y + size / 2, s = size;
+  var cx = x + size / 2, cy = y + (size - bevel) / 2, s = size;
   /* 棋子贴图（Codex 生成的零食图 → 96px 四色调色板）：有图就画图，没图退回矢量形状 */
   var TILE_ART_KEYS = ['tile-peanut-0', 'tile-cookie-0', 'tile-seed-0'];
   var tileImg = null;
@@ -800,7 +817,7 @@ function drawTile(x, y, size, t, dim){
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     if (dim) ctx.globalAlpha = 0.5;
-    var side = Math.round(size * 0.82);
+    var side = Math.round(size * 0.80);
     ctx.drawImage(tileImg, Math.round(cx - side / 2), Math.round(cy - side / 2), side, side);
     ctx.restore();
     return;
@@ -1356,37 +1373,86 @@ function w0(){ return Math.min(W - L.pad * 2, 340); }
 
 function drawTitle(){
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
-  /* 标题插画（title-art）：铺在背景，压一层暗纱保证文字可读 */
+  /* 标题插画（title-art）：宽度铺满 + 底部柔和渐隐进背景，去掉左右硬黑边 */
   var tArt = (typeof artFromMap === "function") ? artFromMap(unitArtMap(), ["title-art"]) : null;
   if (tArt){
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    var tw2 = Math.round(W * 0.92), th2 = Math.round(tw2 * (tArt.height / Math.max(1, tArt.width)));
-    var tx2 = Math.round((W - tw2) / 2), ty2 = Math.round(H * 0.055);
-    ctx.globalAlpha = 0.95;
-    ctx.drawImage(tArt, tx2, ty2, tw2, Math.min(th2, Math.round(H * 0.55)));
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = "rgba(16,12,24,.34)";
-    ctx.fillRect(0, 0, W, Math.round(H * 0.62));
+    var tw2 = W, th2 = Math.round(tw2 * (tArt.height / Math.max(1, tArt.width)));
+    var ty2 = Math.round(H * 0.03);
+    var drawH = Math.min(th2, Math.round(H * 0.60));
+    ctx.drawImage(tArt, 0, ty2, tw2, drawH);
+    /* 顶部与底部柔和渐隐，融入背景 */
+    var tg = ctx.createLinearGradient(0, ty2, 0, ty2 + 48);
+    tg.addColorStop(0, 'rgba(20,16,30,.72)');
+    tg.addColorStop(1, 'rgba(20,16,30,0)');
+    ctx.fillStyle = tg;
+    ctx.fillRect(0, ty2, W, 48);
+    var bgFade = ctx.createLinearGradient(0, ty2 + drawH - 72, 0, ty2 + drawH + 2);
+    bgFade.addColorStop(0, 'rgba(20,16,30,0)');
+    bgFade.addColorStop(1, '#1a1524');
+    ctx.fillStyle = bgFade;
+    ctx.fillRect(0, ty2 + drawH - 72, W, 74);
     ctx.restore();
   }
-  var cy = Math.round(H * 0.3);
-  txt('仓鼠零食工厂', W / 2, cy, Math.round(W * 0.1), C.ink, 'center', true);
-  txt('交换三消 · 掉落连击 · 集齐礼盒', W / 2, cy + Math.round(W * 0.08),
-      Math.max(11, Math.round(W * 0.036)), C.muted, 'center');
 
-  /* 有插画时，插画里已经有五只仓鼠了，别再画代码仓鼠（否则两套角色叠在一起） */
+  /* 招牌风像素主标题：暖金渐变 + 粗深棕立体描边 + 暗底托盘 */
+  var cy = Math.round(H * 0.285);
+  var titleFs = Math.round(W * 0.108);
+  ctx.save();
+  ctx.font = '700 ' + titleFs + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  /* 立体厚阴影 */
+  ctx.fillStyle = '#1e110c';
+  ctx.fillText('仓鼠零食工厂', W / 2, cy + 4);
+  ctx.fillText('仓鼠零食工厂', W / 2 + 2, cy + 4);
+  /* 深棕粗描边 */
+  ctx.lineWidth = 6;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#331b12';
+  ctx.strokeText('仓鼠零食工厂', W / 2, cy);
+  /* 暖金渐变主体 */
+  var lg = ctx.createLinearGradient(0, cy - titleFs * 0.85, 0, cy + 4);
+  lg.addColorStop(0, '#fff3c4');
+  lg.addColorStop(0.55, '#f5ba4a');
+  lg.addColorStop(1, '#d87d28');
+  ctx.fillStyle = lg;
+  ctx.fillText('仓鼠零食工厂', W / 2, cy);
+  ctx.restore();
+
+  /* 副标题：加半透明暗底胶囊，彻底压住背后货架杂线 */
+  var subY = cy + Math.round(W * 0.088);
+  var subFs = Math.max(11, Math.round(W * 0.033));
+  var subW = Math.min(W - L.pad * 2, 266), subH = 24;
+  rr((W - subW) / 2, subY - 17, subW, subH, 6);
+  ctx.fillStyle = 'rgba(18,13,26,.76)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(232,172,80,.35)'; ctx.stroke();
+  txt('交换三消 · 掉落连击 · 集齐礼盒', W / 2, subY, subFs, '#efe6fa', 'center', true);
+
   if (!tArt){
     var hs = Math.round(W * 0.16);
     for (var i = 0; i < 3; i++)
       drawHamster(W / 2 - hs * 1.9 + i * hs * 1.4, cy + Math.round(W * 0.16), hs, i % 3, 0);
   }
 
-  var bw = Math.round(W * 0.56), bh = Math.round(Math.min(52, H * 0.07));
+  /* 立体像素街机风「开一局」按钮 */
+  var bw = Math.round(W * 0.58), bh = Math.round(Math.min(54, H * 0.07));
   var bx = W / 2 - bw / 2, by = Math.round(H * 0.68);
-  rr(bx, by, bw, bh, bh / 2);
+  var bRad = 8, bDepth = 5;
+  rr(bx, by, bw, bh, bRad);
+  ctx.fillStyle = '#9c5f18'; ctx.fill();
+  rr(bx, by, bw, bh - bDepth, bRad);
   ctx.fillStyle = C.amber; ctx.fill();
-  txt('开一局', bx + bw / 2, by + bh * 0.65, Math.round(W * 0.045), '#241d2e', 'center', true);
+  ctx.save();
+  rr(bx + 2, by + 1, bw - 4, bh - bDepth - 2, bRad - 1);
+  ctx.clip();
+  ctx.fillStyle = 'rgba(255,244,205,.38)';
+  ctx.fillRect(bx, by, bw, 4);
+  ctx.restore();
+  rr(bx, by, bw, bh, bRad);
+  ctx.lineWidth = 1.5; ctx.strokeStyle = '#331b12'; ctx.stroke();
+  txt('开 一 局', bx + bw / 2, by + (bh - bDepth) * 0.68, Math.round(W * 0.048), '#24150e', 'center', true);
   HIT.start = [bx, by, bw, bh];
 
   txt('五关订单 · 三选一强化 · 一张礼盒图案', W / 2, by + bh + 34,

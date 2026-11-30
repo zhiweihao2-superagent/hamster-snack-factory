@@ -2722,35 +2722,56 @@ function drawFormationGrid(){
   dot('ally', false); dot('foe', true);
   ctx.restore();
 }
+/* 六关舞台的地板色温与墙面明暗校准：让下半截地板与上半截房间背景自然衔接 */
+var STAGE_FLOOR_PAL = [
+  { top: '#2c2026', bot: '#1b141a', grid: 'rgba(255,212,165,.065)', wallDim: 0.02, wallTint: '' },              /* L1 暖棕车间 */
+  { top: '#1e2b2c', bot: '#141c1f', grid: 'rgba(165,235,220,.065)', wallDim: 0.02, wallTint: '' },              /* L2 青绿机房 */
+  { top: '#2a202c', bot: '#1a141f', grid: 'rgba(242,195,185,.065)', wallDim: 0.02, wallTint: '' },              /* L3 暖色走廊 */
+  { top: '#1e2c3e', bot: '#141d2c', grid: 'rgba(175,222,255,.08)',  wallDim: 0.17, wallTint: '' },              /* L4 蓝色冷库（压暗亮墙保HUD对比） */
+  { top: '#222434', bot: '#161724', grid: 'rgba(195,208,238,.065)', wallDim: 0.04, wallTint: '' },              /* L5 灰蓝仓库 */
+  { top: '#291e38', bot: '#1a1326', grid: 'rgba(212,165,255,.09)',  wallDim: 0.0,  wallTint: 'rgba(138,92,196,.16)' } /* L6 紫色夜班（补紫光去死黑） */
+];
+
 function drawFloorBg(now, bx, by, bw, bh){
   var f = floorRect();
   var img = stageBgImg();
   if (img){
+    var lvIdx = ((Math.max(1, (R.cfg && R.cfg.level) || (typeof SHOP !== 'undefined' && SHOP.level) || 1) - 1) % 6);
+    var pal = STAGE_FLOOR_PAL[lvIdx] || STAGE_FLOOR_PAL[0];
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    /* 背景图按"宽度铺满 + 顶部对齐"：美术是按 2:1 宽画幅设计的（上墙下地、中间留空），
-       拉伸会变形、cover 裁切又会把两侧道具裁掉，所以只用它的上半段，下面接我们自己的地板 */
     var boxW = bw - 2, boxH = bh - 2;
     var iw = img.width || 330, ih = img.height || 168;
     var dh = Math.round(boxW * ih / Math.max(1, iw));
     ctx.drawImage(img, bx + 1, by + 1, boxW, dh);
-    /* 图与地板之间做渐变过渡，避免一条硬边 */
-    var fadeH = Math.min(Math.round(dh * 0.5), Math.round(boxH * 0.5));
-    var fg = ctx.createLinearGradient(0, by + 1 + dh - fadeH, 0, by + 1 + dh);
-    fg.addColorStop(0, "rgba(20,16,30,0)");
-    fg.addColorStop(1, "rgba(20,16,30,.92)");
-    ctx.fillStyle = fg;
-    ctx.fillRect(bx + 1, by + 1 + dh - fadeH, boxW, fadeH);
-    if (boxH > dh){
-      ctx.fillStyle = "rgba(20,16,30,.92)";
-      ctx.fillRect(bx + 1, by + 1 + dh, boxW, boxH - dh);
+    /* L4 亮冷库压暗 / L6 暗夜班补一层紫光 */
+    if (pal.wallDim > 0){
+      ctx.fillStyle = 'rgba(14,12,24,' + pal.wallDim + ')';
+      ctx.fillRect(bx + 1, by + 1, boxW, Math.min(boxH, dh));
     }
-    ctx.fillStyle = "rgba(20,16,30,.02)";
-    ctx.fillRect(bx + 1, by + 1, boxW, boxH);
+    if (pal.wallTint){
+      ctx.fillStyle = pal.wallTint;
+      ctx.fillRect(bx + 1, by + 1, boxW, Math.min(boxH, dh));
+    }
+    /* 墙与地板平滑衔接：用本关地板主色做渐变，不再掉进死黑 */
+    var fadeH = Math.min(Math.round(dh * 0.42), Math.round(boxH * 0.38));
+    var seamY = by + 1 + dh;
+    var fg = ctx.createLinearGradient(0, seamY - fadeH, 0, seamY);
+    fg.addColorStop(0, 'rgba(20,16,30,0)');
+    fg.addColorStop(1, pal.top);
+    ctx.fillStyle = fg;
+    ctx.fillRect(bx + 1, seamY - fadeH, boxW, fadeH);
+    if (boxH > dh){
+      var flg = ctx.createLinearGradient(0, seamY, 0, by + 1 + boxH);
+      flg.addColorStop(0, pal.top);
+      flg.addColorStop(1, pal.bot);
+      ctx.fillStyle = flg;
+      ctx.fillRect(bx + 1, seamY, boxW, boxH - dh);
+    }
     ctx.restore();
-    /* 地面区再盖一层轻薄的地砖格线，给"能站人的地面"以尺度 */
+    /* 地面区透视地砖格线（随关卡色温着色） */
     ctx.save();
-    ctx.strokeStyle = 'rgba(255,255,255,.045)';
+    ctx.strokeStyle = pal.grid;
     ctx.lineWidth = 1;
     var vx = (f.left + f.right) / 2, vy = f.top + 2;
     for (var i = -5; i <= 5; i++){
@@ -2759,15 +2780,14 @@ function drawFloorBg(now, bx, by, bw, bh){
     }
     for (var k = 1; k <= 4; k++){
       var t = k / 4, yy2 = vy + (f.bottom - vy) * t * t;
-      ctx.strokeStyle = 'rgba(255,255,255,' + (0.04 - 0.005 * k).toFixed(3) + ')';
       ctx.beginPath(); ctx.moveTo(f.left, yy2); ctx.lineTo(f.right, yy2); ctx.stroke();
     }
     ctx.restore();
-    /* 四周暗角 */
-    var vg = ctx.createRadialGradient((bx + bx + bw) / 2, by + bh * 0.55, bh * 0.3,
-                                      (bx + bx + bw) / 2, by + bh * 0.55, bh * 0.95);
+    /* 轻暗角：聚焦中间战场 */
+    var vg = ctx.createRadialGradient((bx + bx + bw) / 2, by + bh * 0.52, bh * 0.34,
+                                      (bx + bx + bw) / 2, by + bh * 0.52, bh * 0.96);
     vg.addColorStop(0, 'rgba(0,0,0,0)');
-    vg.addColorStop(1, 'rgba(8,6,14,.5)');
+    vg.addColorStop(1, 'rgba(8,6,14,.32)');
     ctx.fillStyle = vg;
     ctx.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
     return;

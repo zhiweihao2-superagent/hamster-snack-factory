@@ -1675,20 +1675,17 @@ function drawRatDetail(){
   }
 
   /* ---------- 底部操作 ---------- */
-  var bh = 42, byy = H - 98;
+  var bh = 44, byy = H - 98;
   var bw = Math.round((W - pad * 2 - 16) / 3);
-  function act(i, label, enabled, color, borderCol, onTap){
+  function act(i, label, enabled, color, depthCol, borderCol, onTap){
     var bx = pad + i * (bw + 8);
-    rr(bx, byy, bw, bh, 21);
-    ctx.fillStyle = enabled ? color : "rgba(36,29,46,.88)"; ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = enabled ? (borderCol || color) : "rgba(255,255,255,.14)";
-    ctx.stroke();
-    txt(label, bx + bw / 2, byy + 26, Math.max(11, Math.round(W * 0.029)),
-        enabled ? "#241d2e" : "#8f86a6", "center", true);
+    pxBtn(bx, byy, bw, bh, enabled ? color : "rgba(36,29,46,.88)", depthCol,
+          enabled ? (borderCol || color) : "rgba(255,255,255,.14)", enabled);
+    txt(label, bx + bw / 2, byy + (enabled ? 26 : 27), Math.max(11, Math.round(W * 0.029)),
+        enabled ? "#24150e" : "#8f86a6", "center", true);
     shopHit(bx, byy, bw, bh, onTap);
   }
-  act(0, onSquad ? "下场" : "上场", true, onSquad ? "rgba(232,172,80,.82)" : C.amber, C.amber, function(){
+  act(0, onSquad ? "下场" : "上场", true, onSquad ? "rgba(232,172,80,.88)" : C.amber, '#9c5f18', '#331b12', function(){
     if (onSquad){
       var kk = SHOP.squad.indexOf(idx);
       if (kk >= 0) SHOP.squad[kk] = -1;
@@ -1700,10 +1697,10 @@ function drawRatDetail(){
     }
     rebuildUnitsIfShop(); shopSave(); sfx("tap");
   });
-  act(1, "组装", true, "rgba(199,182,255,.88)", "#c7b6ff", function(){
+  act(1, "组装", true, "rgba(199,182,255,.92)", '#5c4b94', '#382a5e', function(){
     SHOP.page = "fuse"; FUSE.main = idx; FUSE.sub = -1; FUSE.result = null; sfx("tap");
   });
-  act(2, "分解", !onSquad && SHOP.rats.length > 1, "rgba(217,109,85,.9)", "rgba(217,109,85,.9)", function(){
+  act(2, "分解", !onSquad && SHOP.rats.length > 1, "rgba(217,109,85,.92)", '#8a3424', '#4d1b12', function(){
     if (onSquad || SHOP.rats.length <= 1){ sfx("invalid"); return; }
     var gain = decompRat(idx);
     if (gain > 0){ SHOP.page = ""; floatText("碎片 +" + gain, W / 2, Math.round(H * 0.4), "#c7b6ff", true); }
@@ -1936,16 +1933,13 @@ function drawGacha(){
   }
 
   /* 抽卡按钮 */
-  var btnY = py + ph - 54, bw = Math.round((W - pad * 2 - 24) / 2), bh = 42;
+  var btnY = py + ph - 54, bw = Math.round((W - pad * 2 - 24) / 2), bh = 44;
   var canOne = SHOP.coins >= (c.cost || 20);
   var canTen = SHOP.coins >= (c.tenCost || (c.cost || 20) * 9);
   function gbtn(x, label, enabled, onTap){
-    rr(x, btnY, bw, bh, 21);
-    ctx.fillStyle = enabled ? C.amber : '#241d2e';
-    ctx.fill();
-    if (!enabled){ ctx.lineWidth = 1; ctx.strokeStyle = '#3c3352'; ctx.stroke(); }
-    txt(label, x + bw / 2, btnY + 27, Math.max(11, Math.round(W * 0.035)),
-        enabled ? '#241d2e' : '#7d7396', 'center', true);
+    pxBtn(x, btnY, bw, bh, enabled ? C.amber : '#241d2e', '#9c5f18', enabled ? '#331b12' : '#3c3352', enabled);
+    txt(label, x + bw / 2, btnY + (enabled ? 26 : 28), Math.max(11, Math.round(W * 0.035)),
+        enabled ? '#24150e' : '#7d7396', 'center', true);
     shopHit(x, btnY, bw, bh, onTap);
   }
   gbtn(pad + 8, '单抽 ' + (c.cost || 20), canOne, function(){
@@ -2787,6 +2781,51 @@ function drawFuse(){
   }
 }
 
+/* 像素风 UI 面板（收紧圆角 + 1px 顶高光 + 2px 底暗厚边，和像素立绘风格统一） */
+function pxPanel(x, y, w, h, fill, stroke, lw){
+  var rad = 6;
+  rr(x, y, w, h, rad);
+  ctx.fillStyle = fill || 'rgba(32,25,46,.92)';
+  ctx.fill();
+  ctx.save();
+  rr(x + 1, y + 1, w - 2, h - 2, rad - 1);
+  ctx.clip();
+  ctx.fillStyle = 'rgba(255,255,255,.07)';
+  ctx.fillRect(x, y, w, 2);
+  ctx.fillStyle = 'rgba(8,5,16,.38)';
+  ctx.fillRect(x, y + h - 3, w, 3);
+  ctx.restore();
+  rr(x, y, w, h, rad);
+  ctx.lineWidth = lw || 1;
+  ctx.strokeStyle = stroke || 'rgba(255,255,255,.14)';
+  ctx.stroke();
+}
+
+/* 像素风实体按键（带 3px 底部厚边与顶部高光，禁用态压平） */
+function pxBtn(x, y, w, h, fill, depthCol, stroke, enabled){
+  var rad = 7, d = enabled ? 4 : 0;
+  if (d > 0){
+    rr(x, y, w, h, rad);
+    ctx.fillStyle = depthCol || '#9c5f18';
+    ctx.fill();
+  }
+  rr(x, y, w, h - d, rad);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (enabled){
+    ctx.save();
+    rr(x + 1, y + 1, w - 2, h - d - 2, rad - 1);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,.26)';
+    ctx.fillRect(x, y, w, 3);
+    ctx.restore();
+  }
+  rr(x, y, w, h, rad);
+  ctx.lineWidth = enabled ? 1.2 : 1;
+  ctx.strokeStyle = stroke || (enabled ? 'rgba(36,22,14,.65)' : '#3c3352');
+  ctx.stroke();
+}
+
 /* 商店/背包底纹（shop-bg）：低透明度铺在背景，统一全站像素工厂质感且不抢文字 */
 function drawShopBg(){
   var img = (typeof artFromMap === "function") ? artFromMap(unitArtMap(), ["shop-bg"]) : null;
@@ -2831,14 +2870,14 @@ function drawShop(){
     var it = barItems[bi];
     var bxx = barX + bi * (barW + barGap);
     var active = (it.kind === 'tab' && SHOP.mainTab === it.key);
-    rr(bxx, barY, barW, barH2, 13);
-    ctx.fillStyle = active ? C.amber : (it.hot ? 'rgba(199,182,255,.26)' : 'rgba(34,27,48,.9)');
-    ctx.fill();
-    ctx.lineWidth = active ? 1.5 : 1;
-    ctx.strokeStyle = active ? '#ffe1a3' : (it.hot ? 'rgba(199,182,255,.85)' : 'rgba(199,182,255,.35)');
-    ctx.stroke();
-    txt(it.label, bxx + barW / 2, barY + 22, Math.max(11, Math.round(W * 0.028)),
-        active ? '#241d2e' : (it.hot ? '#efeaff' : '#d5c8ff'), 'center', true);
+    if (active){
+      pxBtn(bxx, barY, barW, barH2, C.amber, '#9c5f18', '#ffe1a3', true);
+    } else {
+      pxPanel(bxx, barY, barW, barH2, it.hot ? 'rgba(80,62,118,.9)' : 'rgba(34,27,48,.92)',
+              it.hot ? 'rgba(199,182,255,.85)' : 'rgba(199,182,255,.32)', 1);
+    }
+    txt(it.label, bxx + barW / 2, barY + (active ? 21 : 22), Math.max(11, Math.round(W * 0.028)),
+        active ? '#24150e' : (it.hot ? '#efeaff' : '#d5c8ff'), 'center', true);
     (function(item){
       shopHit(bxx, barY, barW, barH2, function(){
         if (item.kind === 'tab'){
@@ -2888,7 +2927,7 @@ function drawShop(){
     var ex = cardX + eCol * (slotW + gx), ey = ratsY + eRow * (slotH + gy);
     ctx.save();
     ctx.setLineDash([4, 4]);
-    rr(ex, ey, slotW, slotH, 10);
+    rr(ex, ey, slotW, slotH, 6);
     ctx.fillStyle = 'rgba(255,255,255,.03)'; ctx.fill();
     ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(130,120,155,.45)'; ctx.stroke();
     ctx.restore();
@@ -2903,12 +2942,11 @@ function drawShop(){
   var by = H - btnH - Math.round(H * 0.036);
   var nextW = Math.round(cardW * 0.56);
   var nx = cardX + cardW - nextW;
-  rr(nx, by, nextW, btnH, btnH / 2);
-  ctx.fillStyle = SHOP.advance === false ? C.panel2 : C.amber;
-  ctx.fill();
-  ctx.lineWidth = 1.2; ctx.strokeStyle = SHOP.advance === false ? C.amber : '#ffe1a3'; ctx.stroke();
-  txt(SHOP.advance === false ? '重打 ▶' : '下一关 ▶', nx + nextW / 2, by + btnH * 0.64,
-      Math.round(W * 0.039), SHOP.advance === false ? C.amber : '#241d2e', 'center', true);
+  var isRetry = SHOP.advance === false;
+  pxBtn(nx, by, nextW, btnH, isRetry ? C.panel2 : C.amber, isRetry ? '#1b1426' : '#9c5f18',
+        isRetry ? C.amber : '#331b12', true);
+  txt(isRetry ? '重打 ▶' : '下一关 ▶', nx + nextW / 2, by + (btnH - 4) * 0.66,
+      Math.round(W * 0.039), isRetry ? C.amber : '#24150e', 'center', true);
   shopHit(nx, by, nextW, btnH, function(){ sfx('pick'); startNextLevel(); });
 }
 
@@ -2921,7 +2959,7 @@ function drawShardStrip(x, y, w){
   var fs = Math.max(9, Math.round(W * 0.026));
 
   function btn(bx, label, cost, enabled, onTap){
-    rr(bx, y, bw, bh, 13);
+    rr(bx, y, bw, bh, 6);
     ctx.fillStyle = enabled ? 'rgba(199,182,255,.16)' : '#241d2e';
     ctx.fill();
     ctx.lineWidth = 1;
@@ -2958,21 +2996,16 @@ function drawStorePage(pad){
   }
 
   var gy = rowY + SHOP.offers.length * (barH + gap) + 18;
-  rr(pad, gy, cardW, 50, 25);
-  ctx.fillStyle = 'rgba(199,182,255,.22)'; ctx.fill();
-  ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(199,182,255,.85)'; ctx.stroke();
-  txt('去抽奖 · 仓鼠池 / 道具池', W / 2, gy + 31, Math.max(12, Math.round(W * 0.032)),
-      '#efeaff', 'center', true);
+  pxBtn(pad, gy, cardW, 50, 'rgba(92,74,142,.95)', '#382a5e', 'rgba(199,182,255,.85)', true);
+  txt('去抽奖 · 仓鼠池 / 道具池', W / 2, gy + 29, Math.max(12, Math.round(W * 0.032)),
+      '#f4efff', 'center', true);
   shopHit(pad, gy, cardW, 50, function(){ SHOP.page = 'gacha'; sfx('tap'); });
 
   var btnH = 48, bw2 = Math.round((W - pad * 2 - 10) / 2), by = H - 86;
   var canRef = SHOP.coins >= 8 && SHOP.refreshLeft > 0;
-  rr(pad, by, bw2, btnH, 24);
-  ctx.fillStyle = canRef ? 'rgba(42,34,58,.92)' : 'rgba(28,22,40,.85)'; ctx.fill();
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = canRef ? 'rgba(199,182,255,.55)' : '#332b45';
-  ctx.stroke();
-  txt('刷新 8 · 剩 ' + SHOP.refreshLeft, pad + bw2 / 2, by + 30,
+  pxBtn(pad, by, bw2, btnH, canRef ? 'rgba(54,44,78,.95)' : 'rgba(28,22,40,.85)',
+        '#221a34', canRef ? 'rgba(199,182,255,.55)' : '#332b45', canRef);
+  txt('刷新 8 · 剩 ' + SHOP.refreshLeft, pad + bw2 / 2, by + (canRef ? 28 : 30),
       Math.max(11, Math.round(W * 0.03)), canRef ? C.ink : '#7d7396', 'center', true);
   shopHit(pad, by, bw2, btnH, function(){
     if (SHOP.refreshLeft <= 0 || SHOP.coins < 8) return;
@@ -2980,12 +3013,11 @@ function drawStorePage(pad){
   });
 
   var bx2 = pad + bw2 + 10;
-  rr(bx2, by, bw2, btnH, 24);
-  ctx.fillStyle = SHOP.advance === false ? C.panel2 : C.amber; ctx.fill();
-  ctx.lineWidth = 1.2; ctx.strokeStyle = SHOP.advance === false ? C.line : '#ffe1a3'; ctx.stroke();
-  txt('下一关 ▶', bx2 + bw2 / 2, by + 30, Math.max(12, Math.round(W * 0.034)),
-      SHOP.advance === false ? '#7d7396' : '#241d2e', 'center', true);
-  shopHit(bx2, by, bw2, btnH, function(){ if (SHOP.advance === false) return; sfx('tap'); startNextLevel(); });
+  var canNext = SHOP.advance !== false;
+  pxBtn(bx2, by, bw2, btnH, canNext ? C.amber : C.panel2, '#9c5f18', canNext ? '#331b12' : C.line, canNext);
+  txt('下一关 ▶', bx2 + bw2 / 2, by + (canNext ? 28 : 30), Math.max(12, Math.round(W * 0.034)),
+      canNext ? '#24150e' : '#7d7396', 'center', true);
+  shopHit(bx2, by, bw2, btnH, function(){ if (!canNext) return; sfx('tap'); startNextLevel(); });
 }
 
 
@@ -3001,12 +3033,9 @@ function drawOfferCard(x, y, w, h, o, idx){
       if (o.tier === curT + 1 && (curT === 1 || selRat.line === o.line)) rec = true;
     }
   }
-  rr(x, y, w, h, 12);
-  ctx.fillStyle = o.sold ? "rgba(255,255,255,.03)" : "rgba(34,27,48,.9)";
-  ctx.fill();
-  ctx.lineWidth = rec ? 2 : 1;
-  ctx.strokeStyle = o.sold ? "#332b45" : (rec ? "rgba(232,172,80,.95)" : (affordable ? "rgba(232,172,80,.5)" : 'rgba(255,255,255,.12)'));
-  ctx.stroke();
+  pxPanel(x, y, w, h, o.sold ? "rgba(255,255,255,.03)" : "rgba(34,27,48,.92)",
+          o.sold ? "#332b45" : (rec ? "rgba(232,172,80,.95)" : (affordable ? "rgba(232,172,80,.52)" : 'rgba(255,255,255,.12)')),
+          rec ? 2 : 1);
 
   var icId = (o.kind === "gear") ? ("gear-" + o.line)
            : (o.kind === "rat" ? "class-base"
@@ -3031,7 +3060,7 @@ function drawOfferCard(x, y, w, h, o, idx){
       nameFs, o.sold ? "#7d7396" : C.ink, "left", true);
   if (rec && !o.sold){
     var rw = 34, rh = 18, rx = x + w - 116, ry = midY - 9;
-    rr(rx, ry, rw, rh, 9);
+    rr(rx, ry, rw, rh, 5);
     ctx.fillStyle = "rgba(232,172,80,.22)"; ctx.fill();
     ctx.lineWidth = 1; ctx.strokeStyle = "rgba(232,172,80,.75)"; ctx.stroke();
     txt("推荐", rx + rw / 2, midY + 4, 9, "#ffd166", "center", true);
@@ -3039,7 +3068,7 @@ function drawOfferCard(x, y, w, h, o, idx){
 
   if (noUser && !o.sold){
     var nw = 66, nh = 24, nx = x + w - nw - 10, ny = midY - nh / 2;
-    rr(nx, ny, nw, nh, 12);
+    rr(nx, ny, nw, nh, 6);
     ctx.fillStyle = "rgba(217,109,85,.14)"; ctx.fill();
     ctx.lineWidth = 1; ctx.strokeStyle = "rgba(217,109,85,.45)"; ctx.stroke();
     txt("无人可用", nx + nw / 2, midY + 4, 10, "#f0a08c", "center", true);
@@ -3059,9 +3088,7 @@ function drawRatStats(x, y, w){
   applyMod(u, rat.mod);
 
   var h = 140, pad = 12;
-  rr(x, y, w, h, 12);
-  ctx.fillStyle = 'rgba(28,22,40,.9)'; ctx.fill();
-  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(232,172,80,.28)'; ctx.stroke();
+  pxPanel(x, y, w, h, 'rgba(28,22,40,.92)', 'rgba(232,172,80,.32)', 1);
 
   /* ---- 顶行：左侧叠放名字 + 职业阶（绝不撞按钮），右侧三枚操作按钮 ---- */
   var onField = SHOP.squad.indexOf(SHOP.sel) >= 0;
@@ -3077,7 +3104,7 @@ function drawRatStats(x, y, w){
       Math.max(9, Math.round(W * 0.024)), onField ? '#79c98a' : '#a89ec0', 'left');
 
   function panelBtn(bx, label, enabled, tone, onTap){
-    rr(bx, btY, btW, btH, 12);
+    rr(bx, btY, btW, btH, 6);
     ctx.fillStyle = enabled ? tone.fill : 'rgba(36,29,46,.86)';
     ctx.fill();
     ctx.lineWidth = 1;
@@ -3209,37 +3236,39 @@ function drawRatCard(x, y, w, h, idx){
   if (!rat) return;
   var onSquad = SHOP.squad.indexOf(idx) >= 0;
   var selected = SHOP.sel === idx;
-  rr(x, y, w, h, 11);
-  ctx.fillStyle = selected ? "rgba(56,42,30,.92)" : "rgba(32,25,46,.9)";
-  ctx.fill();
-  ctx.lineWidth = selected ? 2 : 1;
-  ctx.strokeStyle = selected ? '#ffd166' : (onSquad ? "rgba(121,201,138,.58)" : 'rgba(255,255,255,.13)');
-  ctx.stroke();
+  pxPanel(x, y, w, h,
+          selected ? "rgba(56,42,30,.94)" : "rgba(32,25,46,.92)",
+          selected ? '#ffd166' : (onSquad ? "rgba(121,201,138,.62)" : 'rgba(255,255,255,.14)'),
+          selected ? 2 : 1);
 
-  /* 头像（只要头）+ 矢量纹章 */
-  var headS = 34;
-  var midY2 = y + 8 + headS / 2;
-  var headImg = (typeof artFromMap === "function") ? artFromMap(unitArtMap(), ["head-base", "none-1"]) : null;
-  if (headImg){
+  /* 64×64 像素立绘（随职业与阶变化）+ 小底框 + 职业纹章 */
+  var headS = 38;
+  var midY2 = y + 7 + headS / 2;
+  rr(x + 7, y + 7, headS, headS, 5);
+  ctx.fillStyle = "rgba(16,12,26,.65)"; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = "rgba(255,255,255,.08)"; ctx.stroke();
+  var artImg = (typeof ratArt64 === "function") ? ratArt64(rat) : null;
+  if (!artImg) artImg = (typeof artFromMap === "function") ? artFromMap(unitArtMap(), ["none-1", "head-base"]) : null;
+  if (artImg){
     ctx.save(); ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(headImg, Math.round(x + 8), Math.round(y + 8), headS, headS);
+    ctx.drawImage(artImg, Math.round(x + 7), Math.round(y + 7), headS, headS);
     ctx.restore();
   }
-  var gs = 18;
-  var hasGlyph = drawClassGlyph(rat.line, x + 8 + headS + 12, midY2, gs);
+  var gs = 16;
+  var hasGlyph = drawClassGlyph(rat.line, x + 8 + headS + 10, midY2, gs);
 
   /* 名字与头像同高 */
-  var tx = x + 8 + headS + (hasGlyph ? 26 : 12);
-  var nameFs = Math.max(11, Math.round(W * 0.032));
+  var tx = x + 8 + headS + (hasGlyph ? 22 : 8);
+  var nameFs = Math.max(11, Math.round(W * 0.031));
   var name = ratLabel(rat);
-  if (name.length > 5) name = name.slice(0, 5);
+  if (name.length > 4) name = name.slice(0, 4);
   txt(name, tx, midY2 + Math.round(nameFs * 0.36), nameFs, C.ink, "left", true);
-  txt("★" + ratScore(rat), x + w - 9, y + 21, Math.max(10, Math.round(W * 0.026)), "#ffd166", "right", true);
+  txt("★" + ratScore(rat), x + w - 9, y + 21, Math.max(10, Math.round(W * 0.025)), "#ffd166", "right", true);
 
   /* 职业 + 阶 + 一句描述 */
   var subFs = Math.max(10, Math.round(W * 0.024));
   txt(ratLineLabel(rat) + " · " + (CLASS_DESC[rat.line || "none"] || ""),
-      x + 10, y + headS + 18, Math.max(10, Math.round(W * 0.024)), '#b5acc9', "left");
+      x + 10, y + headS + 18, Math.max(10, Math.round(W * 0.023)), '#b5acc9', "left");
 
   /* 天赋行 */
   var ts = rat.talents || [];
@@ -3773,30 +3802,25 @@ drawTitle = function(){
   _shopDrawTitle.apply(null, arguments);
   C.bg = _bgSave;
 
-  /* 暗角：只压四角，文字在中间不受影响 */
+  /* 轻暗角：只微压四角，不压暗主插画和开局按钮 */
   try {
-    var g = ctx.createRadialGradient(W / 2, H * 0.42, W * 0.28, W / 2, H * 0.42, W * 0.95);
+    var g = ctx.createRadialGradient(W / 2, H * 0.38, W * 0.36, W / 2, H * 0.38, W * 1.02);
     g.addColorStop(0, 'rgba(16,12,24,0)');
-    g.addColorStop(1, 'rgba(16,12,24,.82)');
+    g.addColorStop(1, 'rgba(16,12,24,.42)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
   } catch (e) {}
   /* 有标题插画时，插画里就是五只仓鼠，不再叠一排队伍卡 */
   var hasTitleArt = (typeof artFromMap === "function") && !!artFromMap(unitArtMap(), ["title-art"]);
   if (!hasTitleArt) drawTeamStrip();
-  /* 原标题页那行写的是"五关订单"；关卡表改成 6 关一轮 + 无尽轮次之后这行就不准了，
-     底图是纯色，直接盖一层底色再重写，比改原逻辑安全（game.orig.js 一行不动）。 */
-  var bh = Math.round(Math.min(52, H * 0.07));
+  var bh = Math.round(Math.min(54, H * 0.07));
   var y = Math.round(H * 0.68) + bh + 34;
   var fs = Math.max(11, Math.round(W * 0.031));
-  /* 盖掉 game.orig.js 底部旧文案，换成圆角半透明胶囊，视觉更利落 */
   ctx.fillStyle = C.bg;
   ctx.fillRect(0, y - fs - 4, W, fs * 2 + 8);
   var pillW = Math.min(W - L.pad * 2, 290), pillH = 30;
-  rr((W - pillW) / 2, y - 20, pillW, pillH, 15);
-  ctx.fillStyle = 'rgba(34,27,48,.82)'; ctx.fill();
-  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(232,172,80,.28)'; ctx.stroke();
-  txt('6 关一轮 · 最高第 ' + SHOP.best + ' 关 · 金币 ' + SHOP.coins, W / 2, y, fs, '#d8d0e8', 'center', true);
+  pxPanel((W - pillW) / 2, y - 20, pillW, pillH, 'rgba(34,27,48,.88)', 'rgba(232,172,80,.35)', 1);
+  txt('6 关一轮 · 最高第 ' + SHOP.best + ' 关 · 金币 ' + SHOP.coins, W / 2, y, fs, '#e4dcf2', 'center', true);
   if (window.BUILD_TAG){
     txt(window.BUILD_TAG, W - 14, H - 14, Math.max(9, Math.round(W * 0.023)), '#7d7396', 'right');
   }
