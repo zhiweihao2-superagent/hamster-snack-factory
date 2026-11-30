@@ -1032,6 +1032,9 @@ function hurtFoe(foe, dmg, pierce, attacker, kind){
     foe.alive = false;
     R.kills++;
     pushLog(foe.name + ' 被击退');
+    if (foe.type === 'blast' && typeof detonateBlastFoe === 'function'){
+      detonateBlastFoe(foe, performance.now(), true);
+    }
     /* 稀有掉落（C）：boss 必掉，其它 10% */
     var dropChance = foe.boss ? 1 : 0.10;
     if (Math.random() < dropChance && typeof addCoins === 'function'){
@@ -2115,38 +2118,45 @@ function glueTick(now){
   }
 }
 
-/* 引信鼠：血量 ≤35% 开始点引信（脚下红圈 1.2 秒），到点炸掉自己并对附近我方造成伤害 */
+/* 引信鼠自爆结算（定时引爆或被击杀时亡语引爆，确保绝不静悄悄死掉） */
+function detonateBlastFoe(f, now, onDeath){
+  if (!f || f._blasted) return;
+  f._blasted = true;
+  f.fuseAt = 0;
+  f.alive = false;
+  f.hp = 0;
+  var dmg = Math.round(f.hpMax * (onDeath ? 0.28 : 0.40));
+  var cx = unitX(f), cy = unitY(f);
+  for (var u = 0; u < R.units.length; u++){
+    var a = R.units[u];
+    if (!a || !a.alive) continue;
+    var d = Math.sqrt(Math.pow(unitX(a) - cx, 2) + Math.pow(unitY(a) - cy, 2));
+    if (d > 125) continue;
+    applyUnitDamage(a, d < 70 ? dmg : Math.round(dmg * 0.5), false, 'phys');
+  }
+  R.blastFx = R.blastFx || [];
+  R.blastFx.push({ t0: now, x: cx, y: cy });
+  spawnFx('boom', cx, cy - 8, { scale: 0.85 });
+  floatText(onDeath ? '亡语自爆!' : '自爆!', cx, cy - 26, '#ff8a5c', true);
+  pushLog('引信鼠发生了自爆！');
+  juice('crit');
+  checkBattleEnd();
+}
+
+/* 引信鼠：血量 ≤50% 开始点引信（脚下红圈 1.0 秒），到点炸掉自己并对附近我方造成伤害 */
 function blastTick(now){
   for (var i = 0; i < R.enemies.length; i++){
     var f = R.enemies[i];
     if (!f || !f.alive || f.type !== 'blast') continue;
-    var lowHp = f.hp / Math.max(1, f.hpMax) <= 0.35;
+    var lowHp = f.hp / Math.max(1, f.hpMax) <= 0.50;
     if (lowHp && !f.fuseAt){
-      f.fuseAt = now + 1200;
-      pushLog('引信鼠开始自爆');
-      R.banner = { text: '引信鼠开始自爆！', t0: now, holdMs: 1400 };
+      f.fuseAt = now + 1000;
+      pushLog('引信鼠点燃引信，即将自爆！');
+      R.banner = { text: '引信鼠开始自爆！', t0: now, holdMs: 1200 };
       sfx('elite');
     }
     if (f.fuseAt && now >= f.fuseAt){
-      var dmg = Math.round(f.hpMax * 0.40);
-      f.fuseAt = 0;
-      f.alive = false;
-      f.hp = 0;
-      /* 范围伤害：离它近的我方单位吃满，远的减半 */
-      var cx = unitX(f), cy = unitY(f);
-      for (var u = 0; u < R.units.length; u++){
-        var a = R.units[u];
-        if (!a || !a.alive) continue;
-        var d = Math.sqrt(Math.pow(unitX(a) - cx, 2) + Math.pow(unitY(a) - cy, 2));
-        if (d > 95) continue;
-        applyUnitDamage(a, d < 55 ? dmg : Math.round(dmg * 0.5), false, 'phys');
-      }
-      R.blastFx = R.blastFx || [];
-      R.blastFx.push({ t0: now, x: cx, y: cy });
-      spawnFx('boom', cx, cy + 24, {});
-      floatText('自爆!', cx, cy - 20, '#ff8a5c', true);
-      juice('crit');
-      checkBattleEnd();
+      detonateBlastFoe(f, now, false);
     }
   }
 }
@@ -4488,7 +4498,7 @@ function talentLabel(id){
 }
 /* 精英标记：脚下金环 + 头顶一颗小三角冠 */
 /* 引信：脚下红色收缩圈 + 头顶一个小火花点 */
-function drawFuse(x, y, s, fuseAt, now){
+function drawBlastFuse(x, y, s, fuseAt, now){
   var left = Math.max(0, fuseAt - now);
   var k = 1 - left / 1200;                     /* 0 → 1 */
   ctx.save();
@@ -4766,7 +4776,7 @@ function drawUnitSprite(o, isFoe, now){
   else drawTalentBadges(o, x, by - 18);
   drawBuffIcons(o, x, gy + 10, now);
   if (isFoe && o.elite) drawEliteMark(x, gy, s, now);
-  if (isFoe && o.fuseAt) drawFuse(x, gy, s, o.fuseAt, now);
+  if (isFoe && o.fuseAt) drawBlastFuse(x, gy, s, o.fuseAt, now);
 
   /* 名字：只在"需要辨认"的时候才占地方 —— 32px 精灵挤在一起时，标签比角色还宽。
      做法：名字只写名字（职业已经由配色和武器区分），并按站位交错高度，
