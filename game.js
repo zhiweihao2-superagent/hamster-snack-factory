@@ -3167,6 +3167,7 @@ function rpgResetBattle(){
   ];
   R.colFlash = [null, null, null, null, null];
   R.stars = []; R.starBursts = [];
+  R.dragCol = -1; R.frenzyUntil = 0; R.frenzyLv = 0; R.comboBanner = null;
   R.cursor = { parts: 0, energy: 0 };
   R.ultFlash = 0; R.banner = null; R.log = [];
   R.outOfStock = false; R.graceUntil = 0;
@@ -3367,6 +3368,58 @@ function colAtkFactor(u){
   return (performance.now() < u.colAtkUntil) ? (u.colAtkMul || 1.25) : 1;
 }
 
+function activePreviewCol(){
+  if (S.phase !== 'play') return -1;
+  if (R.dragCol !== undefined && R.dragCol >= 0 && R.dragCol < N) return R.dragCol;
+  if (S.sel && S.sel.length >= 2) return S.sel[1];
+  return -1;
+}
+
+function activePreviewUnit(){
+  var c = activePreviewCol();
+  return c >= 0 ? colTargetUnit(c) : null;
+}
+
+function triggerBigClearCombo(cellCount, colCnt){
+  if (!aliveEnemies().length) return;
+  var now = performance.now();
+  if (cellCount >= 5){
+    /* 5 消 / L / T / 大面积：全队合击齐射！ */
+    var units = aliveUnits();
+    for (var i = 0; i < units.length; i++){
+      unitStrike(units[i], true);
+    }
+    R.frenzyUntil = Math.max(R.frenzyUntil || 0, now + 3800);
+    R.comboBanner = { text: '全队合击!', sub: cellCount + '格大消 · 全员齐射', color: '#ffd466', t0: now, dur: 1150 };
+    juice('crit');
+    sfx('combo', { round: 3 });
+    pushLog('全队合击！' + cellCount + '格大消触发全员齐射');
+  } else if (cellCount >= 4){
+    /* 4 消：参与列仓鼠立刻追击一次强化攻击 */
+    var seen = {};
+    var strikers = [];
+    for (var c = 0; c < 5; c++){
+      var cc = colCnt && colCnt[c];
+      if (!cc || (cc.energy + cc.armor + cc.parts) <= 0) continue;
+      var tu = colTargetUnit(c);
+      if (tu && tu.alive && !seen[tu.slot]){
+        seen[tu.slot] = true;
+        strikers.push(tu);
+      }
+    }
+    if (!strikers.length){
+      var au = aliveUnits();
+      if (au.length) strikers.push(au[0]);
+    }
+    for (var j = 0; j < strikers.length; j++){
+      unitStrike(strikers[j], true);
+    }
+    R.comboBanner = { text: '协同合击!', sub: '4消追加强化突袭', color: '#ffbe55', t0: now, dur: 950 };
+    sfx('combo', { round: 2 });
+    pushLog('协同合击！4消追加强化攻击');
+  }
+}
+
 var _rpgCommitClear = commitClear;
 commitClear = function(cells, round, log, rec, label){
   var i, k, r0, c0, t;
@@ -3396,6 +3449,20 @@ commitClear = function(cells, round, log, rec, label){
              + (R.cascadeBonus || 0)) * multYield();
     addYield(cnt, mult, colCnt);
     if (typeof spawnStarGuides === 'function' && starCells.length) spawnStarGuides(starCells);
+    /* 大面积消除（4消 / 5消+）触发合击 */
+    if (cells.length >= 4) triggerBigClearCombo(cells.length, colCnt);
+    /* 连消（Cascade >= 2）触发狂热加速（全队攻速 +45%） */
+    if (r >= 2){
+      var nowF = performance.now();
+      var durF = Math.min(5500, 3600 + (r - 2) * 800);
+      var wasFrenzy = R.frenzyUntil && nowF < R.frenzyUntil;
+      R.frenzyUntil = Math.max(R.frenzyUntil || 0, nowF + durF);
+      R.frenzyLv = Math.max(R.frenzyLv || 0, r);
+      if (!wasFrenzy){
+        floatText('狂热加速! 攻速+45%', W * 0.5, L.giftY + 72, '#ffd466', false);
+        pushLog(r + '连消！触发全队狂热加速');
+      }
+    }
     multBump(r);
   }
   return gain;
@@ -4041,19 +4108,64 @@ function castSkill(u, sk){
   return true;
 }
 
-/* 每帧推进技能冷却 */
-function skillTick(dtMs, now){
-  if (!skillsEnabled()) return;
-  /* 花生能量满 → 额外放一次（不占冷却）；冷却到点照常放 */
-  for (var bi = 0; bi < R.units.length; bi++){
-    var bu = R.units[bi];
-    if (!bu || !bu.alive || (bu.skillEng || 0) < 99.99) continue;
-    var blist = unitSkills(bu);
+/* 满能量（100%）释放技能：支持玩家主动点头像卡时机，也支持 2.8s 自动保底 */
+function triggerUnitBurstSkill(u, isManual){
+  if (!u || !u.alive || (u.skillEng || 0) < 99.99) return false;
+  var now = performance.now();
+  var casted = false;
+  if (skillsEnabled()){
+    var blist = unitSkills(u);
     for (var bk = 0; bk < blist.length; bk++){
       if (!skillCfg(blist[bk].id)) continue;
-      if (castSkill(bu, blist[bk])){ bu.skillEng = 0; break; }
+      if (castSkill(u, blist[bk])){ casted = true; break; }
     }
   }
+  /* 兜底：无主动技能的仓鼠（如初期/白板）也能点放「满能爆发」强化出手 + 个人护盾 */
+  if (!casted){
+    if (!aliveEnemies().length) return false;
+    unitStrike(u, true);
+    shieldGive(u, 12);
+    floatText('满能爆发!', stageXOf(u, false), stageYOf(u, false) - 18, '#ffd466', false);
+    juice('crit');
+    casted = true;
+  }
+  if (casted){
+    u.skillEng = 0;
+    u.skillReadyAt = 0;
+    if (isManual){
+      sfx('combo', { round: 2 });
+      floatText('卡点放技!', stageXOf(u, false), stageYOf(u, false) - 34, '#fff099', false);
+      if (R.colFlash && u.slot >= 0 && u.slot < 5){
+        R.colFlash[u.slot] = { color: '#ffd466', tag: '⚡放技!', t0: now };
+      }
+      pushLog((u.name || '仓鼠') + ' 主动释放满能技能！');
+    }
+  }
+  return casted;
+}
+
+/* 每帧推进技能冷却 */
+function skillTick(dtMs, now){
+  /* 花生能量满 → 先给 2.8 秒金框跳动窗口（支持玩家主动点头像卡时机，或等新波进场），超时自动保底释放 */
+  var hasFoes = aliveEnemies().length > 0;
+  var fastAuto = (CFG.timeScale || 1) > 1.5;
+  for (var bi = 0; bi < R.units.length; bi++){
+    var bu = R.units[bi];
+    if (!bu || !bu.alive || (bu.skillEng || 0) < 99.99){
+      if (bu) bu.skillReadyAt = 0;
+      continue;
+    }
+    if (!hasFoes){
+      /* 波间无怪时稳稳攒住，等下波怪进场再计时/点放 */
+      bu.skillReadyAt = 0;
+      continue;
+    }
+    if (!bu.skillReadyAt) bu.skillReadyAt = now;
+    if (fastAuto || (now - bu.skillReadyAt >= 2800)){
+      triggerUnitBurstSkill(bu, false);
+    }
+  }
+  if (!skillsEnabled()) return;
   var cdMul = (RULES.skills && typeof RULES.skills.cdMul === 'number') ? RULES.skills.cdMul : 1;
   for (var i = 0; i < R.units.length; i++){
     var u = R.units[i];
@@ -4075,15 +4187,17 @@ function skillTick(dtMs, now){
 }
 
 function unitTick(dtMs){
+  var nowTick = performance.now();
+  var frenzyMul = (R.frenzyUntil && nowTick < R.frenzyUntil) ? 1.45 : 1;
   for (var i = 0; i < R.units.length; i++){
     var u = R.units[i];
     if (!u || !u.alive || !u.atkMs) continue;
     ensurePos(u, i, false);
     /* 抬手/冷却的算法不变，但近战必须先走到够得着；够不着时时间照样走，
        只是不进入抬手 —— 走位由 walkTick 负责，所以不会白等太久。 */
-    var asMul = (u.asUntil && performance.now() < u.asUntil) ? (1 - (u.asPct || 0)) : 1;
-    if (u.slowAtkUntil && performance.now() < u.slowAtkUntil) asMul *= (1 + (u.slowAtkPct || 0));
-    var budget = dtMs * (R.buffAtkMul || 1) / Math.max(0.4, asMul);
+    var asMul = (u.asUntil && nowTick < u.asUntil) ? (1 - (u.asPct || 0)) : 1;
+    if (u.slowAtkUntil && nowTick < u.slowAtkUntil) asMul *= (1 + (u.slowAtkPct || 0));
+    var budget = dtMs * (R.buffAtkMul || 1) * frenzyMul / Math.max(0.4, asMul);
     var guard = 0;
     while (budget > 0 && u.alive && guard++ < 6){
       if (u.windup > 0){
@@ -5209,7 +5323,45 @@ function clearBindings(slot){
   if (n) sfx("tap");
   return n;
 }
-/* 已由"5列直连5只仓鼠"取代旧的跨屏拖动绑定，棋盘拖动完全留给三消交换 */
+/* 5列仓鼠头像卡点击放技 + 棋盘拖动/按住列实时预览高亮（绝不拦截三消交换） */
+canvas.addEventListener('pointerdown', function(e){
+  try {
+    if (S.phase !== 'play' || !L) return;
+    if (R.tut && R.tutSwap && !R.tutUlt) return;
+    var rect = canvas.getBoundingClientRect();
+    var px = e.clientX - rect.left, py = e.clientY - rect.top - SAFE_TOP;
+    /* ① 点到列顶仓鼠头像卡：能量满 100% 时立刻主动卡时机放技 */
+    if (L.colBarY !== undefined && L.colBarH &&
+        py >= L.colBarY - 6 && py <= L.colBarY + L.colBarH + 2 &&
+        px >= L.boardX && px < L.boardX + L.boardW){
+      var colIdx = Math.floor((px - L.boardX) / L.cs);
+      if (colIdx >= 0 && colIdx < N){
+        var cu = R.units && R.units[colIdx];
+        if (cu && cu.alive && (cu.skillEng || 0) >= 99.99){
+          if (triggerUnitBurstSkill(cu, true)){
+            if (e.preventDefault) e.preventDefault();
+            e.stopImmediatePropagation();
+            return;
+          }
+        }
+      }
+    }
+    /* ② 点在棋盘上：记录当前列用于实时点亮上方仓鼠头像与战场脚底光环 */
+    var cell = (typeof hitCell === 'function') ? hitCell(px, py) : null;
+    R.dragCol = cell ? cell[1] : -1;
+  } catch (err) {}
+}, true);
+canvas.addEventListener('pointermove', function(e){
+  try {
+    if (S.phase !== 'play' || R.dragCol < 0) return;
+    var rect = canvas.getBoundingClientRect();
+    var px = e.clientX - rect.left, py = e.clientY - rect.top - SAFE_TOP;
+    var cell = (typeof hitCell === 'function') ? hitCell(px, py) : null;
+    if (cell) R.dragCol = cell[1];
+  } catch (err) {}
+}, true);
+canvas.addEventListener('pointerup', function(){ R.dragCol = -1; }, true);
+canvas.addEventListener('pointercancel', function(){ R.dragCol = -1; }, true);
 
 canvas.addEventListener('pointerdown', function(e){
   if (!(R.tut && R.tutSwap && !R.tutUlt)) return;
@@ -5876,8 +6028,9 @@ function drawColHamsterBar(){
   var units = R.units || [];
   var flashes = R.colFlash || [];
   var cs = L.cs;
-  var cy = L.colBarY;
+  var baseCy = L.colBarY;
   var ch = L.colBarH - 3;
+  var prevCol = activePreviewCol();
 
   for (var c = 0; c < N; c++){
     var cx = L.boardX + c * cs + 2;
@@ -5889,14 +6042,47 @@ function drawColHamsterBar(){
     var flOn = fl && flAge >= 0 && flAge < 750;
     var flFade = flOn ? (1 - flAge / 750) : 0;
     var atkBoosted = alive && colAtkFactor(u) > 1;
+    var hpPct0 = alive ? clamp((u.hp || 0) / Math.max(1, u.hpMax || 1), 0, 1) : 1;
+    var enVal = alive ? (u.skillEng || 0) : 0;
+    var skillReady = alive && enVal >= 99.99;
+    var skillNear = alive && enVal >= 75 && !skillReady;
+    var lowHp = alive && hpPct0 < 0.38;
+    var isPreview = (prevCol === c);
+
+    /* 满能量 100% 时整张头像卡微微向上跳动，提示可点击放技 */
+    var bounceY = skillReady ? Math.round(Math.abs(Math.sin(now / 155 + c * 0.7)) * 3.5) : 0;
+    var cy = baseCy - bounceY;
+    var pulse = 0.55 + 0.45 * Math.sin(now / 180 + c * 0.8);
 
     ctx.save();
     /* 卡片底板（像素斜切风） */
     rr(cx, cy, cw, ch, 6);
-    ctx.fillStyle = alive ? '#2b223d' : '#211a30';
+    ctx.fillStyle = alive ? (skillReady ? '#3a2e1e' : (lowHp ? '#391f2a' : '#2b223d')) : '#211a30';
     ctx.fill();
 
-    /* 消除闪光底色 */
+    /* 状态呼吸底色：满技金光 > 残血红警 > 拖动预览 > 消除闪光 */
+    if (skillReady){
+      ctx.save();
+      ctx.globalAlpha = 0.16 + 0.14 * pulse;
+      rr(cx + 1, cy + 1, cw - 2, ch - 2, 5);
+      ctx.fillStyle = '#ffd466';
+      ctx.fill();
+      ctx.restore();
+    } else if (lowHp){
+      ctx.save();
+      ctx.globalAlpha = 0.14 + 0.16 * pulse;
+      rr(cx + 1, cy + 1, cw - 2, ch - 2, 5);
+      ctx.fillStyle = '#f05c50';
+      ctx.fill();
+      ctx.restore();
+    } else if (isPreview){
+      ctx.save();
+      ctx.globalAlpha = 0.16;
+      rr(cx + 1, cy + 1, cw - 2, ch - 2, 5);
+      ctx.fillStyle = '#fff0c2';
+      ctx.fill();
+      ctx.restore();
+    }
     if (flOn){
       ctx.save();
       ctx.globalAlpha = 0.24 * flFade;
@@ -5907,14 +6093,23 @@ function drawColHamsterBar(){
     }
 
     /* 顶部 1px 高光线 */
-    ctx.fillStyle = alive ? 'rgba(255,255,255,0.11)' : 'rgba(255,255,255,0.04)';
+    ctx.fillStyle = alive ? 'rgba(255,255,255,0.13)' : 'rgba(255,255,255,0.04)';
     ctx.fillRect(cx + 4, cy + 1, cw - 8, 1);
 
-    /* 边框：消除亮色 > 攻↑绿框 > 常态 */
+    /* 边框优先级：满技金框 > 拖动预览亮框 > 残血红警 > 消除亮色 > 攻↑绿框 > 将满微金 > 常态 */
+    var borderCol = skillReady ? '#ffe066'
+                  : (isPreview ? '#fff2b2'
+                  : (lowHp ? '#f05c50'
+                  : (flOn ? (fl.color || '#ffd166')
+                  : (atkBoosted ? '#79c98a'
+                  : (skillNear ? '#c9a64d' : (alive ? '#554973' : '#3a3150'))))));
+    var borderW = skillReady ? (1.8 + 0.6 * pulse)
+                : (isPreview ? 2.0
+                : (lowHp ? (1.5 + 0.5 * pulse)
+                : (flOn ? 1.8 : (atkBoosted || skillNear ? 1.4 : 1))));
     rr(cx, cy, cw, ch, 6);
-    ctx.lineWidth = flOn ? 1.8 : (atkBoosted ? 1.4 : 1);
-    ctx.strokeStyle = flOn ? (fl.color || '#ffd166')
-                    : (atkBoosted ? '#79c98a' : (alive ? '#554973' : '#3a3150'));
+    ctx.lineWidth = borderW;
+    ctx.strokeStyle = borderCol;
     ctx.stroke();
 
     /* 底部指向本列的小三角，一眼看懂"这一列喂给上面这只鼠" */
@@ -5925,7 +6120,7 @@ function drawColHamsterBar(){
     ctx.lineTo(tx + 4, ty - 1);
     ctx.lineTo(tx, ty + 4);
     ctx.closePath();
-    ctx.fillStyle = flOn ? (fl.color || '#ffd166') : (atkBoosted ? '#79c98a' : (alive ? '#554973' : '#3a3150'));
+    ctx.fillStyle = borderCol;
     ctx.fill();
 
     if (u){
@@ -5950,25 +6145,29 @@ function drawColHamsterBar(){
       var bx = sx + sp + 4;
       var bw = Math.max(14, cw - sp - 9);
       if (alive){
-        /* 右上状态标：瓜子攻↑ 或 职业简称 */
-        if (atkBoosted){
+        /* 右上状态标：满技⚡点放 > 残血急盾 > 瓜子攻↑ > 职业简称 */
+        if (skillReady){
+          txt('点放', bx + bw / 2, cy + 12, 9, '#fff099', 'center', true);
+        } else if (lowHp){
+          txt('急盾', bx + bw / 2, cy + 12, 9, '#ff867c', 'center', true);
+        } else if (atkBoosted){
           txt('攻↑', bx + bw / 2, cy + 12, 9, '#8ee09c', 'center', true);
         } else {
           var clsTag = COL_CLS_TAG[u.cls] || '工';
-          txt(clsTag, bx + bw / 2, cy + 12, 9, '#bfb5d4', 'center', true);
+          txt(clsTag, bx + bw / 2, cy + 12, 9, skillNear ? '#f0d27a' : '#bfb5d4', 'center', true);
         }
 
         /* 三条微状态条：HP(绿) / 护盾(蓝) / 技能能量(金) */
-        var hpPct = clamp((u.hp || 0) / Math.max(1, u.hpMax || 1), 0, 1);
+        var hpPct = hpPct0;
         var shPct = clamp((u.shield || 0) / Math.max(1, u.shieldMax || 1), 0, 1);
-        var enPct = clamp((u.skillEng || 0) / 100, 0, 1);
+        var enPct = clamp(enVal / 100, 0, 1);
         var barH = 4;
         var y1 = cy + 16, y2 = cy + 23, y3 = cy + 30;
 
         /* HP */
         ctx.fillStyle = '#171222'; ctx.fillRect(bx, y1, bw, barH);
         if (hpPct > 0){
-          ctx.fillStyle = hpPct < 0.35 ? '#e07058' : '#69c882';
+          ctx.fillStyle = hpPct < 0.38 ? '#f05c50' : '#69c882';
           ctx.fillRect(bx, y1, Math.max(2, Math.round(bw * hpPct)), barH);
         }
         /* Shield */
@@ -5980,7 +6179,7 @@ function drawColHamsterBar(){
         /* Skill Energy */
         ctx.fillStyle = '#171222'; ctx.fillRect(bx, y3, bw, barH);
         if (enPct > 0){
-          ctx.fillStyle = enPct >= 0.99 ? '#fff099' : '#ffd166';
+          ctx.fillStyle = enPct >= 0.99 ? '#fff4a8' : '#ffd166';
           ctx.fillRect(bx, y3, Math.max(2, Math.round(bw * enPct)), barH);
         }
       } else {
@@ -6587,11 +6786,106 @@ function drawStarGuides(now){
   }
 }
 
+/* ---------- 棋盘 ↔ 战场状态映射层：残血红警列 / 满技金光列 / 拖动预览列 ---------- */
+function drawBoardLinkOverlay(now){
+  if (!L || !L.cs || !R.units) return;
+  var prevCol = activePreviewCol();
+  for (var c = 0; c < N; c++){
+    var u = R.units[c];
+    var alive = !!(u && u.alive);
+    var lx = L.boardX + c * L.cs + 1;
+    var ly = L.boardY + 1;
+    var lw = L.cs - 2;
+    var lh = L.boardW - 2;
+    var pulse = 0.5 + 0.5 * Math.sin(now / 190 + c * 0.9);
+
+    /* 拖动/选中预览列：柔和金白框 + 与头像条相连的微光 */
+    if (prevCol === c){
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,240,178,0.75)';
+      ctx.lineWidth = 2;
+      rr(lx, ly, lw, lh, 10);
+      ctx.stroke();
+      ctx.restore();
+      continue;
+    }
+    if (!alive) continue;
+
+    var hpPct = (u.hp || 0) / Math.max(1, u.hpMax || 1);
+    var enVal = u.skillEng || 0;
+
+    if (hpPct < 0.38){
+      /* 残血危急列：红色呼吸边框提示"快在这一列消饼干给盾救命" */
+      ctx.save();
+      ctx.strokeStyle = 'rgba(240,92,80,' + (0.35 + 0.42 * pulse).toFixed(2) + ')';
+      ctx.lineWidth = 2.2;
+      rr(lx, ly, lw, lh, 10);
+      ctx.stroke();
+      ctx.restore();
+    } else if (enVal >= 75){
+      /* 技能将满/已满列：金色微光提示 */
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,212,102,' + ((enVal >= 99.99 ? 0.48 : 0.24) + 0.25 * pulse).toFixed(2) + ')';
+      ctx.lineWidth = enVal >= 99.99 ? 2.0 : 1.4;
+      rr(lx, ly, lw, lh, 10);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+
+/* ---------- 狂热加速舞台光环 + 4消/5消合击横幅 ---------- */
+function drawFrenzyAndComboHud(now){
+  /* 狂热加速（Cascade >= 2）：舞台金边呼吸 + 右上「狂热 ×1.45」徽章 */
+  if (R.frenzyUntil && now < R.frenzyUntil && L){
+    var leftMs = R.frenzyUntil - now;
+    var fPulse = 0.5 + 0.5 * Math.sin(now / 140);
+    var sx = L.pad, sy = L.giftY, sw = W - L.pad * 2, sh = L.giftH;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,212,102,' + (0.45 + 0.35 * fPulse).toFixed(2) + ')';
+    ctx.lineWidth = 2.5;
+    rr(sx + 1, sy + 1, sw - 2, sh - 2, 12);
+    ctx.stroke();
+
+    var secStr = (leftMs / 1000).toFixed(1) + 's';
+    var badgeW = 92, badgeH = 20;
+    var bx = sx + sw - badgeW - 8, by = sy + 50;
+    rr(bx, by, badgeW, badgeH, 10);
+    ctx.fillStyle = 'rgba(46,32,12,0.88)'; ctx.fill();
+    ctx.lineWidth = 1.2; ctx.strokeStyle = '#ffd466'; ctx.stroke();
+    txt('狂热 ×1.45 ' + secStr, bx + badgeW / 2, by + 13.5, 9.5, '#ffe88a', 'center', true);
+    ctx.restore();
+  }
+
+  /* 4消协同合击 / 5消全队合击 横幅 */
+  if (R.comboBanner){
+    var cb = R.comboBanner;
+    var age = now - cb.t0;
+    if (age >= cb.dur){ R.comboBanner = null; return; }
+    var p = age / cb.dur;
+    var alpha = p < 0.14 ? (p / 0.14) : (p > 0.72 ? Math.max(0, (1 - p) / 0.28) : 1);
+    var slideY = p < 0.14 ? (1 - p / 0.14) * 10 : 0;
+    var cx = W / 2, cy = L.giftY + Math.round(L.giftH * 0.44) - slideY;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    var bw = 178, bh = 44;
+    rr(cx - bw / 2, cy - bh / 2, bw, bh, 12);
+    ctx.fillStyle = 'rgba(22,15,32,0.9)'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = cb.color || '#ffd466'; ctx.stroke();
+    txt(cb.text, cx, cy - 1, 15, cb.color || '#ffd466', 'center', true);
+    if (cb.sub) txt(cb.sub, cx, cy + 14, 10, '#efe6fa', 'center', false);
+    ctx.restore();
+  }
+}
+
 var _rpgDrawOverlay = draw;
 draw = function(){
   _rpgDrawOverlay();
   if (S.phase === 'play'){
-    drawStarGuides(performance.now());
+    var nowO = performance.now();
+    drawBoardLinkOverlay(nowO);
+    drawFrenzyAndComboHud(nowO);
+    drawStarGuides(nowO);
     drawIntroOverlay();
   }
 };
@@ -7076,6 +7370,34 @@ function drawUnitSprite(o, isFoe, now){
   }
   var x = unitX(o) + lungeDX(o, isFoe) + knockDX;
   var dead = !o.alive;
+
+  /* 狂热加速脚底金环 / 拖动预览目标脚底光环 */
+  if (!isFoe && !dead){
+    var isPrevU = (typeof activePreviewUnit === 'function') && activePreviewUnit() === o;
+    var isFrenzy = R.frenzyUntil && now < R.frenzyUntil;
+    if (isFrenzy){
+      ctx.save();
+      var fp = 0.5 + 0.5 * Math.sin(now / 120);
+      ctx.strokeStyle = 'rgba(255,212,102,' + (0.45 + 0.35 * fp).toFixed(2) + ')';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(x, gy + 2, s * 0.38, s * 0.13, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (isPrevU){
+      ctx.save();
+      var pp = 0.55 + 0.45 * Math.sin(now / 150);
+      ctx.fillStyle = 'rgba(255,240,178,' + (0.20 + 0.14 * pp).toFixed(2) + ')';
+      ctx.beginPath();
+      ctx.ellipse(x, gy + 2, s * 0.44, s * 0.16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,244,194,0.92)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
 
   /* 本体：优先用 Tessera 出的像素贴图（64×64，NEAREST）；
      没贴图（或还没加载完）就退回代码绘制的像素化矢量 —— 两条路视觉上都还是像素风。 */
