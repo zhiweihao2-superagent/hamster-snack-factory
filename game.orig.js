@@ -720,7 +720,7 @@ function layout(){
   W = canvas.clientWidth || 390;
   H = (canvas.clientHeight || 844) - SAFE_TOP - SAFE_BOT;
   var pad = Math.round(W * 0.045);
-  var headerH = Math.max(54, Math.round(H * 0.088));
+  var headerH = Math.max(36, Math.round(H * 0.048));
   var bottomH = Math.max(48, Math.round(H * 0.068));
   var cs = Math.floor(Math.min((W - pad * 2) / N, (H * 0.46) / N));
   var boardW = cs * N;

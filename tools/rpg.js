@@ -4805,32 +4805,11 @@ function drawFoeArt(x, y, s, foe){
   ctx.restore();
 }
 
-/* ---------- 17. 顶栏接管：敌方血条取代"进度" ---------- */
+/* ---------- 17. 顶栏接管：精简单行标题栏（敌方血量已在战场各自头顶显示） ---------- */
 drawHeader = function(){
-  var p = L.pad, y = Math.round(L.headerH * 0.42);
-  txt('第 ' + S.level + ' 关 · ' + CHAPTER.name, p, y, Math.round(W * 0.043), C.ink, 'left', true);
-  txt('消除 ' + (S.swapCount || 0) + ' 次 · 无限步', W - p, y, Math.round(W * 0.034), C.muted, 'right', true);
-
-  var bh = Math.max(12, Math.round(H * 0.017));
-  var by = y + Math.round(H * 0.018);
-  var fs = Math.max(10, Math.round(W * 0.031));
-  var target = aliveEnemies()[0];
-  var name = target ? target.name : (R.queue.length ? R.queue[0].name : '下一波待命');
-  var hp = target ? target.hp : 0;
-  var hpMax = target ? target.hpMax : 1;
-  var lbl = '存活 ' + aliveUnits().length + '/' + R.units.filter(Boolean).length +
-            (target ? ' · ' + name + ' ' + Math.max(0, Math.round(hp)) + '/' + hpMax : '');
-  ctx.font = '700 ' + fs + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
-  var lw = ctx.measureText(lbl).width;
-  var bw = Math.max(60, W - p * 2 - lw - 10);
-
-  rr(p, by, bw, bh, bh / 2); ctx.fillStyle = C.panel2; ctx.fill();
-  var ratio = clamp((target ? hp : 0) / Math.max(1, hpMax), 0, 1);
-  if (ratio > 0){
-    rr(p, by, Math.max(bh, bw * ratio), bh, bh / 2);
-    ctx.fillStyle = C.bad; ctx.fill();
-  }
-  txt(lbl, W - p, by + bh - Math.round(bh * 0.2), fs, C.muted, 'right', true);
+  var p = L.pad, y = Math.round(L.headerH * 0.66);
+  txt('第 ' + S.level + ' 关 · ' + CHAPTER.name, p, y, Math.round(W * 0.042), C.ink, 'left', true);
+  txt('消除 ' + (S.swapCount || 0) + ' 次 · 无限步', W - p, y, Math.round(W * 0.032), C.muted, 'right', true);
 };
 
 /* ---------- 18. 结算卡片：换成 RPG 数据 ---------- */
