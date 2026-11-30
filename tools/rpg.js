@@ -1667,7 +1667,7 @@ function separateUnits(f){
   for (var gi = 0; gi < groups.length; gi++){
   var all = groups[gi];
   if (all.length < 2) continue;
-  for (var iter = 0; iter < 3; iter++){
+  for (var iter = 0; iter < 5; iter++){
     var moved = false;
     for (i = 0; i < all.length; i++){
       for (j = i + 1; j < all.length; j++){
@@ -1788,6 +1788,11 @@ function walkTick(dtMs){
         else targetX = isFoe ? front + touch : front - touch;
       }
     }
+    /* 我方：按槽位留出前后层次（0 号最前，往后依次退 18px），队形更清楚 */
+    if (!isFoe && o.range !== "far"){
+      var slotBack = Math.min(3, o.slot || 0) * 18;
+      targetX = Math.min(targetX, midX - 6 - slotBack * 0.35);
+    }
     if (isFoe) targetX = Math.max(targetX, midX + 6);
     else targetX = Math.min(targetX, midX - 6);
 
@@ -1816,11 +1821,13 @@ function walkTick(dtMs){
     }
 
     var laneY = laneYOf(o, isFoe, f);
-    /* 近战/中距：目标是活的就贴到它那一行（贴身后才真的"面对面"） */
+    /* 近战/中距：朝目标那一行靠，但只走 60% —— 保留队形，不至于全挤成一条 */
     var engageTgt = (o.range === "far") ? null : targetOf(o, isFoe);
     if (engageTgt){
-      var wob = ((o.slot || 0) % 2 === 0) ? -12 : 12;
-      laneY = clamp(unitY(engageTgt) + wob, f.top + 8, f.bottom - 2);
+      var wob = ((o.slot || 0) % 2 === 0) ? -14 : 14;
+      var wantY = unitY(engageTgt) + wob;
+      var drift = isFoe ? 1 : 0.6;   /* 敌人可以完全贴过来，我方只靠 60% */
+      laneY = clamp(o.y + (wantY - o.y) * drift, f.top + 8, f.bottom - 2);
     }
     var dx = targetX - o.x;
     var dy = laneY - o.y;
