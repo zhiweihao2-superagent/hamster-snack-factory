@@ -546,6 +546,7 @@ function foeMake(type, tier, elite){
     chargeMs: Math.round(chargeMs * chargeMul), timerMs: 0,
     skillAt: 0,
     skills: rollFoeSkills(),   /* 和我们共用技能表，随机 0–3 个 */
+    talents: rollFoeTalents(),   /* 天赋同样共用同一张表 */
     superRat: 0,
     pierce: !!def.pierce, box: def.box || 0, boss: !!def.boss,
     steal: (def.steal || 0) + (mod.stealBonus || 0),
@@ -875,6 +876,8 @@ function hurtFoe(foe, dmg, pierce, attacker, kind){
     }
   }
   var left = Math.round(dmg * (R.buffDmgMul || 1) * multNow());
+  var foeDr = talentSum(foe, 'tank', 'dr');
+  if (foeDr > 0) left = Math.round(left * (1 - Math.min(0.6, foeDr)));
   /* 受击反馈：闪白 + 后坐（下面扣血后统一触发） */   // 波间补给 + 倍率（B）
   if (foe.box > 0 && !pierce && kind !== 'mag'){   // 纸箱：只挡物理；魔法直接穿过
     foe.box--;
@@ -1431,6 +1434,22 @@ var FOE_SKILL_FX = {
   huoqiu: 'fireball', bingshuang: 'frost', shandian: 'chain',
   huangyou: 'heal', jiaban: 'chain', xingyun: 'heal', tangfen: 'heal'
 };
+/* 敌方天赋：同样从我们那张 TALENT_DEF 里随机抽，0–3 条 */
+function rollFoeTalents(){
+  var ids = Object.keys(TALENT_DEF || {});
+  if (!ids.length) return [];
+  var r = Math.random();
+  var n = r < 0.35 ? 0 : (r < 0.78 ? 1 : (r < 0.95 ? 2 : 3));
+  var res = [], pool = ids.slice();
+  for (var i = 0; i < n && pool.length; i++){
+    var k = Math.floor(Math.random() * pool.length);
+    var id = pool.splice(k, 1)[0];
+    var lvRoll = Math.random();
+    res.push({ id: id, lv: lvRoll < 0.6 ? 1 : (lvRoll < 0.9 ? 2 : 3) });
+  }
+  return res;
+}
+
 function rollFoeSkills(superBias){
   var table = skillTable();
   var ids = Object.keys(table || {});
@@ -1483,7 +1502,27 @@ function foeAct(foe){
   }
   /* 普攻：远程先发一颗子弹/法术，打到了再结算 */
   shootFoeAttack(foe, now);
-  if (foe.atk > 0) hurtTeam(foe.atk, foe.pierce);
+  /* 穿甲天赋：加穿透，按暴击率打出 1.6 倍 */
+  var fPierce = foe.pierce ? 1 : Math.min(1, talentSum(foe, 'shot', 'pierce'));
+  var fDmg = foe.atk;
+  var fCrit = talentSum(foe, 'shot', 'crit');
+  if (fCrit > 0 && Math.random() < fCrit){
+    fDmg = Math.round(fDmg * 1.6);
+    floatText('暴击!', stageXOf(foe, true), stageYOf(foe, true) - 16, '#ffd166', true);
+  }
+  if (foe.atk > 0) hurtTeam(fDmg, fPierce);
+  /* 嗜血天赋：打完回血 */
+  var fHeal = talentSum(foe, 'blade', 'heal');
+  if (fHeal > 0 && foe.hp < foe.hpMax){
+    foe.hp = Math.min(foe.hpMax, foe.hp + fHeal);
+    floatText('+' + fHeal, stageXOf(foe, true), stageYOf(foe, true) - 10, '#79c98a');
+  }
+  /* 余烬天赋：给我们挂灼烧 */
+  var fBurn = talentSum(foe, 'hex', 'burn');
+  if (fBurn > 0){
+    var bt = weakestAlly();
+    if (bt){ bt.burnDps = Math.max(bt.burnDps || 0, fBurn); bt.burnUntil = now + 3000; }
+  }
   if (foe.steal > 0) stealCells(foe.steal, foe);
   sfx(foe.atk > 0 ? 'invalid' : 'reshuffle');
 }
@@ -1926,6 +1965,34 @@ function blastTick(now){
 }
 
 function talentTick(now){
+  /* 敌方「余烬」挂在我方身上的灼烧 */
+  for (var bi = 0; bi < R.units.length; bi++){
+    var bu = R.units[bi];
+    if (!bu || !bu.alive || !bu.burnDps) continue;
+    if (now > (bu.burnUntil || 0)){ bu.burnDps = 0; continue; }
+    if (!bu.burnNext) bu.burnNext = now + 1000;
+    while (now >= bu.burnNext && now <= bu.burnUntil){
+      applyUnitDamage(bu, Math.max(1, Math.round(bu.burnDps)), 1);
+      bu.burnNext += 1000;
+      if (!bu.alive) break;
+    }
+  }
+  /* 敌方「复苏」：按秒回血 */
+  for (var ci = 0; ci < R.enemies.length; ci++){
+    var cu = R.enemies[ci];
+    if (!cu || !cu.alive) continue;
+    var healPct = talentSum(cu, 'care', 'overflow');
+    if (!healPct) continue;
+    if (!cu.careNext) cu.careNext = now + 3000;
+    if (now >= cu.careNext){
+      cu.careNext = now + 3000;
+      var hv = Math.max(1, Math.round(cu.hpMax * healPct * 0.06));
+      if (cu.hp < cu.hpMax){
+        cu.hp = Math.min(cu.hpMax, cu.hp + hv);
+        floatText('+' + hv, stageXOf(cu, true), stageYOf(cu, true) - 10, '#79c98a');
+      }
+    }
+  }
   for (var i = 0; i < R.enemies.length; i++){
     var f = R.enemies[i];
     if (!f || !f.alive || !f.ember) continue;
@@ -3671,6 +3738,33 @@ function drawBuffIcons(u, x, y, now){
 
 
 /* 天赋标识（TFT 风）：血条正上方一枚小徽章「◆N」，N = 天赋等级和（有 Ⅲ 级则变金） */
+/* 敌方天赋徽章：同样的"◆N"，但用冷色，和自家区分 */
+function drawFoeTalentBadges(u, x, y){
+  if (!u || !u.talents || !u.talents.length) return;
+  var sum = 0, hot = false;
+  for (var i = 0; i < u.talents.length; i++){
+    sum += (u.talents[i].lv || 1);
+    if ((u.talents[i].lv || 1) >= 3) hot = true;
+  }
+  var w = 20, h = 12;
+  var bx3 = Math.round(x - w / 2), by3 = Math.round(y - h);
+  rr(bx3, by3, w, h, 3);
+  ctx.fillStyle = "rgba(12,10,18,.85)"; ctx.fill();
+  ctx.lineWidth = 0.9;
+  ctx.strokeStyle = hot ? "rgba(255,138,92,.95)" : "rgba(143,184,255,.6)";
+  ctx.stroke();
+  ctx.save();
+  ctx.beginPath();
+  var dx2 = bx3 + 5, dy2 = by3 + h / 2;
+  ctx.moveTo(dx2, dy2 - 3.2); ctx.lineTo(dx2 + 3.2, dy2);
+  ctx.lineTo(dx2, dy2 + 3.2); ctx.lineTo(dx2 - 3.2, dy2);
+  ctx.closePath();
+  ctx.fillStyle = hot ? "#ff8a5c" : "#8fb8ff";
+  ctx.fill();
+  ctx.restore();
+  txt(String(sum), bx3 + 13, by3 + 8.6, 8, hot ? "#ff8a5c" : "#8fb8ff", "center", true);
+}
+
 function drawTalentBadges(u, x, y){
   if (!u || !u.talents || !u.talents.length) return;
   var sum = 0, hot = false;
@@ -3802,7 +3896,8 @@ function drawUnitSprite(o, isFoe, now){
       }
     }
   }
-  if (!isFoe) drawTalentBadges(o, x, by - 18);
+  if (isFoe){ if (o.talents && o.talents.length) drawFoeTalentBadges(o, x, by - 18); }
+  else drawTalentBadges(o, x, by - 18);
   drawBuffIcons(o, x, gy + 10, now);
   if (isFoe && o.elite) drawEliteMark(x, gy, s, now);
   if (isFoe && o.fuseAt) drawFuse(x, gy, s, o.fuseAt, now);
