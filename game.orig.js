@@ -27,7 +27,7 @@ var SAFE_TOP = 0, SAFE_BOT = 0;
 var TYPES = [
   { name:'花生', base:'#e8ac50', dark:'#a9762c', glyph:'peanut' },
   { name:'饼干', base:'#d96d55', dark:'#a34834', glyph:'cookie' },
-  { name:'瓜子', base:'#66b85c', dark:'#377a34', glyph:'seed'   }
+  { name:'瓜子', base:'#6da373', dark:'#447049', glyph:'seed'   }
 ];
 
 /* ---------- 礼盒图案（先手工做三张） ---------- */
