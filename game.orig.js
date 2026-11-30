@@ -790,6 +790,21 @@ function drawTile(x, y, size, t, dim){
   ctx.stroke();
 
   var cx = x + size / 2, cy = y + size / 2, s = size;
+  /* 棋子贴图（Codex 生成的零食图 → 96px 四色调色板）：有图就画图，没图退回矢量形状 */
+  var TILE_ART_KEYS = ['tile-peanut-0', 'tile-cookie-0', 'tile-seed-0'];
+  var tileImg = null;
+  if (typeof artFromMap === "function"){
+    tileImg = artFromMap(unitArtMap(), [TILE_ART_KEYS[t] || TILE_ART_KEYS[0]]);
+  }
+  if (tileImg){
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (dim) ctx.globalAlpha = 0.5;
+    var side = Math.round(size * 0.82);
+    ctx.drawImage(tileImg, Math.round(cx - side / 2), Math.round(cy - side / 2), side, side);
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = ty.dark;
   if (ty.glyph === 'peanut'){
     ctx.beginPath(); ctx.arc(cx - s * 0.11, cy, s * 0.135, 0, Math.PI * 2); ctx.fill();
