@@ -1,0 +1,17 @@
+{
+ "frameSize": [
+  80,
+  128
+ ],
+ "cols": 9,
+ "rows": 5,
+ "frames": 45,
+ "fps": 15.0,
+ "pivot": [
+  40,
+  96
+ ],
+ "loop": false,
+ "source": "holy/blessing",
+ "license": "MIT · patch-gg/pixelfx"
+}

@@ -1,0 +1,17 @@
+{
+ "frameSize": [
+  164,
+  108
+ ],
+ "cols": 3,
+ "rows": 5,
+ "frames": 13,
+ "fps": 15.0,
+ "pivot": [
+  82,
+  81
+ ],
+ "loop": false,
+ "source": "melee/double-slash",
+ "license": "MIT · patch-gg/pixelfx"
+}

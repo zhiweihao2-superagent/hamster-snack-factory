@@ -1,0 +1,17 @@
+{
+ "frameSize": [
+  216,
+  136
+ ],
+ "cols": 4,
+ "rows": 4,
+ "frames": 15,
+ "fps": 15.0,
+ "pivot": [
+  108,
+  102
+ ],
+ "loop": false,
+ "source": "impacts/crit-hit",
+ "license": "MIT · patch-gg/pixelfx"
+}

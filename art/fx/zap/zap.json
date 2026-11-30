@@ -1,0 +1,17 @@
+{
+ "frameSize": [
+  144,
+  112
+ ],
+ "cols": 4,
+ "rows": 4,
+ "frames": 15,
+ "fps": 15.0,
+ "pivot": [
+  72,
+  84
+ ],
+ "loop": false,
+ "source": "lightning/zap-hit",
+ "license": "MIT · patch-gg/pixelfx"
+}

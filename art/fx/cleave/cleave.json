@@ -1,0 +1,17 @@
+{
+ "frameSize": [
+  208,
+  116
+ ],
+ "cols": 5,
+ "rows": 6,
+ "frames": 30,
+ "fps": 15.0,
+ "pivot": [
+  104,
+  87
+ ],
+ "loop": false,
+ "source": "melee/heavy-cleave",
+ "license": "MIT · patch-gg/pixelfx"
+}

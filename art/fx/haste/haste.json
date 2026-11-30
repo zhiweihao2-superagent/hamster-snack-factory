@@ -1,0 +1,17 @@
+{
+ "frameSize": [
+  100,
+  56
+ ],
+ "cols": 4,
+ "rows": 5,
+ "frames": 18,
+ "fps": 15.0,
+ "pivot": [
+  50,
+  42
+ ],
+ "loop": false,
+ "source": "status/haste",
+ "license": "MIT · patch-gg/pixelfx"
+}

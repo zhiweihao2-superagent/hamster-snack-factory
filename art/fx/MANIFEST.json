@@ -14,7 +14,7 @@
   ],
   "loop": true,
   "source": "projectiles/arrow",
-  "license": "MIT \u00b7 patch-gg/pixelfx"
+  "license": "MIT · patch-gg/pixelfx"
  },
  "hit": {
   "frameSize": [
@@ -31,7 +31,7 @@
   ],
   "loop": false,
   "source": "impacts/hit-spark",
-  "license": "MIT \u00b7 patch-gg/pixelfx"
+  "license": "MIT · patch-gg/pixelfx"
  },
  "chain": {
   "frameSize": [
@@ -48,7 +48,7 @@
   ],
   "loop": false,
   "source": "lightning/chain-lightning",
-  "license": "MIT \u00b7 patch-gg/pixelfx"
+  "license": "MIT · patch-gg/pixelfx"
  },
  "charge": {
   "frameSize": [
@@ -65,7 +65,7 @@
   ],
   "loop": true,
   "source": "arcane/spell-charge",
-  "license": "MIT \u00b7 patch-gg/pixelfx"
+  "license": "MIT · patch-gg/pixelfx"
  },
  "fireball": {
   "frameSize": [
@@ -82,7 +82,7 @@
   ],
   "loop": true,
   "source": "fire/fireball",
-  "license": "MIT \u00b7 patch-gg/pixelfx"
+  "license": "MIT · patch-gg/pixelfx"
  },
  "frost": {
   "frameSize": [
@@ -99,7 +99,7 @@
   ],
   "loop": false,
   "source": "ice/snowflake-burst",
-  "license": "MIT \u00b7 patch-gg/pixelfx"
+  "license": "MIT · patch-gg/pixelfx"
  },
  "heal": {
   "frameSize": [
@@ -116,7 +116,7 @@
   ],
   "loop": false,
   "source": "holy/heal",
-  "license": "MIT \u00b7 patch-gg/pixelfx"
+  "license": "MIT · patch-gg/pixelfx"
  },
  "boom": {
   "frameSize": [
@@ -133,7 +133,7 @@
   ],
   "loop": false,
   "source": "explosions/small-explosion",
-  "license": "MIT \u00b7 patch-gg/pixelfx"
+  "license": "MIT · patch-gg/pixelfx"
  },
  "lance": {
   "frameSize": [
@@ -150,6 +150,142 @@
   ],
   "loop": true,
   "source": "ice/ice-lance",
-  "license": "MIT \u00b7 patch-gg/pixelfx"
+  "license": "MIT · patch-gg/pixelfx"
+ },
+ "slash": {
+  "frameSize": [
+   164,
+   108
+  ],
+  "cols": 3,
+  "rows": 5,
+  "frames": 13,
+  "fps": 15.0,
+  "pivot": [
+   82,
+   81
+  ],
+  "loop": false,
+  "source": "melee/double-slash",
+  "license": "MIT · patch-gg/pixelfx"
+ },
+ "cleave": {
+  "frameSize": [
+   208,
+   116
+  ],
+  "cols": 5,
+  "rows": 6,
+  "frames": 30,
+  "fps": 15.0,
+  "pivot": [
+   104,
+   87
+  ],
+  "loop": false,
+  "source": "melee/heavy-cleave",
+  "license": "MIT · patch-gg/pixelfx"
+ },
+ "slam": {
+  "frameSize": [
+   288,
+   208
+  ],
+  "cols": 6,
+  "rows": 9,
+  "frames": 49,
+  "fps": 15.0,
+  "pivot": [
+   144,
+   156
+  ],
+  "loop": false,
+  "source": "impacts/ground-slam",
+  "license": "MIT · patch-gg/pixelfx"
+ },
+ "crit": {
+  "frameSize": [
+   216,
+   136
+  ],
+  "cols": 4,
+  "rows": 4,
+  "frames": 15,
+  "fps": 15.0,
+  "pivot": [
+   108,
+   102
+  ],
+  "loop": false,
+  "source": "impacts/crit-hit",
+  "license": "MIT · patch-gg/pixelfx"
+ },
+ "zap": {
+  "frameSize": [
+   144,
+   112
+  ],
+  "cols": 4,
+  "rows": 4,
+  "frames": 15,
+  "fps": 15.0,
+  "pivot": [
+   72,
+   84
+  ],
+  "loop": false,
+  "source": "lightning/zap-hit",
+  "license": "MIT · patch-gg/pixelfx"
+ },
+ "shield": {
+  "frameSize": [
+   88,
+   84
+  ],
+  "cols": 6,
+  "rows": 6,
+  "frames": 36,
+  "fps": 15.0,
+  "pivot": [
+   44,
+   63
+  ],
+  "loop": false,
+  "source": "holy/divine-shield",
+  "license": "MIT · patch-gg/pixelfx"
+ },
+ "haste": {
+  "frameSize": [
+   100,
+   56
+  ],
+  "cols": 4,
+  "rows": 5,
+  "frames": 18,
+  "fps": 15.0,
+  "pivot": [
+   50,
+   42
+  ],
+  "loop": false,
+  "source": "status/haste",
+  "license": "MIT · patch-gg/pixelfx"
+ },
+ "blessing": {
+  "frameSize": [
+   80,
+   128
+  ],
+  "cols": 9,
+  "rows": 5,
+  "frames": 45,
+  "fps": 15.0,
+  "pivot": [
+   40,
+   96
+  ],
+  "loop": false,
+  "source": "holy/blessing",
+  "license": "MIT · patch-gg/pixelfx"
  }
 }

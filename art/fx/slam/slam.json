@@ -1,0 +1,17 @@
+{
+ "frameSize": [
+  288,
+  208
+ ],
+ "cols": 6,
+ "rows": 9,
+ "frames": 49,
+ "fps": 15.0,
+ "pivot": [
+  144,
+  156
+ ],
+ "loop": false,
+ "source": "impacts/ground-slam",
+ "license": "MIT · patch-gg/pixelfx"
+}

@@ -1186,11 +1186,16 @@ function castBuffSkill(u, sk, def, lv){
   var targets = pickBuffTargets(u, n);
   if (!targets.length) return false;
 
-  /* 特效：治疗 / 护甲 */
-  if (sk.id === "tangfen"){
-    spawnFx("heal", stageXOf(u, false), stageYOf(u, false), {});
-  } else if (sk.id === "huangyou"){
-    spawnFx("heal", stageXOf(u, false), stageYOf(u, false), {});
+  /* 特效：按增益类型给每个受增益队友播放专属 pixelfx（治疗/圣盾/疾风/祝福） */
+  var buffFx = sk.id === 'tangfen' ? 'heal'
+             : sk.id === 'huangyou' ? 'shield'
+             : sk.id === 'jiaban' ? 'haste'
+             : sk.id === 'xingyun' ? 'blessing' : 'heal';
+  var buffScale = buffFx === 'blessing' ? 0.72 : (buffFx === 'haste' ? 0.78 : 0.85);
+  for (var fi = 0; fi < targets.length; fi++){
+    spawnFx(buffFx, stageXOf(targets[fi], false), stageYOf(targets[fi], false), {
+      delay: fi * 60, scale: buffScale
+    });
   }
 
   for (var i = 0; i < targets.length; i++){
@@ -1351,28 +1356,38 @@ function castSkill(u, sk){
   }
 
   /* 表现：技能名 + 一圈冲击环 */
-  /* ---- 特效演出：起手 → 飞行 → 命中 ---- */
+  /* ---- 特效演出：起手 → 飞行 → 命中（pixelfx 原图默认朝右，目标在左侧时才 flip） ---- */
   var tgt0 = targets[0];
   var cxs = stageXOf(u, false), cys = stageYOf(u, false);
   var txs = tgt0 ? stageXOf(tgt0, true) : cxs + 90;
   var tys = tgt0 ? stageYOf(tgt0, true) : cys;
-  var flipX = txs >= cxs;              /* 目标在右侧就不用翻转 */
+  var flipX = txs < cxs;
   if (sk.id === "chuanjia"){
-    spawnFx("arrow", cxs, cys - 26, { toX: txs, toY: tys - 20, moveMs: 260, flip: flipX });
-    spawnFx("hit", txs, tys, { delay: 250 });
+    spawnFx("arrow", cxs + 8, cys - 24, { toX: txs, toY: tys - 20, moveMs: 240, flip: flipX, scale: 0.88 });
+    spawnFx("crit", txs, tys - 14, { delay: 230, scale: 0.56 });
   } else if (sk.id === "huoqiu"){
-    spawnFx("charge", cxs, cys - 24, {});
-    spawnFx("fireball", cxs + 10, cys - 24, { delay: 220, toX: txs, toY: tys - 18, moveMs: 300, flip: flipX });
-    spawnFx("hit", txs, tys, { delay: 500 });
+    spawnFx("charge", cxs, cys - 22, { scale: 0.65 });
+    spawnFx("fireball", cxs + 12, cys - 22, { delay: 170, toX: txs, toY: tys - 18, moveMs: 280, flip: flipX, scale: 0.85 });
+    spawnFx("boom", txs, tys - 10, { delay: 430, scale: 0.62 });
   } else if (sk.id === "shandian"){
-    spawnFx("chain", cxs, cys - 18, { flip: flipX });
+    spawnFx("chain", cxs + 10, cys - 18, { flip: flipX, scale: 0.78 });
+    for (var zi = 0; zi < targets.length; zi++){
+      spawnFx("zap", stageXOf(targets[zi], true), stageYOf(targets[zi], true) - 8, { delay: 60 + zi * 90, scale: 0.68 });
+    }
   } else if (sk.id === "bingshuang"){
-    spawnFx("charge", cxs, cys - 22, {});
-    spawnFx("frost", cxs, cys, { delay: 260 });
+    spawnFx("charge", cxs, cys - 22, { scale: 0.62 });
+    for (var bi2 = 0; bi2 < targets.length; bi2++){
+      spawnFx("frost", stageXOf(targets[bi2], true), stageYOf(targets[bi2], true), { delay: 180 + bi2 * 70, scale: 0.68 });
+    }
   } else if (sk.id === "chongya"){
-    spawnFx("hit", txs, tys, {});
-  } else if (sk.id === "qiexiao" || sk.id === "duantou"){
-    spawnFx("hit", txs, tys, {});
+    spawnFx("slam", txs, tys + 6, { scale: 0.50 });
+  } else if (sk.id === "qiexiao"){
+    spawnFx("slash", txs, tys - 8, { flip: flipX, scale: 0.72 });
+  } else if (sk.id === "duantou"){
+    spawnFx("cleave", txs, tys - 6, { flip: flipX, scale: 0.70 });
+    spawnFx("crit", txs, tys - 14, { delay: 140, scale: 0.58 });
+  } else {
+    spawnFx("crit", txs, tys - 12, { scale: 0.55 });
   }
 
   var name = def.name || sk.id;  var name = def.name || sk.id;
@@ -1399,8 +1414,11 @@ function triggerUnitBurstSkill(u, isManual){
   /* 兜底：无主动技能的仓鼠（如初期/白板）也能点放「满能爆发」强化出手 + 个人护盾 */
   if (!casted){
     if (!aliveEnemies().length) return false;
+    var foe0 = weakestEnemy();
     unitStrike(u, true);
     shieldGive(u, 12);
+    spawnFx('shield', stageXOf(u, false), stageYOf(u, false), { scale: 0.78 });
+    if (foe0) spawnFx('crit', stageXOf(foe0, true), stageYOf(foe0, true) - 12, { scale: 0.60 });
     floatText('满能爆发!', stageXOf(u, false), stageYOf(u, false) - 18, '#ffd466', false);
     juice('crit');
     casted = true;
@@ -1592,9 +1610,9 @@ function applyUnitDamage(u, dmg, pierce, kind){
      3 个技能   —— 5%（"超级老鼠"，技能等级也偏 Ⅱ/Ⅲ）
    单个技能的等级：普通 Ⅰ/Ⅱ 居多，超级老鼠会滚出 Ⅲ 级 */
 var FOE_SKILL_FX = {
-  chongya: 'hit', qiexiao: 'hit', chuanjia: 'lance', duantou: 'hit',
-  huoqiu: 'fireball', bingshuang: 'frost', shandian: 'chain',
-  huangyou: 'heal', jiaban: 'chain', xingyun: 'heal', tangfen: 'heal'
+  chongya: 'slam', qiexiao: 'slash', chuanjia: 'lance', duantou: 'cleave',
+  huoqiu: 'fireball', bingshuang: 'frost', shandian: 'zap',
+  huangyou: 'shield', jiaban: 'haste', xingyun: 'blessing', tangfen: 'heal'
 };
 /* 敌方天赋：同样从我们那张 TALENT_DEF 里随机抽，0–3 条 */
 function rollFoeTalents(){

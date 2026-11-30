@@ -1,0 +1,17 @@
+{
+ "frameSize": [
+  88,
+  84
+ ],
+ "cols": 6,
+ "rows": 6,
+ "frames": 36,
+ "fps": 15.0,
+ "pivot": [
+  44,
+  63
+ ],
+ "loop": false,
+ "source": "holy/divine-shield",
+ "license": "MIT · patch-gg/pixelfx"
+}
