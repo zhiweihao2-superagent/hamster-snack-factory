@@ -3351,17 +3351,42 @@ function activePreviewUnit(){
 }
 
 /* 合击系统：按参与仓鼠数量（1~5 只）区分名称、作用单位范围、附加效果与专属特效
-   - 4消：按本次消除涉及列对应的存活仓鼠计（竖4消=1只精准破甲斩，横4消=多只连携）
-   - 5消及以上：全队存活仓鼠共同参与（随队伍扩张逐步解锁 2/3/4/5 鼠合击） */
+/* 判定仓鼠所属职业（tank/blade/shot/hex/care） */
+function comboClsOf(u){
+  if (!u) return 'blade';
+  var c = u.cls || u.line || '';
+  if (c === 'tank' || c === 'blade' || c === 'shot' || c === 'hex' || c === 'care') return c;
+  if (u.tank) return 'tank';
+  if (u.act && u.act.kind === 'heal') return 'care';
+  if (u.act && u.act.kind === 'aoe') return 'hex';
+  return u.range === 'melee' ? 'blade' : 'shot';
+}
+
+/* 4消 / 5消+ 职业羁绊合击：
+   - 单鼠无法合击（需至少 2 只存活仓鼠参与）
+   - 优先以本次消除贡献最大的列对应仓鼠为主角，与队友按职业组合触发专属合击演出与实战效果 */
 function triggerBigClearCombo(cellCount, colCnt){
   var foes = aliveEnemies();
   if (!foes.length) return;
+  var aliveAll = aliveUnits();
+  if (aliveAll.length < 2) return; /* 单鼠无法合击 */
   var now = performance.now();
   R.comboBeams = R.comboBeams || [];
 
   var strikers = [];
+  var leadUnit = null;
+  var bestColScore = -1;
+  for (var c0 = 0; c0 < 5; c0++){
+    var cc0 = colCnt && colCnt[c0];
+    var sc0 = cc0 ? (cc0.energy + cc0.armor + cc0.parts) : 0;
+    if (sc0 > bestColScore){
+      var uCol = colTargetUnit(c0);
+      if (uCol && uCol.alive){ bestColScore = sc0; leadUnit = uCol; }
+    }
+  }
+
   if (cellCount >= 5){
-    strikers = aliveUnits();
+    strikers = aliveAll.slice(0, 5);
   } else {
     var seen = {};
     for (var c = 0; c < 5; c++){
@@ -3373,129 +3398,304 @@ function triggerBigClearCombo(cellCount, colCnt){
         strikers.push(tu);
       }
     }
-    if (!strikers.length){
-      var au0 = aliveUnits();
-      if (au0.length) strikers.push(au0[0]);
-    }
   }
   var n = Math.min(5, strikers.length);
-  if (n <= 0) return;
+  if (n < 2) return; /* 参与仓鼠不足 2 只，不触发合击 */
 
   /* 汇总参与仓鼠的总攻击基数 */
   var teamPower = 0;
+  var hpSum = 0, hpMaxSum = 0;
+  var clsMap = { tank: [], blade: [], shot: [], hex: [], care: [] };
   for (var si = 0; si < strikers.length; si++){
     var su = strikers[si];
     su.animStrike = now;
     var baseP = (su.act && su.act.dmg) ? su.act.dmg : (su.baseDmg || 8);
     teamPower += Math.round(baseP * colAtkFactor(su));
+    hpSum += su.hp || 0;
+    hpMaxSum += su.hpMax || 1;
+    clsMap[comboClsOf(su)].push(su);
   }
-
-  /* 目标排序：优先血少/前排 */
+  var avgHpPct = hpMaxSum > 0 ? (hpSum / hpMaxSum) : 1;
   var sortedFoes = foes.slice().sort(function(a, b){ return a.hp - b.hp; });
 
-  if (n === 1){
-    /* 1 只：单鼠破甲斩 — 锁定 1 个血最少敌方，无视护盾 ×1.35 精准斩杀 */
-    var u1 = strikers[0], t1 = sortedFoes[0];
-    var dmg1 = Math.max(10, Math.round(teamPower * 1.35));
-    R.comboScene = { kind: 'iaido', t0: now, dur: 460, units: [u1], tx: stageXOf(t1, true), ty: stageYOf(t1, true) - 10 };
-    spawnFx('cleave', stageXOf(t1, true), stageYOf(t1, true) - 6, { delay: 70, scale: 0.70 });
-    spawnFx('crit', stageXOf(t1, true), stageYOf(t1, true) - 14, { delay: 140, scale: 0.58 });
-    hurtFoe(t1, dmg1, true, u1, 'phys');
-    R.comboBanner = { text: '单鼠破甲斩!', sub: '锁定单体 · 破甲重击 ' + dmg1, color: '#ffad66', t0: now, dur: 950 };
+  /* 挑选羁绊类型与出镜主角 */
+  var recipe = '';
+  var castUnits = strikers.slice();
+
+  var has5Cls = clsMap.tank.length && clsMap.blade.length && clsMap.shot.length && clsMap.hex.length && clsMap.care.length;
+  var dpsList = clsMap.blade.concat(clsMap.shot, clsMap.hex);
+
+  if (n >= 5 && has5Cls){
+    recipe = 'star5';
+    castUnits = [clsMap.tank[0], clsMap.blade[0], clsMap.shot[0], clsMap.hex[0], clsMap.care[0]];
+  } else if (n >= 5){
+    recipe = 'allout';
+    castUnits = strikers.slice(0, 5);
+  } else if (n >= 3 && clsMap.tank.length && clsMap.care.length && dpsList.length){
+    recipe = 'tri_holy';
+    castUnits = [clsMap.tank[0], dpsList[0], clsMap.care[0]];
+  } else if (n >= 3 && dpsList.length >= 3 && avgHpPct >= 0.55){
+    recipe = 'meteor';
+    castUnits = dpsList.slice(0, 4);
+  } else {
+    /* 双人职业羁绊：优先以主角列仓鼠 + 另一只不同职业队友配对；血线低时优先拉奶鼠救场 */
+    var uA = (leadUnit && strikers.indexOf(leadUnit) >= 0) ? leadUnit : strikers[0];
+    var uB = null;
+    if (avgHpPct < 0.65 && clsMap.care.length){
+      if (comboClsOf(uA) !== 'care') uB = clsMap.care[0];
+    }
+    if (!uB){
+      for (var pi = 0; pi < strikers.length; pi++){
+        if (strikers[pi] !== uA && comboClsOf(strikers[pi]) !== comboClsOf(uA)){ uB = strikers[pi]; break; }
+      }
+    }
+    if (!uB){
+      for (var pj = 0; pj < strikers.length; pj++){
+        if (strikers[pj] !== uA){ uB = strikers[pj]; break; }
+      }
+    }
+    castUnits = [uA, uB];
+    var cA = comboClsOf(uA), cB = comboClsOf(uB);
+    var pairHas = function(x, y){ return (cA === x && cB === y) || (cA === y && cB === x); };
+    var isMelee = function(x){ return x === 'tank' || x === 'blade'; };
+
+    if (cA === 'care' || cB === 'care'){
+      recipe = 'holy_burst';
+      castUnits = cA === 'care' ? [uA, uB] : [uB, uA]; /* [0]=care, [1]=partner */
+    } else if (isMelee(cA) && isMelee(cB)){
+      recipe = 'cross';
+    } else if (pairHas('tank', 'shot')){
+      recipe = 'shield_snipe';
+      castUnits = cA === 'tank' ? [uA, uB] : [uB, uA]; /* [0]=tank, [1]=shot */
+    } else if (pairHas('tank', 'hex')){
+      recipe = 'lava_slam';
+      castUnits = cA === 'tank' ? [uA, uB] : [uB, uA]; /* [0]=tank, [1]=hex */
+    } else if (pairHas('blade', 'shot')){
+      recipe = 'barrage_slash';
+      castUnits = cA === 'blade' ? [uA, uB] : [uB, uA]; /* [0]=blade, [1]=shot */
+    } else if (pairHas('blade', 'hex')){
+      recipe = 'flame_vortex';
+      castUnits = cA === 'blade' ? [uA, uB] : [uB, uA]; /* [0]=blade, [1]=hex */
+    } else if (pairHas('shot', 'hex')){
+      recipe = 'star_barrage';
+      castUnits = cA === 'shot' ? [uA, uB] : [uB, uA]; /* [0]=shot, [1]=hex */
+    } else if (cA === 'hex' && cB === 'hex'){
+      recipe = 'meteor';
+    } else {
+      recipe = 'barrage_slash'; /* 双射等纯远程组合 */
+    }
+  }
+
+  /* 执行对应职业羁绊的特效演出与实战效果 */
+  if (recipe === 'cross'){
+    /* 近战+近战：十字裂空斩 — 左上/右上对向合斩，高额破甲重击 + 自身加盾 */
+    var tgtsC = sortedFoes.slice(0, 2);
+    var dmgC = Math.max(12, Math.round(teamPower * 0.78));
+    R.comboScene = { kind: 'cross', t0: now, dur: 580, units: castUnits.slice(0, 2) };
+    for (var ic = 0; ic < castUnits.length; ic++){
+      shieldGive(castUnits[ic], 14);
+      spawnFx('shield', stageXOf(castUnits[ic], false), stageYOf(castUnits[ic], false), { delay: 170 + ic * 50, scale: 0.66 });
+    }
+    for (var jc = 0; jc < tgtsC.length; jc++){
+      var ftC = tgtsC[jc];
+      spawnFx('slash', stageXOf(ftC, true), stageYOf(ftC, true) - 8, { delay: 150 + jc * 60, scale: 0.74 });
+      spawnFx('crit', stageXOf(ftC, true), stageYOf(ftC, true) - 12, { delay: 210 + jc * 60, scale: 0.56 });
+      hurtFoe(ftC, dmgC, true, castUnits[0], 'phys');
+    }
+    R.comboBanner = { text: '近战合击 · 十字裂空斩!', sub: '对角破甲斩 · 双鼠+14盾', color: '#ffbe55', t0: now, dur: 1080 };
+    juice('crit'); sfx('combo', { round: 2 });
+    pushLog('近战合击·十字裂空斩！破甲重创 ' + tgtsC.length + ' 敌');
+
+  } else if (recipe === 'shield_snipe'){
+    /* 盾+射：盾墙狙击 — 盾鼠中场展开能量盾墙，射鼠穿透盾墙轰出贯穿激光 */
+    var dmgSS = Math.max(12, Math.round(teamPower * 0.72));
+    R.comboScene = { kind: 'shield_snipe', t0: now, dur: 620, units: castUnits.slice(0, 2) };
+    for (var is = 0; is < aliveAll.length; is++){
+      shieldGive(aliveAll[is], 16);
+      spawnFx('shield', stageXOf(aliveAll[is], false), stageYOf(aliveAll[is], false), { delay: 110 + is * 35, scale: 0.64 });
+    }
+    for (var js = 0; js < sortedFoes.length; js++){
+      var ftS = sortedFoes[js];
+      spawnFx('crit', stageXOf(ftS, true), stageYOf(ftS, true) - 8, { delay: 220 + js * 45, scale: 0.62 });
+      hurtFoe(ftS, dmgSS, true, castUnits[1], 'phys');
+    }
+    R.comboBanner = { text: '盾射合击 · 盾墙狙击!', sub: '全队+16厚盾 · 贯穿破甲激光', color: '#7de0ff', t0: now, dur: 1100 };
+    juice('crit'); sfx('combo', { round: 2 });
+    pushLog('盾射合击·盾墙狙击！全队加盾并穿透狙杀');
+
+  } else if (recipe === 'lava_slam'){
+    /* 盾+法：熔岩震地 — 法鼠火球灌注盾鼠，高空重砸炸出熔岩震地波 */
+    var dmgLS = Math.max(13, Math.round(teamPower * 0.66));
+    R.comboScene = { kind: 'lava_slam', t0: now, dur: 640, units: castUnits.slice(0, 2) };
+    for (var jl = 0; jl < sortedFoes.length; jl++){
+      var ftL = sortedFoes[jl];
+      ftL.slowPct = Math.max(ftL.slowPct || 0, 0.28);
+      ftL.slowUntil = Math.max(ftL.slowUntil || 0, now + 2000);
+      ftL.x = clamp(ftL.x + 14, floorRect().left + 12, floorRect().right - 12);
+      if (typeof applySkillBurn === 'function') applySkillBurn(ftL, 5, 3200, now);
+      spawnFx('slam', stageXOf(ftL, true), stageYOf(ftL, true) + 4, { delay: 200 + jl * 50, scale: 0.54 });
+      spawnFx('boom', stageXOf(ftL, true), stageYOf(ftL, true) - 8, { delay: 250 + jl * 50, scale: 0.62 });
+      hurtFoe(ftL, dmgLS, false, castUnits[0], 'mag');
+    }
+    R.comboBanner = { text: '盾法合击 · 熔岩震地!', sub: '全屏灼烧 · 震退减速', color: '#ff8a4c', t0: now, dur: 1100 };
     juice('hitBig'); sfx('combo', { round: 2 });
-    pushLog('单鼠破甲斩！精准破甲重击 ' + t1.name);
+    pushLog('盾法合击·熔岩震地！全屏灼烧震退');
 
-  } else if (n === 2){
-    /* 2 只：双鼠十字合斩 — 两只仓鼠从舞台左上/右上冲向对向角交叉合斩！ */
-    var tgts2 = sortedFoes.slice(0, 2);
-    var dmg2 = Math.max(10, Math.round(teamPower * 0.72));
-    R.comboScene = { kind: 'cross', t0: now, dur: 560, units: strikers.slice(0, 2) };
-    for (var i2 = 0; i2 < strikers.length; i2++){
-      var u2 = strikers[i2];
-      shieldGive(u2, 12);
-      spawnFx('shield', stageXOf(u2, false), stageYOf(u2, false), { delay: 180 + i2 * 50, scale: 0.68 });
+  } else if (recipe === 'barrage_slash'){
+    /* 刃+射（或双射）：弹幕追击斩 — 扇形弹雨压制 + Z字疾风三连斩 */
+    var tgtsB = sortedFoes.slice(0, 3);
+    var dmgB = Math.max(12, Math.round(teamPower * 0.74));
+    R.comboScene = { kind: 'barrage_slash', t0: now, dur: 600, units: castUnits.slice(0, 2) };
+    for (var jb = 0; jb < tgtsB.length; jb++){
+      var ftB = tgtsB[jb];
+      spawnFx('slash', stageXOf(ftB, true), stageYOf(ftB, true) - 8, { delay: 140 + jb * 65, scale: 0.70 });
+      spawnFx('crit', stageXOf(ftB, true), stageYOf(ftB, true) - 14, { delay: 220 + jb * 65, scale: 0.56 });
+      hurtFoe(ftB, dmgB, false, castUnits[0], 'phys');
     }
-    for (var j2 = 0; j2 < tgts2.length; j2++){
-      var ft2 = tgts2[j2];
-      ft2.slowPct = Math.max(ft2.slowPct || 0, 0.25);
-      ft2.slowUntil = Math.max(ft2.slowUntil || 0, now + 1800);
-      spawnFx('slash', stageXOf(ft2, true), stageYOf(ft2, true) - 8, { delay: 160 + j2 * 60, scale: 0.72 });
-      spawnFx('crit', stageXOf(ft2, true), stageYOf(ft2, true) - 12, { delay: 220 + j2 * 60, scale: 0.55 });
-      hurtFoe(ft2, dmg2, false, strikers[0], 'phys');
-    }
-    R.comboBanner = { text: '双鼠十字合斩!', sub: '交叉斩2敌减速 · 双鼠+12盾', color: '#ffbe55', t0: now, dur: 1050 };
+    R.comboBanner = { text: '刃射合击 · 弹幕追击斩!', sub: '弹雨压制 · Z字疾风连斩', color: '#6ef2d6', t0: now, dur: 1080 };
     juice('crit'); sfx('combo', { round: 2 });
-    pushLog('双鼠十字合斩！交叉重创 ' + tgts2.length + ' 敌');
+    pushLog('刃射合击·弹幕追击斩！疾风连斩 ' + tgtsB.length + ' 敌');
 
-  } else if (n === 3){
-    /* 3 只：三鼠三角雷火阵 — 旋转金色三角法阵汇聚雷火轰击最多 3 敌，参与三鼠 +25 技 */
-    var tgts3 = sortedFoes.slice(0, 3);
-    var dmg3 = Math.max(12, Math.round(teamPower * 0.62));
-    R.comboScene = { kind: 'tri', t0: now, dur: 640, units: strikers.slice(0, 3) };
-    for (var i3 = 0; i3 < strikers.length; i3++){
-      var u3 = strikers[i3];
-      skillEngGive(u3, 25);
-      spawnFx('charge', stageXOf(u3, false), stageYOf(u3, false) - 14, { delay: i3 * 35, scale: 0.55 });
+  } else if (recipe === 'flame_vortex'){
+    /* 刃+法：炎刃龙卷 — 烈焰旋风缠绕刃鼠横扫敌阵，全队攻击暴涨 */
+    var dmgFV = Math.max(13, Math.round(teamPower * 0.68));
+    R.comboScene = { kind: 'flame_vortex', t0: now, dur: 640, units: castUnits.slice(0, 2) };
+    for (var af = 0; af < aliveAll.length; af++){
+      aliveAll[af].colAtkMul = Math.max(aliveAll[af].colAtkMul || 1, 1.30);
+      aliveAll[af].colAtkUntil = Math.max(aliveAll[af].colAtkUntil || 0, now + 4000);
     }
-    spawnFx('chain', stageXOf(strikers[0], false) + 12, stageYOf(strikers[0], false) - 14, { flip: false, scale: 0.78 });
-    for (var j3 = 0; j3 < tgts3.length; j3++){
-      var ft3 = tgts3[j3];
-      if (typeof applySkillBurn === 'function') applySkillBurn(ft3, 4, 3000, now);
-      spawnFx('zap', stageXOf(ft3, true), stageYOf(ft3, true) - 8, { delay: 120 + j3 * 75, scale: 0.68 });
-      hurtFoe(ft3, dmg3, false, strikers[0], 'mag');
+    for (var jf = 0; jf < sortedFoes.length; jf++){
+      var ftF = sortedFoes[jf];
+      if (typeof applySkillBurn === 'function') applySkillBurn(ftF, 4, 3000, now);
+      spawnFx('cleave', stageXOf(ftF, true), stageYOf(ftF, true) - 6, { delay: 150 + jf * 55, scale: 0.68 });
+      hurtFoe(ftF, dmgFV, false, castUnits[0], 'mag');
     }
-    R.comboBanner = { text: '三鼠三角雷火阵!', sub: '连锁3敌灼烧 · 技+25', color: '#ffd466', t0: now, dur: 1100 };
+    R.comboBanner = { text: '刃法合击 · 炎刃龙卷!', sub: '烈焰横扫灼烧 · 全队攻+30%', color: '#ff7043', t0: now, dur: 1100 };
     juice('crit'); sfx('combo', { round: 2 });
-    pushLog('三鼠三角雷火阵！连锁雷火轰击 ' + tgts3.length + ' 敌');
+    pushLog('刃法合击·炎刃龙卷！烈焰横扫全队攻+30%');
 
-  } else if (n === 4){
-    /* 4 只：四鼠流星轰炸阵 — 四道火流星天降俯冲轰炸全场，震退减速 + 全队攻+25% */
-    var dmg4 = Math.max(14, Math.round(teamPower * 0.58));
-    R.comboScene = { kind: 'meteor', t0: now, dur: 680, units: strikers.slice(0, 4) };
-    var allies4 = aliveUnits();
-    for (var a4 = 0; a4 < allies4.length; a4++){
-      allies4[a4].colAtkMul = Math.max(allies4[a4].colAtkMul || 1, 1.25);
-      allies4[a4].colAtkUntil = Math.max(allies4[a4].colAtkUntil || 0, now + 4000);
+  } else if (recipe === 'star_barrage'){
+    /* 射+法：星火陨弹 — 裂隙法阵展开 + 天降魔法流星弹幕 */
+    var dmgSB = Math.max(13, Math.round(teamPower * 0.70));
+    R.comboScene = { kind: 'star_barrage', t0: now, dur: 660, units: castUnits.slice(0, 2) };
+    for (var jsb = 0; jsb < sortedFoes.length; jsb++){
+      var ftSB = sortedFoes[jsb];
+      spawnFx('boom', stageXOf(ftSB, true), stageYOf(ftSB, true) - 8, { delay: 180 + jsb * 55, scale: 0.64 });
+      spawnFx('zap', stageXOf(ftSB, true), stageYOf(ftSB, true) - 10, { delay: 230 + jsb * 55, scale: 0.58 });
+      hurtFoe(ftSB, dmgSB, false, castUnits[1], 'mag');
     }
-    for (var j4 = 0; j4 < sortedFoes.length; j4++){
-      var ft4 = sortedFoes[j4];
-      ft4.slowPct = Math.max(ft4.slowPct || 0, 0.30);
-      ft4.slowUntil = Math.max(ft4.slowUntil || 0, now + 2200);
-      ft4.x = clamp(ft4.x + 12, floorRect().left + 12, floorRect().right - 12);
-      spawnFx('slam', stageXOf(ft4, true), stageYOf(ft4, true) + 4, { delay: 140 + j4 * 65, scale: 0.50 });
-      spawnFx('boom', stageXOf(ft4, true), stageYOf(ft4, true) - 8, { delay: 200 + j4 * 65, scale: 0.64 });
-      hurtFoe(ft4, dmg4, false, strikers[0], 'phys');
+    R.comboBanner = { text: '射法合击 · 星火陨弹!', sub: '裂隙星弹轰炸全屏', color: '#c48aff', t0: now, dur: 1100 };
+    juice('crit'); sfx('combo', { round: 2 });
+    pushLog('射法合击·星火陨弹！裂隙流星弹轰炸全场');
+
+  } else if (recipe === 'holy_burst'){
+    /* 任意+奶：圣光加护 — 奶鼠圣光光柱加持搭档，全队回血+加盾+净化波 */
+    var dmgHB = Math.max(10, Math.round(teamPower * 0.58));
+    R.comboScene = { kind: 'holy_burst', t0: now, dur: 640, units: castUnits.slice(0, 2) };
+    for (var ah = 0; ah < aliveAll.length; ah++){
+      var auh = aliveAll[ah];
+      var healH = Math.max(10, Math.round(auh.hpMax * 0.16));
+      auh.hp = Math.min(auh.hpMax, auh.hp + healH);
+      shieldGive(auh, 12);
+      spawnFx('blessing', stageXOf(auh, false), stageYOf(auh, false), { delay: 100 + ah * 40, scale: 0.66 });
+    }
+    for (var jh = 0; jh < sortedFoes.length; jh++){
+      var ftH = sortedFoes[jh];
+      spawnFx('crit', stageXOf(ftH, true), stageYOf(ftH, true) - 8, { delay: 200 + jh * 50, scale: 0.56 });
+      hurtFoe(ftH, dmgHB, true, castUnits[1] || castUnits[0], 'mag');
+    }
+    R.comboBanner = { text: '圣光合击 · 圣光加护!', sub: '全队回血+12盾 · 净化冲击', color: '#74f2a8', t0: now, dur: 1120 };
+    juice('hitBig'); sfx('combo', { round: 2 });
+    pushLog('圣光合击·圣光加护！全队回复并净化敌阵');
+
+  } else if (recipe === 'tri_holy'){
+    /* 3~4只铁三角（盾+输出+奶）：圣盾三角阵 — 金/赤/翠三色法阵全能爆发 */
+    var dmgTH = Math.max(13, Math.round(teamPower * 0.62));
+    R.comboScene = { kind: 'tri_holy', t0: now, dur: 660, units: castUnits.slice(0, 3) };
+    for (var at = 0; at < aliveAll.length; at++){
+      var aut = aliveAll[at];
+      aut.hp = Math.min(aut.hpMax, aut.hp + Math.max(8, Math.round(aut.hpMax * 0.12)));
+      shieldGive(aut, 15);
+      skillEngGive(aut, 18);
+      spawnFx('blessing', stageXOf(aut, false), stageYOf(aut, false), { delay: 90 + at * 35, scale: 0.62 });
+    }
+    for (var jt = 0; jt < sortedFoes.length; jt++){
+      var ftT = sortedFoes[jt];
+      spawnFx('zap', stageXOf(ftT, true), stageYOf(ftT, true) - 8, { delay: 160 + jt * 55, scale: 0.66 });
+      hurtFoe(ftT, dmgTH, false, castUnits[1], 'mag');
+    }
+    R.comboBanner = { text: '铁三角合击 · 圣盾三角阵!', sub: '攻防奶全能 · 回血+15盾+18技', color: '#ffd466', t0: now, dur: 1150 };
+    juice('crit'); sfx('combo', { round: 3 });
+    pushLog('铁三角合击·圣盾三角阵！攻防奶全能爆发');
+
+  } else if (recipe === 'meteor'){
+    /* 3~4只纯输出（或双法）：乱舞火雨阵 — 多色轨迹交织 + 天降四道火流星 */
+    var dmgM = Math.max(14, Math.round(teamPower * 0.62));
+    R.comboScene = { kind: 'meteor', t0: now, dur: 680, units: castUnits.slice(0, 4) };
+    for (var am = 0; am < aliveAll.length; am++){
+      aliveAll[am].colAtkMul = Math.max(aliveAll[am].colAtkMul || 1, 1.25);
+      aliveAll[am].colAtkUntil = Math.max(aliveAll[am].colAtkUntil || 0, now + 4000);
+    }
+    for (var jm = 0; jm < sortedFoes.length; jm++){
+      var ftM = sortedFoes[jm];
+      ftM.slowPct = Math.max(ftM.slowPct || 0, 0.28);
+      ftM.slowUntil = Math.max(ftM.slowUntil || 0, now + 2200);
+      ftM.x = clamp(ftM.x + 12, floorRect().left + 12, floorRect().right - 12);
+      spawnFx('slam', stageXOf(ftM, true), stageYOf(ftM, true) + 4, { delay: 140 + jm * 60, scale: 0.50 });
+      spawnFx('boom', stageXOf(ftM, true), stageYOf(ftM, true) - 8, { delay: 200 + jm * 60, scale: 0.64 });
+      hurtFoe(ftM, dmgM, false, castUnits[0], 'phys');
     }
     R.ultAnim = { t0: now, dur: 480, col: '#ff944d', soft: true };
-    R.comboBanner = { text: '四鼠流星轰炸阵!', sub: '天降流星震退 · 全队攻+25%', color: '#ffae5c', t0: now, dur: 1150 };
+    R.comboBanner = { text: '输出团合击 · 乱舞火雨阵!', sub: '天降流星清场 · 全队攻+25%', color: '#ffae5c', t0: now, dur: 1150 };
     juice('crit'); sfx('combo', { round: 3 });
-    pushLog('四鼠流星轰炸阵！四道火流星轰炸全场');
+    pushLog('输出团合击·乱舞火雨阵！天降流星轰炸全场');
+
+  } else if (recipe === 'allout'){
+    /* 5只非五职满编：全军总攻狂潮 — 五鼠楔阵齐冲 + 各职业光束齐射 */
+    var dmgA = Math.max(16, Math.round(teamPower * 0.65));
+    R.comboScene = { kind: 'allout', t0: now, dur: 760, units: castUnits.slice(0, 5) };
+    for (var aa = 0; aa < aliveAll.length; aa++){
+      shieldGive(aliveAll[aa], 14);
+      aliveAll[aa].colAtkMul = Math.max(aliveAll[aa].colAtkMul || 1, 1.25);
+      aliveAll[aa].colAtkUntil = Math.max(aliveAll[aa].colAtkUntil || 0, now + 4200);
+    }
+    for (var ja = 0; ja < sortedFoes.length; ja++){
+      var ftA = sortedFoes[ja];
+      spawnFx('cleave', stageXOf(ftA, true), stageYOf(ftA, true) - 8, { delay: 140 + ja * 55, scale: 0.70 });
+      spawnFx('boom', stageXOf(ftA, true), stageYOf(ftA, true) - 6, { delay: 210 + ja * 55, scale: 0.68 });
+      hurtFoe(ftA, dmgA, false, castUnits[0], 'phys');
+    }
+    R.ultAnim = { t0: now, dur: 600, col: '#ffbe55', soft: true };
+    R.frenzyUntil = Math.max(R.frenzyUntil || 0, now + 4000);
+    R.comboBanner = { text: '满编合击 · 全军总攻!', sub: '五鼠楔阵齐射 · 全队狂热加速', color: '#ffd466', t0: now, dur: 1200 };
+    juice('crit'); sfx('combo', { round: 3 });
+    pushLog('满编合击·全军总攻！五鼠齐射全队狂热');
 
   } else {
-    /* 5 只（满编）：五鼠星阵终极合击 — 巨型金色五芒星阵展开 + 全屏穿透毁灭 + 全队回血护盾狂热 */
-    var dmg5 = Math.max(18, Math.round(teamPower * 0.68));
-    R.comboScene = { kind: 'star5', t0: now, dur: 820, units: strikers.slice(0, 5) };
-    var allies5 = aliveUnits();
-    for (var a5 = 0; a5 < allies5.length; a5++){
-      var au5 = allies5[a5];
-      var heal5 = Math.max(8, Math.round(au5.hpMax * 0.15));
+    /* 5只五职齐聚（盾+刃+射+法+奶）：五色五芒星·终极奥义 */
+    var dmg5 = Math.max(20, Math.round(teamPower * 0.74));
+    R.comboScene = { kind: 'star5', t0: now, dur: 840, units: castUnits.slice(0, 5) };
+    for (var a5 = 0; a5 < aliveAll.length; a5++){
+      var au5 = aliveAll[a5];
+      var heal5 = Math.max(10, Math.round(au5.hpMax * 0.18));
       au5.hp = Math.min(au5.hpMax, au5.hp + heal5);
-      shieldGive(au5, 20);
-      spawnFx('blessing', stageXOf(au5, false), stageYOf(au5, false), { delay: 120 + a5 * 40, scale: 0.68 });
+      shieldGive(au5, 22);
+      skillEngGive(au5, 20);
+      spawnFx('blessing', stageXOf(au5, false), stageYOf(au5, false), { delay: 110 + a5 * 35, scale: 0.68 });
     }
     for (var j5 = 0; j5 < sortedFoes.length; j5++){
       var ft5 = sortedFoes[j5];
       var fx5 = stageXOf(ft5, true), fy5 = stageYOf(ft5, true);
-      spawnFx('cleave', fx5, fy5 - 8, { delay: 140 + j5 * 65, scale: 0.72 });
-      spawnFx('boom', fx5, fy5 - 6, { delay: 210 + j5 * 65, scale: 0.74 });
-      spawnFx('zap', fx5, fy5 - 10, { delay: 260 + j5 * 65, scale: 0.66 });
-      hurtFoe(ft5, dmg5, true, strikers[0], 'phys');
+      spawnFx('cleave', fx5, fy5 - 8, { delay: 140 + j5 * 60, scale: 0.74 });
+      spawnFx('boom', fx5, fy5 - 6, { delay: 210 + j5 * 60, scale: 0.76 });
+      spawnFx('zap', fx5, fy5 - 10, { delay: 260 + j5 * 60, scale: 0.68 });
+      hurtFoe(ft5, dmg5, true, castUnits[0], 'phys');
     }
-    R.ultAnim = { t0: now, dur: 700, col: '#ffd466', soft: false };
-    R.frenzyUntil = Math.max(R.frenzyUntil || 0, now + 4500);
-    R.comboBanner = { text: '五鼠星阵终极合击!', sub: '五芒星阵穿透 · 全队回血护盾狂热', color: '#ffe680', t0: now, dur: 1250 };
+    R.ultAnim = { t0: now, dur: 720, col: '#ffd466', soft: false };
+    R.frenzyUntil = Math.max(R.frenzyUntil || 0, now + 4800);
+    R.comboBanner = { text: '五职齐聚 · 五色五芒星!', sub: '全屏穿透毁灭 · 全队回血满盾充能', color: '#ffe680', t0: now, dur: 1280 };
     juice('crit'); sfx('combo', { round: 3 });
-    pushLog('五鼠星阵终极合击！五芒星阵全屏毁灭');
+    pushLog('五职齐聚·五色五芒星！终极奥义全屏毁灭');
   }
 }
 
@@ -6961,7 +7161,7 @@ function drawBoardLinkOverlay(now){
   }
 }
 
-/* ---------- 5种合击专属演出动画（1~5只仓鼠各有独特大招视觉） ---------- */
+/* ---------- 职业羁绊合击专属演出动画（11套按职业配合定制的舞台大招视觉） ---------- */
 function drawComboScene(now){
   var cs = R.comboScene;
   if (!cs || !L) return;
@@ -6971,41 +7171,38 @@ function drawComboScene(now){
   var fade = p > 0.72 ? Math.max(0, (1 - p) / 0.28) : 1;
   var ux = L.pad, uy = L.giftY, uw = W - L.pad * 2, uh = L.giftH;
   var cx = ux + uw * 0.54, cy = uy + uh * 0.56;
+  var us = cs.units || [];
+
+  var drawSpr = function(u, px, py, sz, alpha, flipX){
+    if (!u || typeof unitArtImg !== 'function') return;
+    var art = unitArtImg(unitArtKey(u), false, u, now);
+    if (!art || !art.complete || art.naturalWidth <= 0) return;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = alpha;
+    ctx.translate(px, py);
+    if (flipX) ctx.scale(-1, 1);
+    ctx.drawImage(art, -sz / 2, -sz / 2, sz, sz);
+    ctx.restore();
+  };
 
   ctx.save();
   ctx.beginPath();
   rr(ux, uy, uw, uh, 12);
   ctx.clip();
 
-  if (cs.kind === 'iaido'){
-    /* 1只：单鼠居合斩 — 一道刺眼斜向刀光贯通目标 */
-    var tx = cs.tx || (ux + uw * 0.68), ty = cs.ty || cy;
-    var sl = Math.min(1, p * 2.4);
-    var x1 = tx - 72, y1 = ty - 48;
-    var x2 = x1 + 144 * sl, y2 = y1 + 96 * sl;
-    ctx.globalAlpha = fade;
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(255,158,88,0.85)'; ctx.lineWidth = 10 * fade;
-    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-    ctx.strokeStyle = '#fff9e0'; ctx.lineWidth = 3.5 * fade;
-    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-    if (typeof drawFourPointStar === 'function') drawFourPointStar(tx, ty, 14 * fade, p * 4, '#fff9e0');
-
-  } else if (cs.kind === 'cross'){
-    /* 2只：双鼠十字合斩 — 两只仓鼠残影从舞台左上角与右上角高速冲向对向角，交叉劈出巨型「×」光刃！ */
+  if (cs.kind === 'cross'){
+    /* 近战+近战：十字裂空斩 — 两只仓鼠从舞台左上/右上高速冲向对向角，劈出巨型发光「×」光刃 */
     var dash = Math.min(1, p * 1.9);
     var ease = 1 - Math.pow(1 - dash, 3);
-    /* 路径 A：左上 → 右下；路径 B：右上 → 左下 */
     var ax0 = ux + 18, ay0 = uy + 58, ax1 = ux + uw - 24, ay1 = uy + uh - 54;
     var bx0 = ux + uw - 18, by0 = uy + 58, bx1 = ux + 24, by1 = uy + uh - 54;
     var curAx = ax0 + (ax1 - ax0) * ease, curAy = ay0 + (ay1 - ay0) * ease;
     var curBx = bx0 + (bx1 - bx0) * ease, curBy = by0 + (by1 - by0) * ease;
 
-    /* 轻微暗幕衬托交叉斩击 */
     ctx.fillStyle = 'rgba(14,10,24,' + (0.28 * fade).toFixed(2) + ')';
     ctx.fillRect(ux, uy, uw, uh);
 
-    /* 两条巨型「×」交叉斩击光刃 */
     ctx.globalAlpha = fade;
     ctx.lineCap = 'round';
     var pairs = [[ax0, ay0, curAx, curAy, '#ffbe55'], [bx0, by0, curBx, curBy, '#ffd966']];
@@ -7016,58 +7213,264 @@ function drawComboScene(now){
       ctx.strokeStyle = '#fffbe8'; ctx.lineWidth = 4 * fade + 1;
       ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(q[2], q[3]); ctx.stroke();
     }
-
-    /* 两只冲刺中的仓鼠残影本体 */
-    var us = cs.units || [];
-    for (var ui = 0; ui < 2; ui++){
-      var uo = us[ui] || us[0];
-      var art = (uo && typeof unitArtImg === 'function') ? unitArtImg(unitArtKey(uo), false, uo, now) : null;
-      if (art && art.complete && art.naturalWidth > 0){
-        var px = ui === 0 ? curAx : curBx;
-        var py = ui === 0 ? curAy : curBy;
-        ctx.save();
-        ctx.imageSmoothingEnabled = false;
-        ctx.globalAlpha = 0.9 * fade;
-        ctx.translate(px, py);
-        if (ui === 1) ctx.scale(-1, 1);
-        ctx.drawImage(art, -26, -26, 52, 52);
-        ctx.restore();
-      }
-    }
-
-    /* 中心交汇爆闪星芒 */
+    drawSpr(us[0], curAx, curAy, 52, 0.92 * fade, false);
+    drawSpr(us[1] || us[0], curBx, curBy, 52, 0.92 * fade, true);
     if (p > 0.25 && typeof drawFourPointStar === 'function'){
       var midFade = Math.max(0, 1 - Math.abs(p - 0.45) * 2.2);
       drawFourPointStar((ax0 + ax1) / 2, (ay0 + ay1) / 2, 26 * midFade, p * 6, '#fffbe8');
     }
 
-  } else if (cs.kind === 'tri'){
-    /* 3只：三鼠三角雷火阵 — 旋转金色三角法阵 + 三道能量射线汇聚中心 */
+  } else if (cs.kind === 'shield_snipe'){
+    /* 盾+射：盾墙狙击 — 盾鼠中场展开弧形金色护盾墙，射鼠穿透盾墙轰出巨型贯穿穿甲激光 */
+    var wallX = ux + uw * 0.42, wallY = uy + uh * 0.56;
+    var beamP = clamp((p - 0.16) / 0.32, 0, 1);
+    var beamEase = 1 - Math.pow(1 - beamP, 3);
+    ctx.fillStyle = 'rgba(10,16,30,' + (0.26 * fade).toFixed(2) + ')';
+    ctx.fillRect(ux, uy, uw, uh);
+
+    /* 金色弧形能量盾墙 */
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.strokeStyle = '#ffd466'; ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.arc(wallX - 24, wallY, 58, -0.92, 0.92);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(125,224,255,0.85)'; ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(wallX - 18, wallY, 64, -0.82, 0.82);
+    ctx.stroke();
+    ctx.restore();
+
+    /* 盾鼠立于盾墙前，射鼠在后蓄力 */
+    drawSpr(us[0], wallX + 10, wallY + 4, 48, 0.95 * fade, false);
+    drawSpr(us[1] || us[0], ux + uw * 0.17, wallY + 2, 46, 0.95 * fade, false);
+
+    /* 贯穿激光（穿过盾墙后增幅变粗） */
+    if (beamP > 0){
+      var sx0 = ux + uw * 0.22, sxEnd = sx0 + (ux + uw - 8 - sx0) * beamEase;
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(255,104,72,0.85)'; ctx.lineWidth = 18 * fade;
+      ctx.beginPath(); ctx.moveTo(wallX + 26, wallY); ctx.lineTo(sxEnd, wallY); ctx.stroke();
+      ctx.strokeStyle = '#7de0ff'; ctx.lineWidth = 10 * fade;
+      ctx.beginPath(); ctx.moveTo(sx0, wallY); ctx.lineTo(sxEnd, wallY); ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4 * fade;
+      ctx.beginPath(); ctx.moveTo(sx0, wallY); ctx.lineTo(sxEnd, wallY); ctx.stroke();
+      if (typeof drawFourPointStar === 'function') drawFourPointStar(wallX + 32, wallY, 22 * fade, p * 5, '#fffbe8');
+      ctx.restore();
+    }
+
+  } else if (cs.kind === 'lava_slam'){
+    /* 盾+法：熔岩震地 — 盾鼠化作火球从高空重砸中央，炸出环形熔岩冲击波与冲天火柱 */
+    var dropP = clamp(p / 0.34, 0, 1);
+    var dropEase = dropP * dropP;
+    var impactP = clamp((p - 0.32) / 0.68, 0, 1);
+    var lx = ux + uw * 0.56, ly0 = uy + 24, ly1 = uy + uh * 0.62;
+    var curY = ly0 + (ly1 - ly0) * dropEase;
+
+    ctx.fillStyle = 'rgba(28,10,8,' + (0.28 * fade).toFixed(2) + ')';
+    ctx.fillRect(ux, uy, uw, uh);
+
+    /* 法鼠在左后方施法灌注火焰光束 */
+    drawSpr(us[1] || us[0], ux + uw * 0.18, uy + uh * 0.60, 46, 0.92 * fade, false);
+    if (dropP < 1){
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.strokeStyle = '#ff7b3b'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(ux + uw * 0.22, uy + uh * 0.56); ctx.lineTo(lx, curY); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,112,52,0.55)';
+      ctx.beginPath(); ctx.arc(lx, curY, 30, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    drawSpr(us[0], lx, curY, 52, 0.95 * fade, false);
+
+    /* 砸地后的熔岩扩散环 + 3道火柱 */
+    if (impactP > 0){
+      ctx.save();
+      ctx.globalAlpha = fade;
+      for (var ri = 0; ri < 2; ri++){
+        var rr2 = 24 + (impactP * 115 + ri * 28);
+        ctx.strokeStyle = ri === 0 ? '#ff6a2b' : '#ffd466';
+        ctx.lineWidth = (5 - ri * 2) * fade;
+        ctx.beginPath(); ctx.ellipse(lx, ly1 + 10, rr2, rr2 * 0.34, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      var pH = Math.sin(Math.min(1, impactP * 1.4) * Math.PI) * 90;
+      for (var fi = -1; fi <= 1; fi++){
+        var px2 = lx + fi * 46;
+        var g = ctx.createLinearGradient(px2, ly1 + 10, px2, ly1 - pH);
+        g.addColorStop(0, 'rgba(255,220,120,0.9)');
+        g.addColorStop(0.5, 'rgba(255,96,36,0.75)');
+        g.addColorStop(1, 'rgba(255,60,20,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(px2 - 12, ly1 - pH, 24, pH + 10);
+      }
+      ctx.restore();
+    }
+
+  } else if (cs.kind === 'barrage_slash'){
+    /* 刃+射：弹幕追击斩 — 左侧倾泻扇形弹雨 + 刃鼠 Z 字三段青金疾风瞬斩 */
+    ctx.fillStyle = 'rgba(10,18,24,' + (0.24 * fade).toFixed(2) + ')';
+    ctx.fillRect(ux, uy, uw, uh);
+    var ox = ux + uw * 0.16, oy = uy + uh * 0.58;
+    drawSpr(us[1] || us[0], ox, oy, 46, 0.92 * fade, false);
+
+    /* 扇形金色弹雨 */
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.lineCap = 'round';
+    for (var bi = 0; bi < 6; bi++){
+      var angB = -0.32 + bi * 0.12;
+      var bp = clamp((p - bi * 0.03) / 0.42, 0, 1);
+      if (bp <= 0) continue;
+      var len0 = 20 + bp * (uw * 0.68);
+      var len1 = Math.max(20, len0 - 46);
+      ctx.strokeStyle = '#ffd466'; ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(ox + Math.cos(angB) * len1, oy + Math.sin(angB) * len1);
+      ctx.lineTo(ox + Math.cos(angB) * len0, oy + Math.sin(angB) * len0);
+      ctx.stroke();
+    }
+
+    /* Z 字三段青金疾风斩痕 */
+    var zPts = [
+      [ux + uw * 0.36, uy + uh * 0.32],
+      [ux + uw * 0.86, uy + uh * 0.34],
+      [ux + uw * 0.40, uy + uh * 0.72],
+      [ux + uw * 0.88, uy + uh * 0.72]
+    ];
+    var zProg = clamp((p - 0.12) / 0.52, 0, 1) * 3;
+    var bxCur = zPts[0][0], byCur = zPts[0][1];
+    for (var zi = 0; zi < 3; zi++){
+      var seg = clamp(zProg - zi, 0, 1);
+      if (seg <= 0) break;
+      var sx1 = zPts[zi][0], sy1 = zPts[zi][1];
+      var sx2 = sx1 + (zPts[zi + 1][0] - sx1) * seg;
+      var sy2 = sy1 + (zPts[zi + 1][1] - sy1) * seg;
+      bxCur = sx2; byCur = sy2;
+      ctx.strokeStyle = '#4ef2d2'; ctx.lineWidth = 9 * fade + 1;
+      ctx.beginPath(); ctx.moveTo(sx1, sy1); ctx.lineTo(sx2, sy2); ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3 * fade;
+      ctx.beginPath(); ctx.moveTo(sx1, sy1); ctx.lineTo(sx2, sy2); ctx.stroke();
+    }
+    ctx.restore();
+    drawSpr(us[0], bxCur, byCur, 48, 0.95 * fade, false);
+
+  } else if (cs.kind === 'flame_vortex'){
+    /* 刃+法：炎刃龙卷 — 烈焰螺旋飓风缠绕刃鼠横扫敌阵 */
+    var sweepP = clamp(p / 0.72, 0, 1);
+    var vx = ux + uw * (0.24 + sweepP * 0.62);
+    var vy = uy + uh * 0.56;
+    ctx.fillStyle = 'rgba(26,10,12,' + (0.26 * fade).toFixed(2) + ')';
+    ctx.fillRect(ux, uy, uw, uh);
+    drawSpr(us[1] || us[0], ux + uw * 0.16, uy + uh * 0.62, 46, 0.9 * fade, false);
+
+    ctx.save();
+    ctx.globalAlpha = fade;
+    for (var vi2 = 0; vi2 < 6; vi2++){
+      var yy = vy - 46 + vi2 * 18;
+      var rw = 24 + (5 - vi2) * 5 + Math.sin(now / 45 + vi2) * 6;
+      ctx.strokeStyle = vi2 % 2 === 0 ? '#ff6a33' : '#ffd466';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.ellipse(vx, yy, rw, 8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    drawSpr(us[0], vx, vy + Math.sin(now / 35) * 6, 52, 0.95 * fade, (Math.floor(now / 60) % 2) === 1);
+
+  } else if (cs.kind === 'star_barrage'){
+    /* 射+法：星火陨弹 — 天空紫金魔法裂隙展开 + 6 枚火焰魔法星弹倾泻轰炸 */
+    ctx.fillStyle = 'rgba(18,10,32,' + (0.28 * fade).toFixed(2) + ')';
+    ctx.fillRect(ux, uy, uw, uh);
+    var riftX = ux + uw * 0.56, riftY = uy + 52;
+    var riftW = uw * 0.34 * Math.min(1, p * 3.2);
+
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.strokeStyle = '#c48aff'; ctx.lineWidth = 3.5;
+    ctx.fillStyle = 'rgba(130,60,220,0.35)';
+    ctx.beginPath(); ctx.ellipse(riftX, riftY, riftW, 13, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#ffe680'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(riftX, riftY, riftW * 0.72, 8, 0, 0, Math.PI * 2); ctx.stroke();
+
+    for (var sm = 0; sm < 6; sm++){
+      var mp2 = clamp((p - 0.08 - sm * 0.06) / 0.48, 0, 1);
+      if (mp2 <= 0) continue;
+      var sx3 = riftX - riftW * 0.75 + (sm / 5) * riftW * 1.5;
+      var sy3 = riftY;
+      var ex3 = sx3 + 22, ey3 = uy + uh * (0.50 + (sm % 2) * 0.22);
+      var mx3 = sx3 + (ex3 - sx3) * mp2, my3 = sy3 + (ey3 - sy3) * mp2;
+      var t0p = Math.max(0, mp2 - 0.38);
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = sm % 2 === 0 ? '#c48aff' : '#ff944d'; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.moveTo(sx3 + (ex3 - sx3) * t0p, sy3 + (ey3 - sy3) * t0p); ctx.lineTo(mx3, my3); ctx.stroke();
+      ctx.strokeStyle = '#fffbe8'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(sx3 + (ex3 - sx3) * t0p, sy3 + (ey3 - sy3) * t0p); ctx.lineTo(mx3, my3); ctx.stroke();
+      if (typeof drawFourPointStar === 'function') drawFourPointStar(mx3, my3, 9 * fade, p * 6 + sm, '#fffbe8');
+    }
+    ctx.restore();
+    drawSpr(us[0], ux + uw * 0.16, uy + uh * 0.62, 44, 0.9 * fade, false);
+    drawSpr(us[1] || us[0], ux + uw * 0.28, uy + uh * 0.56, 44, 0.9 * fade, false);
+
+  } else if (cs.kind === 'holy_burst'){
+    /* 任意+奶：圣光加护 — 翠绿金白圣光光柱加持搭档 + 净化冲击波横扫 */
+    ctx.fillStyle = 'rgba(10,24,20,' + (0.24 * fade).toFixed(2) + ')';
+    ctx.fillRect(ux, uy, uw, uh);
+    var hx = ux + uw * 0.34, hy = uy + uh * 0.58;
+    ctx.save();
+    ctx.globalAlpha = fade;
+    var gH = ctx.createLinearGradient(hx, uy + 24, hx, uy + uh - 20);
+    gH.addColorStop(0, 'rgba(116,242,168,0)');
+    gH.addColorStop(0.5, 'rgba(116,242,168,0.55)');
+    gH.addColorStop(1, 'rgba(255,248,200,0.8)');
+    ctx.fillStyle = gH;
+    ctx.fillRect(hx - 34, uy + 24, 68, uh - 44);
+
+    /* 净化光波向右推进 */
+    var waveX = hx + clamp((p - 0.15) / 0.55, 0, 1) * (uw * 0.62);
+    ctx.strokeStyle = '#74f2a8'; ctx.lineWidth = 10 * fade;
+    ctx.beginPath(); ctx.arc(waveX - 28, hy, 56, -0.95, 0.95); ctx.stroke();
+    ctx.strokeStyle = '#fffbe8'; ctx.lineWidth = 4 * fade;
+    ctx.beginPath(); ctx.arc(waveX - 24, hy, 56, -0.85, 0.85); ctx.stroke();
+
+    /* 漂浮圣光十字 */
+    ctx.strokeStyle = '#d8ffe8'; ctx.lineWidth = 2.4;
+    for (var hi = 0; hi < 5; hi++){
+      var cx2 = ux + uw * (0.20 + hi * 0.14);
+      var cy2 = uy + uh * (0.68 - p * 0.25 - (hi % 2) * 0.12);
+      ctx.beginPath(); ctx.moveTo(cx2 - 5, cy2); ctx.lineTo(cx2 + 5, cy2); ctx.moveTo(cx2, cy2 - 5); ctx.lineTo(cx2, cy2 + 5); ctx.stroke();
+    }
+    ctx.restore();
+    drawSpr(us[0], ux + uw * 0.18, hy + 4, 46, 0.94 * fade, false);
+    drawSpr(us[1] || us[0], hx + 6, hy, 50, 0.96 * fade, false);
+
+  } else if (cs.kind === 'tri_holy' || cs.kind === 'tri'){
+    /* 3只铁三角：圣盾三角阵 — 金/赤/翠三色旋转三角法阵 + 三道职业光束汇聚爆裂 */
     var rot = p * 1.4;
     var rad = Math.min(uw, uh) * (0.22 + 0.14 * Math.min(1, p * 2.2));
     var pts = [];
+    var tCols = ['#ffd466', '#ff7a55', '#6be69e'];
     for (var k = 0; k < 3; k++){
       var ang = rot + k * (Math.PI * 2 / 3) - Math.PI / 2;
       pts.push([cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad * 0.72]);
     }
+    ctx.fillStyle = 'rgba(14,14,26,' + (0.22 * fade).toFixed(2) + ')';
+    ctx.fillRect(ux, uy, uw, uh);
     ctx.globalAlpha = fade;
-    ctx.strokeStyle = '#ffd466'; ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(pts[0][0], pts[0][1]);
-    ctx.lineTo(pts[1][0], pts[1][1]);
-    ctx.lineTo(pts[2][0], pts[2][1]);
-    ctx.closePath();
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(140,210,255,0.85)'; ctx.lineWidth = 2.2;
-    for (var k2 = 0; k2 < 3; k2++){
-      ctx.beginPath(); ctx.moveTo(pts[k2][0], pts[k2][1]); ctx.lineTo(cx, cy); ctx.stroke();
-      if (typeof drawFourPointStar === 'function') drawFourPointStar(pts[k2][0], pts[k2][1], 9 * fade, -p * 4, '#fff8cc');
+    for (var k1 = 0; k1 < 3; k1++){
+      var nxt = (k1 + 1) % 3;
+      ctx.strokeStyle = tCols[k1]; ctx.lineWidth = 3.4;
+      ctx.beginPath(); ctx.moveTo(pts[k1][0], pts[k1][1]); ctx.lineTo(pts[nxt][0], pts[nxt][1]); ctx.stroke();
+      ctx.strokeStyle = tCols[k1]; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(pts[k1][0], pts[k1][1]); ctx.lineTo(cx, cy); ctx.stroke();
+      if (typeof drawFourPointStar === 'function') drawFourPointStar(pts[k1][0], pts[k1][1], 10 * fade, -p * 4, '#fffbe8');
+      if (us[k1]) drawSpr(us[k1], pts[k1][0], pts[k1][1], 36, 0.9 * fade, false);
     }
-    if (typeof drawFourPointStar === 'function') drawFourPointStar(cx, cy, 18 * fade, p * 5, '#ffe88a');
+    if (typeof drawFourPointStar === 'function') drawFourPointStar(cx, cy, 22 * fade, p * 5, '#fffbe8');
 
   } else if (cs.kind === 'meteor'){
-    /* 4只：四鼠流星轰炸阵 — 四道火流星从天而降俯冲轰炸敌阵 */
+    /* 3~4只纯输出：乱舞火雨阵 — 四道火流星从天而降俯冲轰炸敌阵 */
     for (var m = 0; m < 4; m++){
       var mp = clamp((p - m * 0.08) / 0.55, 0, 1);
       if (mp <= 0) continue;
@@ -7090,35 +7493,56 @@ function drawComboScene(now){
       ctx.restore();
     }
 
+  } else if (cs.kind === 'allout'){
+    /* 5只非五职满编：全军总攻 — 五鼠楔阵齐冲 + 各自职业色光束同步齐射 */
+    var chP = clamp(p / 0.65, 0, 1);
+    var chEase = 1 - Math.pow(1 - chP, 3);
+    var clsColor = { tank: '#ffd466', blade: '#ff6e54', shot: '#7de0ff', hex: '#c48aff', care: '#74f2a8' };
+    ctx.fillStyle = 'rgba(16,12,24,' + (0.26 * fade).toFixed(2) + ')';
+    ctx.fillRect(ux, uy, uw, uh);
+    for (var ai = 0; ai < 5; ai++){
+      var au = us[ai] || us[0];
+      var colA = clsColor[comboClsOf(au)] || '#ffd466';
+      var ay = uy + uh * (0.30 + ai * 0.125);
+      var axStart = ux + 18 + (ai % 2) * 16;
+      var axCur = axStart + (uw - 60) * chEase;
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = colA; ctx.lineWidth = 9 * fade;
+      ctx.beginPath(); ctx.moveTo(axStart, ay); ctx.lineTo(axCur, ay); ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3 * fade;
+      ctx.beginPath(); ctx.moveTo(axStart, ay); ctx.lineTo(axCur, ay); ctx.stroke();
+      ctx.restore();
+      drawSpr(au, axCur, ay, 40, 0.92 * fade, false);
+    }
+
   } else if (cs.kind === 'star5'){
-    /* 5只满编：五鼠星阵终极合击 — 巨型旋转金色五芒星阵展开 + 五道星辉汇聚 */
+    /* 5只五职齐聚：五色五芒星·终极奥义 — 金/红/青/紫/绿五色五芒星 + 五鼠顶点 + 白金超新星 */
     var rot5 = p * 1.1;
     var rad5 = Math.min(uw, uh) * (0.18 + 0.24 * Math.min(1, p * 2));
+    var p5Cols = ['#ffd466', '#ff6e54', '#7de0ff', '#c48aff', '#74f2a8'];
     var v5 = [];
     for (var s = 0; s < 5; s++){
       var a5 = rot5 + s * (Math.PI * 2 / 5) - Math.PI / 2;
       v5.push([cx + Math.cos(a5) * rad5, cy + Math.sin(a5) * rad5 * 0.78]);
     }
-    ctx.fillStyle = 'rgba(20,14,30,' + (0.25 * fade).toFixed(2) + ')';
+    ctx.fillStyle = 'rgba(20,14,30,' + (0.28 * fade).toFixed(2) + ')';
     ctx.fillRect(ux, uy, uw, uh);
     ctx.globalAlpha = fade;
-    /* 外圆环 */
-    ctx.strokeStyle = 'rgba(255,212,102,0.72)'; ctx.lineWidth = 2.4;
+    ctx.strokeStyle = 'rgba(255,212,102,0.75)'; ctx.lineWidth = 2.4;
     ctx.beginPath(); ctx.ellipse(cx, cy, rad5, rad5 * 0.78, 0, 0, Math.PI * 2); ctx.stroke();
-    /* 五芒星连线（0→2→4→1→3→0） */
-    ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 3.2;
-    ctx.beginPath();
     var order = [0, 2, 4, 1, 3, 0];
-    for (var oi = 0; oi < order.length; oi++){
-      var vp = v5[order[oi]];
-      if (oi === 0) ctx.moveTo(vp[0], vp[1]);
-      else ctx.lineTo(vp[0], vp[1]);
+    for (var oi = 0; oi < 5; oi++){
+      var vpA = v5[order[oi]], vpB = v5[order[oi + 1]];
+      ctx.strokeStyle = p5Cols[oi]; ctx.lineWidth = 3.6;
+      ctx.beginPath(); ctx.moveTo(vpA[0], vpA[1]); ctx.lineTo(vpB[0], vpB[1]); ctx.stroke();
     }
-    ctx.stroke();
     for (var vi = 0; vi < 5; vi++){
-      if (typeof drawFourPointStar === 'function') drawFourPointStar(v5[vi][0], v5[vi][1], 10 * fade, -p * 5, '#fffbe6');
+      if (typeof drawFourPointStar === 'function') drawFourPointStar(v5[vi][0], v5[vi][1], 11 * fade, -p * 5, p5Cols[vi]);
+      if (us[vi]) drawSpr(us[vi], v5[vi][0], v5[vi][1], 36, 0.92 * fade, false);
     }
-    if (typeof drawFourPointStar === 'function') drawFourPointStar(cx, cy, 24 * fade, p * 6, '#fffbe6');
+    if (typeof drawFourPointStar === 'function') drawFourPointStar(cx, cy, 28 * fade, p * 6, '#fffbe6');
   }
   ctx.restore();
 }
