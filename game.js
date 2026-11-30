@@ -9968,6 +9968,7 @@ function boxAdd(rat){
   var box = boxList();
   if (box.length >= boxCap()) return -1;
   box.push(rat);
+  shopSave();
   return box.length - 1;
 }
 /* 取出到仓鼠栏；栏满则返回 false */
@@ -10054,6 +10055,25 @@ function shopSave(){
   } catch (e) {}
 }
 
+function sanitizeSavedRat(r){
+  var line = r && r.line;
+  if (LINE_MIGRATE[line]) line = LINE_MIGRATE[line];   /* 老五线 → 新五线 */
+  var out = {
+    line: line || 'none',
+    tier: Math.min(4, Math.max(1, (r && r.tier) || 1)),
+    mod: (r && r.mod) || ''
+  };
+  if (r && Array.isArray(r.talents)){
+    out.talents = r.talents.filter(function(t){ return t && t.id; })
+      .map(function(t){ return { id: t.id, lv: Math.min(3, Math.max(1, (t.lv | 0) || 1)) }; });
+  }
+  if (r && Array.isArray(r.skills)){
+    out.skills = r.skills.filter(function(s){ return s && s.id; })
+      .map(function(s){ return { id: s.id, lv: Math.min(3, Math.max(1, (s.lv | 0) || 1)) }; });
+  }
+  return out;
+}
+
 function shopLoad(){
   try {
     var raw = localStorage.getItem(SHOP_KEY);
@@ -10065,16 +10085,15 @@ function shopLoad(){
     if (typeof o.level === 'number') SHOP.level = Math.max(1, o.level);
     if (typeof o.best === 'number') SHOP.best = Math.max(1, o.best);
     if (Array.isArray(o.rats) && o.rats.length){
-      SHOP.rats = o.rats.map(function(r){
-        var line = r && r.line;
-        if (LINE_MIGRATE[line]) line = LINE_MIGRATE[line];   /* 老五线 → 新五线 */
-        return {
-          line: line || 'none',
-          tier: Math.min(4, Math.max(1, (r && r.tier) || 1)),
-          mod: (r && r.mod) || ''
-        };
-      });
+      SHOP.rats = o.rats.map(sanitizeSavedRat);
     }
+    if (Array.isArray(o.box)){
+      SHOP.box = o.box.filter(Boolean).map(sanitizeSavedRat);
+    }
+    if (o.gears && typeof o.gears === 'object'){
+      SHOP.gears = o.gears;
+    }
+    if (typeof o.tier2Pity === 'number') SHOP.tier2Pity = Math.max(0, o.tier2Pity | 0);
     if (Array.isArray(o.squad)) SHOP.squad = o.squad.slice();
     squadNormalize();
     if (!squadOnCount()){ SHOP.squad[0] = 0; }
@@ -10084,6 +10103,7 @@ function shopLoad(){
   SHOP.gears = (SHOP.gears && typeof SHOP.gears === 'object') ? SHOP.gears : {};
   shardLoad();
   if (SHOP.rats && SHOP.rats.length) migrateRats(SHOP.rats);
+  if (SHOP.box && SHOP.box.length) migrateRats(SHOP.box);
 }
 
 shopLoad();
@@ -11731,7 +11751,7 @@ function drawFuseConfirm(){
 
   var lines = [
     '槽1 职业天赋：必留（不受损耗影响）',
-    '输出技能：主鼠「较高」留存 · 副鼠「中等」留存 · 双鼠共有「极高」留存',
+    '主动技能：主鼠「较高」留存 · 副鼠「中等」留存 · 双鼠共有「极高」留存',
     '额外天赋：主鼠「较高」留存 · 副鼠「中等」留存（存在极小损耗）',
     '同名技能 / 天赋合并保留较高等级（Ⅲ 封顶）'
   ];
@@ -11741,7 +11761,7 @@ function drawFuseConfirm(){
   }
   var skN = (pv.skillRows || []).length;
   var talN = (pv.talentRows || []).length;
-  txt('本次预测：输出技能 ' + skN + ' 项 · 天赋技能 ' + talN + ' 项',
+  txt('本次预测：主动技能 ' + skN + ' 项 · 天赋技能 ' + talN + ' 项',
       bx + 16, by + 156, Math.max(9, Math.round(W * 0.025)), '#ffd98a', 'left', true);
 
   /* 两个按钮 */
@@ -12021,15 +12041,32 @@ function drawBoxPage(){
     pxPanel(cx, cy, cw, ch,
             sel ? 'rgba(64,48,30,.94)' : 'rgba(34,27,48,.9)',
             sel ? '#ffd166' : 'rgba(255,255,255,.14)', sel ? 2 : 1);
-    drawRatAt(rat, cx + cw / 2, cy + ch * 0.38, Math.min(50, ch * 0.52), 1);
-    /* 右上角显示携带技能数，一眼辨认带技能的仓鼠 */
+    drawRatAt(rat, cx + cw / 2, cy + ch * 0.43, Math.min(48, ch * 0.48), 1);
+    /* 顶部直接展示携带的主动技能图标（最多 4 个图标，一眼看清带了什么技能） */
     var bSk = rat.skills || [];
     if (bSk.length){
-      var sbw = 28, sbh = 14, sbx = cx + cw - sbw - 5, sby = cy + 5;
-      rr(sbx, sby, sbw, sbh, 5);
-      ctx.fillStyle = 'rgba(72,58,122,.92)'; ctx.fill();
-      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(143,184,255,.75)'; ctx.stroke();
-      txt('技' + bSk.length, sbx + sbw / 2, sby + 11, 9, '#b8d4ff', 'center', true);
+      var maxIc = Math.min(4, bSk.length);
+      var icSz = 16, icGap = 3;
+      var sx0 = cx + 6, sy0 = cy + 6;
+      for (var bi2 = 0; bi2 < maxIc; bi2++){
+        var sItem = bSk[bi2];
+        var sd = skillDefs()[sItem.id] || {};
+        var sCol = sd.kind === 'mag' ? '#8fb8ff' : (sd.kind === 'buff' ? '#79c98a' : '#ffb37a');
+        var ix = sx0 + bi2 * (icSz + icGap);
+        rr(ix, sy0, icSz, icSz, 4);
+        ctx.fillStyle = 'rgba(20,16,32,.88)'; ctx.fill();
+        ctx.lineWidth = 1; ctx.strokeStyle = sCol; ctx.stroke();
+        var okIc = drawSkillIcon(sItem.id, ix + icSz / 2, sy0 + icSz / 2, 13);
+        if (!okIc){
+          txt((sd.name || sItem.id || '?').slice(0, 1), ix + icSz / 2, sy0 + 11.5, 8.5, sCol, 'center', true);
+        }
+        if ((sItem.lv || 1) > 1){
+          txt(String(sItem.lv), ix + icSz - 2, sy0 + icSz - 1.5, 7, '#ffe680', 'right', true);
+        }
+      }
+      if (bSk.length > maxIc){
+        txt('+' + (bSk.length - maxIc), sx0 + maxIc * (icSz + icGap) + 2, sy0 + 11.5, 8, '#b8d4ff', 'left', true);
+      }
     }
     var name = ratLabel(rat); if (name.length > 4) name = name.slice(0, 4);
     txt(name, cx + cw / 2, cy + ch - 22, Math.max(10, Math.round(W * 0.027)), C.ink, 'center', true);
@@ -12160,7 +12197,7 @@ function drawFuse(){
     txt(stepNames[si], sx + stepW / 2, stepY + 17, Math.max(10, Math.round(W * 0.025)),
         on ? '#ffd98a' : '#a89ec0', 'center', true);
   }
-  txt('代价：30 金币 · 副鼠消失 · 输出技能与天赋按概率等级留存',
+  txt('代价：30 金币 · 副鼠消失 · 主动技能与天赋按概率等级留存',
       pad, stepY + 41, Math.max(9, Math.round(W * 0.023)), '#a89ec0', 'left');
 
   /* 来源筛选（全部 / 仓鼠栏 / 仓鼠盒）+ 翻页，仓鼠盒里的鼠也能直接当副鼠/主鼠 */
@@ -12275,15 +12312,30 @@ function drawFuse(){
     /* 第2行：天赋技能 */
     var tal = (r.talents || []).slice(0, 2).map(function(t){ return (TALENT_DEF[t.id] ? TALENT_DEF[t.id].name : t.id).slice(0, 2) + (romanS[(t.lv || 1) - 1] || t.lv); }).join(' ');
     if ((r.talents || []).length > 2) tal += '+';
-    txt('赋 ' + (tal || '无'), cx + 7, cy + 35, 8.5, '#ffd98a', 'left');
-    /* 第3行：输出技能（直接展示具体技能名，不再只写数量） */
+    txt('赋 ' + (tal || '无'), cx + 7, cy + 34, 8.5, '#ffd98a', 'left');
+    /* 第3行：主动技能图标排（最多 4 个图标，一眼看清） */
     var sks = r.skills || [];
-    var skTxt = sks.slice(0, 2).map(function(s){ return skillName(s.id).slice(0, 2) + (romanS[(s.lv || 1) - 1] || ''); }).join(' ');
-    if (sks.length > 2) skTxt += '+' + (sks.length - 2);
-    txt('技 ' + (skTxt || '无'), cx + 7, cy + 51, 8.5, sks.length ? '#8fd4ff' : '#7d7396', 'left', sks.length > 0);
+    if (!sks.length){
+      txt('技 无', cx + 7, cy + 52, 8.5, '#7d7396', 'left');
+    } else {
+      var fMax = Math.min(4, sks.length);
+      for (var fi = 0; fi < fMax; fi++){
+        var fs = sks[fi];
+        var fd = skillDefs()[fs.id] || {};
+        var fCol = fd.kind === 'mag' ? '#8fb8ff' : (fd.kind === 'buff' ? '#79c98a' : '#ffb37a');
+        var fx0 = cx + 7 + fi * 20, fy0 = cy + 40;
+        rr(fx0, fy0, 17, 17, 4);
+        ctx.fillStyle = 'rgba(20,16,32,.88)'; ctx.fill();
+        ctx.lineWidth = 1; ctx.strokeStyle = fCol; ctx.stroke();
+        var fOk = drawSkillIcon(fs.id, fx0 + 8.5, fy0 + 8.5, 13);
+        if (!fOk) txt((fd.name || fs.id || '?').slice(0, 1), fx0 + 8.5, fy0 + 12, 8.5, fCol, 'center', true);
+        if ((fs.lv || 1) > 1) txt(String(fs.lv), fx0 + 15.5, fy0 + 15.5, 7, '#ffe680', 'right', true);
+      }
+      if (sks.length > fMax) txt('+' + (sks.length - fMax), cx + 7 + fMax * 20 + 2, cy + 52, 8, '#b8d4ff', 'left', true);
+    }
     /* 第4行：评分 + 技能数 */
-    txt('★' + ratScore(r), cx + 7, cy + chh - 6, 8.5, '#ffd166', 'left', true);
-    txt(sks.length + '技/' + ((r.talents || []).length) + '赋', cx + cw - 7, cy + chh - 6, 8, '#a89ec0', 'right');
+    txt('★' + ratScore(r), cx + 7, cy + chh - 5, 8.5, '#ffd166', 'left', true);
+    txt(sks.length + '技/' + ((r.talents || []).length) + '赋', cx + cw - 7, cy + chh - 5, 8, '#a89ec0', 'right');
     (function(pickedRef){
       shopHit(cx, cy, cw, chh, function(){
         if (fuseSameRef(FUSE.main, pickedRef)) { FUSE.main = -1; }
@@ -12332,10 +12384,10 @@ function drawFuse(){
   txt('→', (cx2 + cx3) / 2 - 2, slotY + 34, 17, '#ffd98a', 'center', true);
 
   if (!pv){
-    txt('先选主鼠，再选副鼠（可预览输出技能与天赋留存等级）', pad + 14, slotY + slotS + 44,
+    txt('先选主鼠，再选副鼠（可预览主动技能与天赋留存等级）', pad + 14, slotY + slotS + 44,
         Math.max(9.5, Math.round(W * 0.025)), '#b5acc9', 'left');
   } else {
-    /* 双栏留存预测：左栏「输出技能」，右栏「天赋技能」，每条带概率等级徽章（不量化） */
+    /* 双栏留存预测：左栏「主动技能」，右栏「天赋技能」，每条带概率等级徽章（不量化） */
     var colGap = 8;
     var colW = Math.floor((W - pad * 2 - 24 - colGap) / 2);
     var colY = py + 114, colH = 152;
@@ -12347,7 +12399,7 @@ function drawFuse(){
       ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.10)'; ctx.stroke();
       txt(title, bx + 8, colY + 16, 9.5, titleCol, 'left', true);
       if (!rows || !rows.length){
-        txt(isSkill ? '双方暂无输出技能' : '暂无额外天赋', bx + colW / 2, colY + 72, 9, '#7d7396', 'center');
+        txt(isSkill ? '双方暂无主动技能' : '暂无额外天赋', bx + colW / 2, colY + 72, 9, '#7d7396', 'center');
         return;
       }
       var maxShow = 6;
@@ -12377,7 +12429,7 @@ function drawFuse(){
       }
     }
 
-    drawRetentionBox(leftX,  '输出技能 · 留存', '#8fd4ff', pv.skillRows, true);
+    drawRetentionBox(leftX,  '主动技能 · 留存', '#8fd4ff', pv.skillRows, true);
     drawRetentionBox(rightX, '天赋技能 · 留存', '#ffd98a', pv.talentRows, false);
 
     txt('消耗 ' + pv.cost + ' 金币 · 副鼠消失 · 双方共有技能/天赋将合并升级',
@@ -12965,8 +13017,23 @@ function drawRatCard(x, y, w, h, idx){
           Math.max(9, Math.round(W * 0.022)), '#b5acc9', "right");
     }
     if (sk.length > maxLines){
-      txt("+" + (sk.length - maxLines) + " 个技能", x + 10, sy + maxLines * lineH,
-          Math.max(9, Math.round(W * 0.023)), "#a89ec0", "left");
+      var ovY = sy + maxLines * lineH - 11;
+      var ovCount = Math.min(5, sk.length - maxLines);
+      for (var oi = 0; oi < ovCount; oi++){
+        var oSk = sk[maxLines + oi];
+        var od = skillDefs()[oSk.id] || {};
+        var oCol = od.kind === "mag" ? "#8fb8ff" : (od.kind === "buff" ? "#79c98a" : "#ffb37a");
+        var ox2 = x + 10 + oi * 20;
+        rr(ox2, ovY, 16, 16, 4);
+        ctx.fillStyle = "rgba(20,16,32,.88)"; ctx.fill();
+        ctx.lineWidth = 1; ctx.strokeStyle = oCol; ctx.stroke();
+        var oOk = drawSkillIcon(oSk.id, ox2 + 8, ovY + 8, 13);
+        if (!oOk) txt((od.name || oSk.id || "?").slice(0, 1), ox2 + 8, ovY + 11.5, 8, oCol, "center", true);
+        if ((oSk.lv || 1) > 1) txt(String(oSk.lv), ox2 + 14.5, ovY + 14.5, 6.5, "#ffe680", "right", true);
+      }
+      if (sk.length - maxLines > ovCount){
+        txt("+" + (sk.length - maxLines - ovCount), x + 10 + ovCount * 20 + 2, ovY + 11.5, 8, "#a89ec0", "left", true);
+      }
     }
   }
 
