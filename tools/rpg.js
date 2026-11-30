@@ -2070,8 +2070,8 @@ function realtimeTick(dtMs){
   skillTick(dtMs, performance.now());
   if (S.phase !== 'play') return;
   try { if (typeof document !== 'undefined' && document.hidden) return; } catch (e) {}
-  /* 开场暂停：教学关等玩家第一次成功三消；讲资源时也停住，等玩家点完三页 */
-  if (R.tut && (!R.tutSwap || (R.tutRes < 3 && !R.tutUlt))){ updateShots(dtMs); return; }
+  /* 开场暂停：教学关等玩家第一次成功三消；讲资源时也停住，等玩家点完说明页 */
+  if (R.tut && (!R.tutSwap || (R.tutRes < TUT_RES.length && !R.tutUlt))){ updateShots(dtMs); return; }
   if (R.intro){
     if (performance.now() < R.intro.t0 + R.intro.dur){ updateShots(dtMs); return; }
     R.intro = null;
@@ -2488,7 +2488,7 @@ canvas.addEventListener('pointerdown', function(e){
   if (!(R.tut && R.tutSwap && !R.tutUlt)) return;
   try {
     R.tutRes = (R.tutRes | 0) + 1;
-    if (R.tutRes >= 3){ R.tutRes = 3; R.tutUlt = true; }
+    if (R.tutRes >= TUT_RES.length){ R.tutRes = TUT_RES.length; R.tutUlt = true; }
     sfx('tap');
     if (e.preventDefault) e.preventDefault();
     e.stopImmediatePropagation();
@@ -3501,15 +3501,32 @@ function drawTutorialMoveHint(now){
   ctx.fill();
   ctx.restore();
 
+  /* 同时点亮这步交换对应列上方的仓鼠头像框，让玩家第一步就感受到"列对应仓鼠" */
+  if (L.colBarY !== undefined && L.colBarH){
+    var colsSeen = {};
+    for (var mi = 0; mi < 2; mi++){
+      var mc = mv[mi][1];
+      if (colsSeen[mc]) continue;
+      colsSeen[mc] = true;
+      var hcx = L.boardX + mc * L.cs + 2;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,217,138,' + pulse + ')';
+      ctx.lineWidth = 2;
+      rr(hcx - 1, L.colBarY - 1, L.cs - 2, L.colBarH - 1, 7);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   /* 一条提示放在舞台中段的空白里（不压护甲/零件条，也不挡棋盘） */
   var ty = floorRect().top + 34;   /* 放进地面区顶部那条空白带：不压战况，也不挡第一排角色 */
   rr(L.pad, ty - 17, W - L.pad * 2, 24, 12);
   ctx.fillStyle = 'rgba(20,16,28,.85)'; ctx.fill();
-  txt('拖动这颗零食，和旁边那颗交换', W / 2, ty, Math.max(11, Math.round(W * 0.031)), C.ink, 'center', true);
+  txt('拖动零食完成三消，喂给上方对应仓鼠', W / 2, ty, Math.max(11, Math.round(W * 0.031)), C.ink, 'center', true);
 }
 
-/* 三消成功后：三种资源分三页讲，一页一条，点屏幕翻页；
-   每一页都会把棋盘上对应的零食点亮，告诉玩家"消这个 → 得那个"。 */
+/* 三消成功后：先讲"列位直连喂鼠"，再分三页讲三种零食，一页一条，点屏幕翻页；
+   每一页都会把对应区域（头像条/零食）点亮，让玩家一眼看懂规则。 */
 function wrapLines(text, maxChars){
   var out = [], s = String(text);
   while (s.length > maxChars){
@@ -3523,15 +3540,18 @@ function wrapLines(text, maxChars){
 }
 
 var TUT_RES = [
-  { type: 0, name: '能量', from: '花生', col: '#ffd98a',
-    desc: '消掉花生就把能量灌给仓鼠；攒满 60 点可放「爆产」，全场重击。',
-    hint: '棋盘上亮着的花生就是能量来源' },
-  { type: 1, name: '护甲', from: '饼干', col: '#9fc6ff',
-    desc: '消掉饼干变成全队护盾；敌人先打穿盾才会掉血，盾越厚越能拖。',
-    hint: '棋盘上亮着的饼干就是护甲来源' },
-  { type: 2, name: '零件', from: '瓜子', col: '#c7b6ff',
-    desc: '消掉瓜子变零件；攒够自动开炮台，也能把坦克/炮手的强化弹灌满。',
-    hint: '棋盘上亮着的瓜子就是零件来源' }
+  { type: 'col', name: '定向喂鼠', from: '列位直连', col: '#ffd166',
+    desc: '每列上方都有对应仓鼠头像！消掉哪一列的零食，就优先喂给正上方那只仓鼠。',
+    hint: '空位或退场列消除不浪费，会自动分给最近队友' },
+  { type: 0, name: '技能能量 (+技)', from: '花生', col: '#ffd98a',
+    desc: '消掉花生优先给该列仓鼠充能技能（+技），攒满立刻放技能；也能攒大招「爆产」。',
+    hint: '棋盘上亮着的花生就是技能能量来源' },
+  { type: 1, name: '个人护盾 (+盾)', from: '饼干', col: '#9fc6ff',
+    desc: '消掉饼干优先给该列仓鼠套护盾（+盾），溢出的护盾会自动分给队友抗伤。',
+    hint: '棋盘上亮着的饼干就是护盾来源' },
+  { type: 2, name: '攻击加成 (+攻)', from: '瓜子', col: '#79c98a',
+    desc: '消掉瓜子让该列仓鼠 4.5 秒攻击 +25%（亮绿框「攻↑」），并补充零件自动开炮台。',
+    hint: '棋盘上亮着的绿瓜子就是增伤与零件来源' }
 ];
 
 function tutResIndex(){ return clamp(R.tutRes | 0, 0, TUT_RES.length - 1); }
@@ -3541,54 +3561,102 @@ function drawTutorialResourcePage(now){
   var cur = TUT_RES[page];
   var fs = Math.max(10, Math.round(W * 0.028));
 
-  /* 棋盘压暗，只把这一类零食点亮 */
+  /* 棋盘压暗，只把本页重点（列通道 或 对应零食）点亮 */
   ctx.save();
-  ctx.fillStyle = 'rgba(12,9,18,.5)';
+  ctx.fillStyle = 'rgba(12,9,18,.54)';
   ctx.fillRect(L.boardX, L.boardY, L.boardW, L.boardW);
-  for (var r = 0; r < N; r++){
-    for (var c = 0; c < N; c++){
-      if (S.board[r][c] !== cur.type) continue;
-      var cx = L.boardX + c * L.cs, cy = L.boardY + r * L.cs;
-      var pulse = 0.45 + 0.35 * Math.sin(now / 240 + (r + c) * 0.6);
-      ctx.strokeStyle = 'rgba(255,255,255,.85)';
-      ctx.lineWidth = 2;
-      rr(cx + 3, cy + 3, L.cs - 6, L.cs - 6, 12);
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,' + (pulse * 0.18) + ')';
+
+  if (cur.type === 'col'){
+    /* 第 1 页：点亮整个 5 列仓鼠头像条 + 第 1 列光道与向上箭头，直观展示"列 → 仓鼠" */
+    var demoCol = 0;
+    for (var ui0 = 0; ui0 < (R.units || []).length; ui0++){
+      if (R.units[ui0] && R.units[ui0].alive){ demoCol = ui0; break; }
+    }
+    var laneX = L.boardX + demoCol * L.cs;
+    var pulse0 = 0.55 + 0.35 * Math.sin(now / 220);
+
+    /* 高亮示范列光带 */
+    ctx.fillStyle = 'rgba(255,209,102,' + (0.14 + 0.08 * pulse0) + ')';
+    rr(laneX + 2, L.boardY + 2, L.cs - 4, L.boardW - 4, 10);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,209,102,' + (0.65 + 0.3 * pulse0) + ')';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    rr(laneX + 2, L.boardY + 2, L.cs - 4, L.boardW - 4, 10);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    /* 向上流动的引导箭头（从棋盘指向头像条） */
+    var axc = laneX + L.cs * 0.5;
+    var flow = (now % 900) / 900;
+    for (var ai = 0; ai < 3; ai++){
+      var phase = (flow + ai / 3) % 1;
+      var ay0 = L.boardY + L.boardW - 18 - phase * (L.boardW - 36);
+      var aAlpha = Math.sin(phase * Math.PI);
+      ctx.save();
+      ctx.globalAlpha = 0.85 * aAlpha;
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.moveTo(axc, ay0 - 8);
+      ctx.lineTo(axc - 8, ay0 + 4);
+      ctx.lineTo(axc + 8, ay0 + 4);
+      ctx.closePath();
       ctx.fill();
+      ctx.restore();
+    }
+
+    /* 点亮上方 5 列头像条外框 */
+    if (L.colBarY !== undefined && L.colBarH){
+      ctx.strokeStyle = 'rgba(255,209,102,' + (0.7 + 0.28 * pulse0) + ')';
+      ctx.lineWidth = 2.4;
+      rr(L.boardX - 2, L.colBarY - 3, L.boardW + 4, L.colBarH + 3, 9);
+      ctx.stroke();
+    }
+  } else {
+    for (var r = 0; r < N; r++){
+      for (var c = 0; c < N; c++){
+        if (S.board[r][c] !== cur.type) continue;
+        var cx = L.boardX + c * L.cs, cy = L.boardY + r * L.cs;
+        var pulse = 0.45 + 0.35 * Math.sin(now / 240 + (r + c) * 0.6);
+        ctx.strokeStyle = cur.col || 'rgba(255,255,255,.85)';
+        ctx.lineWidth = 2.2;
+        rr(cx + 3, cy + 3, L.cs - 6, L.cs - 6, 12);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,' + (pulse * 0.16) + ')';
+        ctx.fill();
+      }
     }
   }
   ctx.restore();
 
-  /* 舞台上半部：一张大卡讲这一种资源 */
+  /* 舞台上半部：一张大卡讲本页规则 */
   var x = L.pad + 8, w = W - (L.pad + 8) * 2;
-  var y = L.giftY + 24, h = 118;
+  var y = L.giftY + 24, h = 122;
   rr(x - 4, y - 8, w + 8, h + 16, 12);
-  ctx.fillStyle = 'rgba(16,12,24,.9)'; ctx.fill();
-  ctx.lineWidth = 1.5; ctx.strokeStyle = cur.col; ctx.stroke();
+  ctx.fillStyle = 'rgba(16,12,24,.92)'; ctx.fill();
+  ctx.lineWidth = 1.6; ctx.strokeStyle = cur.col; ctx.stroke();
 
   /* 左侧色块 + 名字 */
   ctx.fillStyle = cur.col;
   rr(x + 8, y + 6, 6, 34, 3); ctx.fill();
-  txt(cur.from + ' → ' + cur.name, x + 22, y + 20, Math.round(W * 0.045), cur.col, 'left', true);
+  txt(cur.from + ' → ' + cur.name, x + 22, y + 20, Math.round(W * 0.041), cur.col, 'left', true);
   txt((page + 1) + ' / ' + TUT_RES.length, x + w - 12, y + 20, fs, C.muted, 'right');
 
   /* 说明按宽度折行 */
-  var lines = wrapLines(cur.desc, Math.floor((w - 24) / (fs * 1.02)));
+  var lines = wrapLines(cur.desc, Math.floor((w - 28) / (fs * 1.02)));
   for (var i = 0; i < lines.length && i < 4; i++){
     txt(lines[i], x + 14, y + 46 + i * (fs + 5), fs, C.ink, 'left');
   }
   txt('· ' + cur.hint, x + 14, y + 46 + Math.min(4, lines.length) * (fs + 5) + 4, fs, '#b9aecb', 'left');
 
   /* 底部按钮：翻页 / 开始 */
-  var btnH = Math.round(Math.min(50, H * 0.056));
-  var by = L.boardY + L.boardW + Math.round(H * 0.012);
+  var btnH = Math.round(Math.min(48, H * 0.056));
+  var by = L.boardY + L.boardW + Math.round(H * 0.014);
   if (by + btnH > H - 10) by = H - btnH - 10;
   rr(L.pad, by, W - L.pad * 2, btnH, btnH / 2);
   ctx.fillStyle = C.amber; ctx.fill();
   txt(page < TUT_RES.length - 1 ? '知道了，下一个 ▶' : '开打 ▶', W / 2, by + btnH * 0.62,
       Math.round(W * 0.043), '#241d2e', 'center', true);
-  txt('点屏幕任意处继续', W / 2, by - 8, 10, C.muted, 'center');
 }
 
 function drawIntroOverlay(){
@@ -4708,10 +4776,10 @@ window.__gameState = function(){
 /* 自动试玩：波间补给先选，能量满了放大招，其余交给原调度（开局 / 最优交换） */
 var _rpgAutoplay = window.__autoplay;
 window.__autoplay = function(st){
-  /* 教学关：自动试玩替玩家把三页说明点完，别卡住 */
+  /* 教学关：自动试玩替玩家把说明页点完，别卡住 */
   if (R.tut && R.tutSwap && !R.tutUlt){
     R.tutRes = (R.tutRes | 0) + 1;
-    if (R.tutRes >= 3){ R.tutRes = 3; R.tutUlt = true; }
+    if (R.tutRes >= TUT_RES.length){ R.tutRes = TUT_RES.length; R.tutUlt = true; }
     return 'tut';
   }
   if (S.phase === 'pick'){ chooseBuff(0); return 'pick'; }
