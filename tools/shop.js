@@ -255,10 +255,34 @@ function ratGachaTen(){
   return GACHA_LAST.slice();
 }
 
-/* ---------- 组装：主鼠槽1 固定，其余按概率继承 ---------- */
-function fusePreview(mainIdx, subIdx){
-  var a = SHOP.rats[mainIdx], b = SHOP.rats[subIdx];
-  if (!a || !b || mainIdx === subIdx) return null;
+/* ---------- 组装：主鼠槽1 固定，其余按概率继承（支持仓鼠栏 + 仓鼠盒） ---------- */
+function fuseResolve(ref){
+  if (ref === null || ref === undefined || ref === -1) return null;
+  if (typeof ref === 'number'){
+    if (ref < 0 || !SHOP.rats || !SHOP.rats[ref]) return null;
+    return { src: 'rats', idx: ref, rat: SHOP.rats[ref] };
+  }
+  if (ref.src === 'box'){
+    var b = SHOP.box || [];
+    if (ref.idx < 0 || !b[ref.idx]) return null;
+    return { src: 'box', idx: ref.idx, rat: b[ref.idx] };
+  }
+  if (ref.src === 'rats'){
+    if (ref.idx < 0 || !SHOP.rats || !SHOP.rats[ref.idx]) return null;
+    return { src: 'rats', idx: ref.idx, rat: SHOP.rats[ref.idx] };
+  }
+  return null;
+}
+
+function fuseSameRef(a, b){
+  var ra = fuseResolve(a), rb = fuseResolve(b);
+  return !!(ra && rb && ra.src === rb.src && ra.idx === rb.idx);
+}
+
+function fusePreview(mainRef, subRef){
+  var ma = fuseResolve(mainRef), sb = fuseResolve(subRef);
+  if (!ma || !sb || (ma.src === sb.src && ma.idx === sb.idx)) return null;
+  var a = ma.rat, b = sb.rat;
   var rows = [];
   /* 槽1 保留且等级取主鼠的（以前这里写死 1，会把 Ⅲ 级洗成 Ⅰ） */
   var s1 = (a.talents && a.talents[0]) ? a.talents[0] : null;
@@ -353,19 +377,34 @@ function fuseRats(mainIdx, subIdx){
   for (var q = 0; q < kept.length; q++) (kept[q].isSkill ? sk : tal).push(kept[q]);
   tal = tal.slice(0, 3);
 
-  var main = SHOP.rats[mainIdx];
+  var ma = fuseResolve(mainIdx), sb = fuseResolve(subIdx);
+  if (!ma || !sb) return null;
+  var main = ma.rat;
   var fused = {
     line: main.line, tier: main.tier, mod: '',
     talents: tal.map(function(t){ return { id: t.id, lv: t.lv }; }),
     skills: sk.map(function(t){ return { id: t.id, lv: t.lv }; })
   };
-  SHOP.rats[mainIdx] = fused;
-  SHOP.rats.splice(subIdx, 1);
-  SHOP.squad = SHOP.squad.map(function(v){
-    if (v === subIdx) return -1;
-    return v > subIdx ? v - 1 : v;
-  });
-  SHOP.sel = Math.min(mainIdx, SHOP.rats.length - 1);
+  if (ma.src === 'box'){
+    SHOP.box[ma.idx] = fused;
+  } else {
+    SHOP.rats[ma.idx] = fused;
+  }
+  if (sb.src === 'box'){
+    SHOP.box.splice(sb.idx, 1);
+  } else {
+    SHOP.rats.splice(sb.idx, 1);
+    SHOP.squad = SHOP.squad.map(function(v){
+      if (v === sb.idx) return -1;
+      return v > sb.idx ? v - 1 : v;
+    });
+  }
+  if (ma.src === 'rats'){
+    var nextMain = (sb.src === 'rats' && sb.idx < ma.idx) ? (ma.idx - 1) : ma.idx;
+    SHOP.sel = Math.max(0, Math.min(nextMain, SHOP.rats.length - 1));
+  } else {
+    SHOP.sel = Math.max(0, Math.min(SHOP.sel, SHOP.rats.length - 1));
+  }
 
   var refunded = 0;
   var gotExtra = Math.max(0, tal.length - 1) + sk.length;
@@ -2194,7 +2233,7 @@ function drawGachaReveal(){
 }
 
 /* ================= 组装页（独立页面） ================= */
-var FUSE = { main: -1, sub: -1, result: null, t0: 0 };
+var FUSE = { main: -1, sub: -1, result: null, t0: 0, tab: 'all', page: 0 };
 
 /* 组装二次确认：写清"技能 8%/条、额外天赋 2.5%/条被吃，槽1 免疫" */
 function drawFuseConfirm(){
@@ -2243,7 +2282,8 @@ function drawFuseConfirm(){
   ctx.fillStyle = C.amber; ctx.fill();
   txt('确认组装', bx + 28 + bw2 + bw2 / 2, by2 + 26, Math.max(10, Math.round(W * 0.03)), '#241d2e', 'center', true);
   shopHit(bx + 28 + bw2, by2, bw2, bh2, function(){
-    var mainRat = SHOP.rats[c.main], subRat = SHOP.rats[c.sub];
+    var ma0 = fuseResolve(c.main), sb0 = fuseResolve(c.sub);
+    var mainRat = ma0 ? ma0.rat : null, subRat = sb0 ? sb0.rat : null;
     FUSE.confirm = null;
     var res = fuseRats(c.main, c.sub);
     if (!res) return;
@@ -2628,10 +2668,15 @@ function drawFuse(){
       Math.max(10, Math.round(W * 0.027)), '#ffd98a', 'right', true);
 
   var top = 66;
+  var maResolved = fuseResolve(FUSE.main);
+  var sbResolved = fuseResolve(FUSE.sub);
+  if (!maResolved) FUSE.main = -1;
+  if (!sbResolved) FUSE.sub = -1;
+
   /* ①②③ 步骤条：现在该点哪一步，一眼看得见 */
   var stepY = top, stepW = Math.floor((W - pad * 2 - 12) / 3);
   var stepNames = ['①选主鼠', '②选副鼠', '③确认组装'];
-  var activeStep = (FUSE.main < 0) ? 0 : (FUSE.sub < 0 ? 1 : 2);
+  var activeStep = !maResolved ? 0 : (!sbResolved ? 1 : 2);
   for (var si = 0; si < 3; si++){
     var sx = pad + si * (stepW + 6);
     var on = si === activeStep;
@@ -2642,55 +2687,139 @@ function drawFuse(){
         on ? '#ffd98a' : '#a89ec0', 'center', true);
   }
   txt('代价：30 金币 · 副鼠消失 · 技能 8%/条、额外天赋 2.5%/条可能被吃',
-      pad, stepY + 42, Math.max(9, Math.round(W * 0.023)), '#a89ec0', 'left');
-  var cw = Math.round((W - pad * 2 - 12) / 3), chh = 80;
-  for (var i = 0; i < SHOP.rats.length && i < 6; i++){
-    var r = SHOP.rats[i];
-    var cx = pad + (i % 3) * (cw + 6), cy = top + 52 + Math.floor(i / 3) * (chh + 7);
-    var isMain = FUSE.main === i, isSub = FUSE.sub === i;
+      pad, stepY + 41, Math.max(9, Math.round(W * 0.023)), '#a89ec0', 'left');
+
+  /* 来源筛选（全部 / 仓鼠栏 / 仓鼠盒）+ 翻页，仓鼠盒里的鼠也能直接当副鼠/主鼠 */
+  var ratsArr = SHOP.rats || [];
+  var boxArr = SHOP.box || [];
+  var tabY = stepY + 49, tabH = 22;
+  var curTab = FUSE.tab || 'all';
+  var tabs = [
+    { id: 'all',  label: '全部 ' + (ratsArr.length + boxArr.length) },
+    { id: 'rats', label: '仓鼠栏 ' + ratsArr.length },
+    { id: 'box',  label: '仓鼠盒 ' + boxArr.length }
+  ];
+  var tx0 = pad;
+  for (var ti = 0; ti < tabs.length; ti++){
+    var tb = tabs[ti];
+    var tw0 = ti === 0 ? 58 : 66;
+    var actT = curTab === tb.id;
+    rr(tx0, tabY, tw0, tabH, 11);
+    ctx.fillStyle = actT ? (tb.id === 'box' ? 'rgba(199,182,255,.26)' : 'rgba(232,172,80,.24)') : 'rgba(34,27,48,.82)';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = actT ? (tb.id === 'box' ? '#c7b6ff' : C.amber) : 'rgba(255,255,255,.12)';
+    ctx.stroke();
+    txt(tb.label, tx0 + tw0 / 2, tabY + 15, 9, actT ? C.ink : '#a89ec0', 'center', true);
+    (function(tid){
+      shopHit(tx0, tabY, tw0, tabH, function(){ FUSE.tab = tid; FUSE.page = 0; sfx('tap'); });
+    })(tb.id);
+    tx0 += tw0 + 5;
+  }
+
+  /* 组装候选列表：按标签合并仓鼠栏与仓鼠盒 */
+  var cand = [];
+  if (curTab === 'all' || curTab === 'rats'){
+    for (var ri = 0; ri < ratsArr.length; ri++){
+      if (ratsArr[ri]) cand.push({ src: 'rats', idx: ri, rat: ratsArr[ri] });
+    }
+  }
+  if (curTab === 'all' || curTab === 'box'){
+    for (var bi = 0; bi < boxArr.length; bi++){
+      if (boxArr[bi]) cand.push({ src: 'box', idx: bi, rat: boxArr[bi] });
+    }
+  }
+  var perPage = 6;
+  var totalPages = Math.max(1, Math.ceil(cand.length / perPage));
+  if ((FUSE.page | 0) >= totalPages) FUSE.page = totalPages - 1;
+  if ((FUSE.page | 0) < 0) FUSE.page = 0;
+  var pg = FUSE.page | 0;
+
+  /* 右侧翻页按钮（超过 6 只时显示） */
+  if (totalPages > 1){
+    var pBtnW = 24, pRx = W - pad;
+    rr(pRx - pBtnW, tabY, pBtnW, tabH, 11);
+    ctx.fillStyle = pg < totalPages - 1 ? 'rgba(232,172,80,.22)' : 'rgba(34,27,48,.6)'; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.stroke();
+    txt('▶', pRx - pBtnW / 2, tabY + 15, 9, pg < totalPages - 1 ? '#ffd98a' : '#5e5575', 'center', true);
+    shopHit(pRx - pBtnW, tabY, pBtnW, tabH, function(){
+      if (pg < totalPages - 1){ FUSE.page = pg + 1; sfx('tap'); }
+    });
+
+    txt((pg + 1) + '/' + totalPages, pRx - pBtnW - 18, tabY + 15, 9, '#b5acc9', 'center', true);
+
+    var pLx = pRx - pBtnW - 36 - pBtnW;
+    rr(pLx, tabY, pBtnW, tabH, 11);
+    ctx.fillStyle = pg > 0 ? 'rgba(232,172,80,.22)' : 'rgba(34,27,48,.6)'; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.stroke();
+    txt('◀', pLx + pBtnW / 2, tabY + 15, 9, pg > 0 ? '#ffd98a' : '#5e5575', 'center', true);
+    shopHit(pLx, tabY, pBtnW, tabH, function(){
+      if (pg > 0){ FUSE.page = pg - 1; sfx('tap'); }
+    });
+  }
+
+  var cw = Math.round((W - pad * 2 - 12) / 3), chh = 74;
+  var gridY = tabY + tabH + 6;
+  var slice = cand.slice(pg * perPage, pg * perPage + perPage);
+  if (!slice.length){
+    txt(curTab === 'box' ? '仓鼠盒里暂无仓鼠' : '暂无可组装的仓鼠',
+        W / 2, gridY + 64, 11, '#8b80a0', 'center');
+  }
+  for (var i = 0; i < slice.length; i++){
+    var item = slice[i];
+    var r = item.rat;
+    var ref = { src: item.src, idx: item.idx };
+    var cx = pad + (i % 3) * (cw + 6), cy = gridY + Math.floor(i / 3) * (chh + 6);
+    var isMain = fuseSameRef(FUSE.main, ref), isSub = fuseSameRef(FUSE.sub, ref);
     rr(cx, cy, cw, chh, 10);
     ctx.fillStyle = isMain ? 'rgba(64,48,28,.92)' : (isSub ? 'rgba(34,46,68,.92)' : 'rgba(34,27,48,.88)');
     ctx.fill();
     ctx.lineWidth = isMain || isSub ? 2 : 1;
-    ctx.strokeStyle = isMain ? C.amber : (isSub ? '#9fc6ff' : 'rgba(255,255,255,.14)');
+    ctx.strokeStyle = isMain ? C.amber : (isSub ? '#9fc6ff' : (item.src === 'box' ? 'rgba(199,182,255,.32)' : 'rgba(255,255,255,.14)'));
     ctx.stroke();
-    /* 右上角放主/副或上场角标，左上角干净留给职业名，绝不叠字 */
+    /* 右上角放主/副或来源角标（上 / 盒 / 栏），左上角干净留给职业名 */
     if (isMain || isSub){
       var tbw = 20, tbh = 14, tbx = cx + cw - tbw - 6, tby = cy + 6;
       rr(tbx, tby, tbw, tbh, 7);
       ctx.fillStyle = isMain ? C.amber : '#9fc6ff'; ctx.fill();
       txt(isMain ? '主' : '副', tbx + tbw / 2, tby + 11, 9, '#241d2e', 'center', true);
-    } else if (SHOP.squad.indexOf(i) >= 0){
+    } else if (item.src === 'box'){
+      var bbw = 18, bbh = 13, bbx = cx + cw - bbw - 6, bby = cy + 6;
+      rr(bbx, bby, bbw, bbh, 6);
+      ctx.fillStyle = 'rgba(199,182,255,.24)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(199,182,255,.78)'; ctx.stroke();
+      txt('盒', bbx + bbw / 2, bby + 10, 8, '#dfd3ff', 'center', true);
+    } else if (SHOP.squad.indexOf(item.idx) >= 0){
       var obw = 18, obh = 13, obx = cx + cw - obw - 6, oby = cy + 6;
       rr(obx, oby, obw, obh, 6);
       ctx.fillStyle = 'rgba(121,201,138,.28)'; ctx.fill();
       ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(121,201,138,.85)'; ctx.stroke();
       txt('上', obx + obw / 2, oby + 10, 8, '#9ce8b2', 'center', true);
     }
-    txt((LINE_NAME[r.line] || '白板'), cx + 8, cy + 20, Math.max(11, Math.round(W * 0.029)), C.ink, 'left', true);
+    txt((LINE_NAME[r.line] || '白板'), cx + 8, cy + 19, Math.max(11, Math.round(W * 0.029)), C.ink, 'left', true);
     var tal = (r.talents || []).map(function(t){ return (TALENT_DEF[t.id] ? TALENT_DEF[t.id].name : t.id).slice(0,2) + t.lv; }).join(' ');
-    txt(tal || '无天赋', cx + 8, cy + 39, Math.max(9, Math.round(W * 0.024)), '#ffd98a', 'left');
-    txt('T' + (r.tier || 1), cx + 8, cy + 56, 9, '#a89ec0', 'left');
-    txt('★' + ratScore(r), cx + 8, cy + chh - 7, Math.max(9, Math.round(W * 0.024)),
+    txt(tal || '无天赋', cx + 8, cy + 36, Math.max(9, Math.round(W * 0.023)), '#ffd98a', 'left');
+    txt('T' + (r.tier || 1), cx + 8, cy + 51, 9, '#a89ec0', 'left');
+    txt('★' + ratScore(r), cx + 8, cy + chh - 6, Math.max(9, Math.round(W * 0.023)),
         '#ffd166', 'left', true);
-    txt('技' + ((r.skills || []).length), cx + cw - 8, cy + chh - 7,
-        Math.max(9, Math.round(W * 0.024)), '#8fb8ff', 'right', true);
-    (function(idx){
+    txt('技' + ((r.skills || []).length), cx + cw - 8, cy + chh - 6,
+        Math.max(9, Math.round(W * 0.023)), '#8fb8ff', 'right', true);
+    (function(pickedRef){
       shopHit(cx, cy, cw, chh, function(){
-        if (FUSE.main === idx) { FUSE.main = -1; }
-        else if (FUSE.sub === idx) { FUSE.sub = -1; }
-        else if (FUSE.main < 0) { FUSE.main = idx; }
-        else if (FUSE.sub < 0) { FUSE.sub = idx; }
-        else { FUSE.main = idx; FUSE.sub = -1; }
+        if (fuseSameRef(FUSE.main, pickedRef)) { FUSE.main = -1; }
+        else if (fuseSameRef(FUSE.sub, pickedRef)) { FUSE.sub = -1; }
+        else if (!fuseResolve(FUSE.main)) { FUSE.main = pickedRef; }
+        else if (!fuseResolve(FUSE.sub)) { FUSE.sub = pickedRef; }
+        else { FUSE.main = pickedRef; FUSE.sub = -1; }
         FUSE.result = null;
         sfx('tap');
       });
-    })(i);
+    })(ref);
   }
 
   /* 预览 */
-  var pv = (FUSE.main >= 0 && FUSE.sub >= 0) ? fusePreview(FUSE.main, FUSE.sub) : null;
-  var py = top + 236;
+  var pv = (maResolved && sbResolved) ? fusePreview(FUSE.main, FUSE.sub) : null;
+  var py = gridY + chh * 2 + 14;
   rr(pad, py, W - pad * 2, pv ? 340 : 154, 14);
   ctx.fillStyle = 'rgba(34,27,48,.9)'; ctx.fill();
   ctx.strokeStyle = 'rgba(232,172,80,.38)'; ctx.lineWidth = 1; ctx.stroke();
@@ -2698,8 +2827,8 @@ function drawFuse(){
   /* 槽位视觉：主鼠 + 副鼠 → 结果（结果槽略大且亮描边） */
   var slotY = py + 36, slotS = 56;
   var cx1 = pad + 54, cx2 = cx1 + 100, cx3 = cx2 + 104;
-  var mainRat2 = FUSE.main >= 0 ? SHOP.rats[FUSE.main] : null;
-  var subRat2 = FUSE.sub >= 0 ? SHOP.rats[FUSE.sub] : null;
+  var mainRat2 = maResolved ? maResolved.rat : null;
+  var subRat2 = sbResolved ? sbResolved.rat : null;
 
   function slot(cx, rat, label, col, big){
     var sw = slotS + (big ? 18 : 12), sh = slotS + (big ? 28 : 24);
