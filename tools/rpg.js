@@ -661,44 +661,20 @@ function activePreviewUnit(){
   return c >= 0 ? colTargetUnit(c) : null;
 }
 
+/* 合击系统：按参与仓鼠数量（1~5 只）区分名称、作用单位范围、附加效果与专属特效
+   - 4消：按本次消除涉及列对应的存活仓鼠计（竖4消=1只精准破甲斩，横4消=多只连携）
+   - 5消及以上：全队存活仓鼠共同参与（随队伍扩张逐步解锁 2/3/4/5 鼠合击） */
 function triggerBigClearCombo(cellCount, colCnt){
   var foes = aliveEnemies();
   if (!foes.length) return;
   var now = performance.now();
   R.comboBeams = R.comboBeams || [];
+
+  var strikers = [];
   if (cellCount >= 5){
-    /* 5 消 / L / T / 大面积：全队合击齐射！带全员金色合击光束 + 敌方连锁爆裂特效 */
-    var units = aliveUnits();
-    for (var i = 0; i < units.length; i++){
-      var u5 = units[i];
-      u5.animStrike = now;
-      var f5 = foes[i % foes.length];
-      if (f5){
-        R.comboBeams.push({
-          t0: now + i * 45, dur: 320,
-          sx: stageXOf(u5, false) + 12, sy: stageYOf(u5, false) - 8,
-          tx: stageXOf(f5, true), ty: stageYOf(f5, true) - 10,
-          col: '#ffd466', wide: true
-        });
-        spawnFx('charge', stageXOf(u5, false), stageYOf(u5, false) - 14, { delay: i * 35, scale: 0.52 });
-      }
-      unitStrike(u5, true);
-    }
-    for (var fi = 0; fi < foes.length; fi++){
-      var fx5 = stageXOf(foes[fi], true), fy5 = stageYOf(foes[fi], true);
-      spawnFx('cleave', fx5, fy5 - 8, { delay: 110 + fi * 70, scale: 0.68 });
-      spawnFx('boom', fx5, fy5 - 6, { delay: 180 + fi * 70, scale: 0.68 });
-    }
-    R.ultAnim = { t0: now, dur: 520, col: '#ffd466', soft: true };
-    R.frenzyUntil = Math.max(R.frenzyUntil || 0, now + 3800);
-    R.comboBanner = { text: '全队合击!', sub: cellCount + '格大消 · 全员齐射', color: '#ffd466', t0: now, dur: 1150 };
-    juice('crit');
-    sfx('combo', { round: 3 });
-    pushLog('全队合击！' + cellCount + '格大消触发全员齐射');
-  } else if (cellCount >= 4){
-    /* 4 消：参与列仓鼠立刻追击一次强化攻击 + 协同光束与斩击火花 */
+    strikers = aliveUnits();
+  } else {
     var seen = {};
-    var strikers = [];
     for (var c = 0; c < 5; c++){
       var cc = colCnt && colCnt[c];
       if (!cc || (cc.energy + cc.armor + cc.parts) <= 0) continue;
@@ -709,29 +685,156 @@ function triggerBigClearCombo(cellCount, colCnt){
       }
     }
     if (!strikers.length){
-      var au = aliveUnits();
-      if (au.length) strikers.push(au[0]);
+      var au0 = aliveUnits();
+      if (au0.length) strikers.push(au0[0]);
     }
-    for (var j = 0; j < strikers.length; j++){
-      var u4 = strikers[j];
-      u4.animStrike = now;
-      var f4 = foes[j % foes.length];
-      if (f4){
-        R.comboBeams.push({
-          t0: now + j * 40, dur: 280,
-          sx: stageXOf(u4, false) + 10, sy: stageYOf(u4, false) - 8,
-          tx: stageXOf(f4, true), ty: stageYOf(f4, true) - 10,
-          col: '#ffbe55', wide: false
-        });
-        spawnFx('slash', stageXOf(f4, true), stageYOf(f4, true) - 8, { delay: 90 + j * 60, scale: 0.64 });
-        spawnFx('crit', stageXOf(f4, true), stageYOf(f4, true) - 12, { delay: 150 + j * 60, scale: 0.52 });
-      }
-      unitStrike(u4, true);
+  }
+  var n = Math.min(5, strikers.length);
+  if (n <= 0) return;
+
+  /* 汇总参与仓鼠的总攻击基数 */
+  var teamPower = 0;
+  for (var si = 0; si < strikers.length; si++){
+    var su = strikers[si];
+    su.animStrike = now;
+    var baseP = (su.act && su.act.dmg) ? su.act.dmg : (su.baseDmg || 8);
+    teamPower += Math.round(baseP * colAtkFactor(su));
+  }
+
+  /* 目标排序：优先血少/前排 */
+  var sortedFoes = foes.slice().sort(function(a, b){ return a.hp - b.hp; });
+
+  if (n === 1){
+    /* 1 只：单鼠破甲斩 — 锁定 1 个血最少敌方，无视护盾 ×1.35 精准斩杀 */
+    var u1 = strikers[0], t1 = sortedFoes[0];
+    var dmg1 = Math.max(10, Math.round(teamPower * 1.35));
+    R.comboBeams.push({
+      t0: now, dur: 260,
+      sx: stageXOf(u1, false) + 10, sy: stageYOf(u1, false) - 8,
+      tx: stageXOf(t1, true), ty: stageYOf(t1, true) - 10,
+      col: '#ff9e58', wide: false
+    });
+    spawnFx('cleave', stageXOf(t1, true), stageYOf(t1, true) - 6, { delay: 70, scale: 0.70 });
+    spawnFx('crit', stageXOf(t1, true), stageYOf(t1, true) - 14, { delay: 140, scale: 0.58 });
+    hurtFoe(t1, dmg1, true, u1, 'phys');
+    R.comboBanner = { text: '单鼠破甲斩!', sub: '锁定单体 · 破甲重击 ' + dmg1, color: '#ffad66', t0: now, dur: 950 };
+    juice('hitBig'); sfx('combo', { round: 2 });
+    pushLog('单鼠破甲斩！精准破甲重击 ' + t1.name);
+
+  } else if (n === 2){
+    /* 2 只：双鼠夹击 — 打击前排最多 2 个敌人并减速 1.5s，参与双鼠各套 +12 护盾 */
+    var tgts2 = sortedFoes.slice(0, 2);
+    var dmg2 = Math.max(10, Math.round(teamPower * 0.72));
+    for (var i2 = 0; i2 < strikers.length; i2++){
+      var u2 = strikers[i2], f2 = tgts2[i2 % tgts2.length];
+      shieldGive(u2, 12);
+      spawnFx('shield', stageXOf(u2, false), stageYOf(u2, false), { delay: i2 * 40, scale: 0.68 });
+      R.comboBeams.push({
+        t0: now + i2 * 40, dur: 280,
+        sx: stageXOf(u2, false) + 10, sy: stageYOf(u2, false) - 8,
+        tx: stageXOf(f2, true), ty: stageYOf(f2, true) - 10,
+        col: '#ffbe55', wide: false
+      });
     }
-    R.comboBanner = { text: '协同合击!', sub: '4消追加强化突袭', color: '#ffbe55', t0: now, dur: 950 };
-    juice('hitBig');
-    sfx('combo', { round: 2 });
-    pushLog('协同合击！4消追加强化攻击');
+    for (var j2 = 0; j2 < tgts2.length; j2++){
+      var ft2 = tgts2[j2];
+      ft2.slowPct = Math.max(ft2.slowPct || 0, 0.25);
+      ft2.slowUntil = Math.max(ft2.slowUntil || 0, now + 1800);
+      spawnFx('slash', stageXOf(ft2, true), stageYOf(ft2, true) - 8, { delay: 90 + j2 * 60, scale: 0.66 });
+      hurtFoe(ft2, dmg2, false, strikers[0], 'phys');
+    }
+    R.comboBanner = { text: '双鼠夹击!', sub: '打击2敌减速 · 双鼠+12盾', color: '#ffbe55', t0: now, dur: 1000 };
+    juice('hitBig'); sfx('combo', { round: 2 });
+    pushLog('双鼠夹击！命中 ' + tgts2.length + ' 敌减速并护盾');
+
+  } else if (n === 3){
+    /* 3 只：三鼠连携阵 — 连锁轰击最多 3 敌附带灼烧，参与三鼠立刻 +25 技能能量 */
+    var tgts3 = sortedFoes.slice(0, 3);
+    var dmg3 = Math.max(12, Math.round(teamPower * 0.62));
+    for (var i3 = 0; i3 < strikers.length; i3++){
+      var u3 = strikers[i3], f3 = tgts3[i3 % tgts3.length];
+      skillEngGive(u3, 25);
+      spawnFx('charge', stageXOf(u3, false), stageYOf(u3, false) - 14, { delay: i3 * 35, scale: 0.55 });
+      R.comboBeams.push({
+        t0: now + i3 * 45, dur: 300,
+        sx: stageXOf(u3, false) + 12, sy: stageYOf(u3, false) - 8,
+        tx: stageXOf(f3, true), ty: stageYOf(f3, true) - 10,
+        col: '#ffd466', wide: false
+      });
+    }
+    spawnFx('chain', stageXOf(strikers[0], false) + 12, stageYOf(strikers[0], false) - 14, { flip: false, scale: 0.78 });
+    for (var j3 = 0; j3 < tgts3.length; j3++){
+      var ft3 = tgts3[j3];
+      if (typeof applySkillBurn === 'function') applySkillBurn(ft3, 4, 3000, now);
+      spawnFx('zap', stageXOf(ft3, true), stageYOf(ft3, true) - 8, { delay: 80 + j3 * 75, scale: 0.66 });
+      hurtFoe(ft3, dmg3, false, strikers[0], 'mag');
+    }
+    R.comboBanner = { text: '三鼠连携阵!', sub: '连锁3敌灼烧 · 技+25', color: '#ffd466', t0: now, dur: 1050 };
+    juice('crit'); sfx('combo', { round: 2 });
+    pushLog('三鼠连携阵！连锁雷火轰击 ' + tgts3.length + ' 敌');
+
+  } else if (n === 4){
+    /* 4 只：四鼠轰炸阵 — 全场所有敌人震地击退 + 减速 2s，全队 4 秒攻击 +25% */
+    var dmg4 = Math.max(14, Math.round(teamPower * 0.58));
+    var allies4 = aliveUnits();
+    for (var a4 = 0; a4 < allies4.length; a4++){
+      allies4[a4].colAtkMul = Math.max(allies4[a4].colAtkMul || 1, 1.25);
+      allies4[a4].colAtkUntil = Math.max(allies4[a4].colAtkUntil || 0, now + 4000);
+    }
+    for (var i4 = 0; i4 < strikers.length; i4++){
+      var u4 = strikers[i4], f4 = sortedFoes[i4 % sortedFoes.length];
+      R.comboBeams.push({
+        t0: now + i4 * 40, dur: 320,
+        sx: stageXOf(u4, false) + 12, sy: stageYOf(u4, false) - 8,
+        tx: stageXOf(f4, true), ty: stageYOf(f4, true) - 10,
+        col: '#ffd466', wide: true
+      });
+    }
+    for (var j4 = 0; j4 < sortedFoes.length; j4++){
+      var ft4 = sortedFoes[j4];
+      ft4.slowPct = Math.max(ft4.slowPct || 0, 0.30);
+      ft4.slowUntil = Math.max(ft4.slowUntil || 0, now + 2200);
+      ft4.x = clamp(ft4.x + 12, floorRect().left + 12, floorRect().right - 12);
+      spawnFx('slam', stageXOf(ft4, true), stageYOf(ft4, true) + 4, { delay: 80 + j4 * 65, scale: 0.48 });
+      spawnFx('boom', stageXOf(ft4, true), stageYOf(ft4, true) - 8, { delay: 140 + j4 * 65, scale: 0.62 });
+      hurtFoe(ft4, dmg4, false, strikers[0], 'phys');
+    }
+    R.ultAnim = { t0: now, dur: 460, col: '#ffd466', soft: true };
+    R.comboBanner = { text: '四鼠轰炸阵!', sub: '全场震退减速 · 全队攻+25%', color: '#ffd466', t0: now, dur: 1100 };
+    juice('crit'); sfx('combo', { round: 3 });
+    pushLog('四鼠轰炸阵！全场震地击退并强化全队攻击');
+
+  } else {
+    /* 5 只（满编）：五鼠终极合击 — 全场敌方穿透毁灭重击 + 全队回血15% / +20护盾 / 狂热4.5秒 */
+    var dmg5 = Math.max(18, Math.round(teamPower * 0.68));
+    var allies5 = aliveUnits();
+    for (var a5 = 0; a5 < allies5.length; a5++){
+      var au5 = allies5[a5];
+      var heal5 = Math.max(8, Math.round(au5.hpMax * 0.15));
+      au5.hp = Math.min(au5.hpMax, au5.hp + heal5);
+      shieldGive(au5, 20);
+      spawnFx('blessing', stageXOf(au5, false), stageYOf(au5, false), { delay: a5 * 35, scale: 0.66 });
+      var f5 = sortedFoes[a5 % sortedFoes.length];
+      R.comboBeams.push({
+        t0: now + a5 * 40, dur: 350,
+        sx: stageXOf(au5, false) + 12, sy: stageYOf(au5, false) - 8,
+        tx: stageXOf(f5, true), ty: stageYOf(f5, true) - 10,
+        col: '#ffe27a', wide: true
+      });
+    }
+    for (var j5 = 0; j5 < sortedFoes.length; j5++){
+      var ft5 = sortedFoes[j5];
+      var fx5 = stageXOf(ft5, true), fy5 = stageYOf(ft5, true);
+      spawnFx('cleave', fx5, fy5 - 8, { delay: 90 + j5 * 65, scale: 0.70 });
+      spawnFx('boom', fx5, fy5 - 6, { delay: 160 + j5 * 65, scale: 0.72 });
+      spawnFx('zap', fx5, fy5 - 10, { delay: 210 + j5 * 65, scale: 0.64 });
+      hurtFoe(ft5, dmg5, true, strikers[0], 'phys');
+    }
+    R.ultAnim = { t0: now, dur: 640, col: '#ffd466', soft: false };
+    R.frenzyUntil = Math.max(R.frenzyUntil || 0, now + 4500);
+    R.comboBanner = { text: '五鼠终极合击!', sub: '全屏穿透毁灭 · 全队回血护盾狂热', color: '#ffe680', t0: now, dur: 1250 };
+    juice('crit'); sfx('combo', { round: 3 });
+    pushLog('五鼠终极合击！全屏穿透重击并全面强化全队');
   }
 }
 
@@ -4258,11 +4361,13 @@ function drawFrenzyAndComboHud(now){
     var cx = W / 2, cy = L.giftY + 60 - slideY;
     ctx.save();
     ctx.globalAlpha = alpha;
-    var bw = 186, bh = 26;
+    var lineTxt = cb.sub ? (cb.text + ' · ' + cb.sub) : cb.text;
+    ctx.font = '700 10.5px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+    var bw = Math.min(W - L.pad * 2 - 16, Math.max(176, Math.round(ctx.measureText(lineTxt).width + 26)));
+    var bh = 26;
     rr(cx - bw / 2, cy - bh / 2, bw, bh, 13);
     ctx.fillStyle = 'rgba(28,19,38,0.92)'; ctx.fill();
     ctx.lineWidth = 1.6; ctx.strokeStyle = cb.color || '#ffd466'; ctx.stroke();
-    var lineTxt = cb.sub ? (cb.text + ' · ' + cb.sub) : cb.text;
     txt(lineTxt, cx, cy + 4, 10.5, cb.color || '#ffd466', 'center', true);
     ctx.restore();
   }
