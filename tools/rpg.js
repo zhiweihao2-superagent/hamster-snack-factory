@@ -4582,94 +4582,81 @@ function drawBoardLinkOverlay(now){
   }
 }
 
-/* ---------- 职业羁绊合击专属像素演出动画（结合仓库 art/fx/ 像素序列帧 + 3px 阶梯像素绘制） ---------- */
+/* ---------- 职业羁绊合击演出（纯 art/fx/ 手绘像素帧动画多层编排 + 英雄残影 + 像素火星） ---------- */
 function drawComboScene(now){
   var cs = R.comboScene;
   if (!cs || !L) return;
   var age = now - cs.t0;
   if (age >= cs.dur){ R.comboScene = null; return; }
   var p = age / cs.dur;
-  var fade = p > 0.74 ? Math.max(0, (1 - p) / 0.26) : 1;
+  var fade = p > 0.76 ? Math.max(0, (1 - p) / 0.24) : 1;
   var ux = L.pad, uy = L.giftY, uw = W - L.pad * 2, uh = L.giftH;
-  var cx = ux + uw * 0.54, cy = uy + uh * 0.56;
+  var cx = ux + uw * 0.56, cy = uy + uh * 0.56;
   var us = cs.units || [];
-  var P = 3; /* 统一 3px 复古像素颗粒 */
 
-  var snap = function(v){ return Math.round(v / P) * P; };
-  var pxRect = function(x, y, w, h, col){
-    ctx.fillStyle = col;
-    ctx.fillRect(snap(x), snap(y), Math.max(P, snap(w)), Math.max(P, snap(h)));
-  };
-  /* 阶梯像素直线（纯方块步进，无平滑抗锯齿） */
-  var pxLine = function(x0, y0, x1, y1, thickBlocks, col){
-    var dx = x1 - x0, dy = y1 - y0;
-    var dist = Math.hypot(dx, dy);
-    var steps = Math.max(1, Math.ceil(dist / P));
-    var sz = Math.max(1, thickBlocks) * P;
-    var half = Math.floor(sz / 2);
-    ctx.fillStyle = col;
-    for (var i = 0; i <= steps; i++){
-      var t = i / steps;
-      var px = snap(x0 + dx * t) - half;
-      var py = snap(y0 + dy * t) - half;
-      ctx.fillRect(px, py, sz, sz);
-    }
-  };
-  /* 阶梯像素椭圆/圆弧 */
-  var pxRing = function(mx, my, rx, ry, col, thickBlocks, a0, a1){
-    var start = (a0 !== undefined) ? a0 : 0;
-    var end = (a1 !== undefined) ? a1 : Math.PI * 2;
-    var steps = Math.max(16, Math.ceil(Math.max(rx, ry) * Math.abs(end - start) / P));
-    var sz = Math.max(1, thickBlocks) * P;
-    var half = Math.floor(sz / 2);
-    ctx.fillStyle = col;
-    for (var i = 0; i <= steps; i++){
-      var a = start + (end - start) * (i / steps);
-      ctx.fillRect(snap(mx + Math.cos(a) * rx) - half, snap(my + Math.sin(a) * ry) - half, sz, sz);
-    }
-  };
-  /* 16-bit 像素十字星闪 */
-  var pxStar = function(mx, my, rad, col, coreCol){
-    var r = Math.max(P * 2, snap(rad));
-    var sx = snap(mx), sy = snap(my);
-    ctx.fillStyle = col;
-    ctx.fillRect(sx - r, sy - P, r * 2 + P, P * 2);
-    ctx.fillRect(sx - P, sy - r, P * 2, r * 2 + P);
-    var d = Math.max(P, snap(r * 0.45));
-    ctx.fillRect(sx - d, sy - d, d * 2 + P, d * 2 + P);
-    if (coreCol){
-      ctx.fillStyle = coreCol;
-      ctx.fillRect(sx - P, sy - P, P * 2, P * 2);
-    }
-  };
-  /* 播放仓库 art/fx/ 里的 pixelfx 像素动画帧 */
-  var pxFx = function(id, px, py, frac, sc, rot, flipX, alpha){
+  /* 播放仓库 art/fx/ 手绘像素图集帧（支持旋转/镜像/缩放/叠加混合） */
+  var fx = function(id, px, py, frac, sc, rot, flipX, alpha, blend){
     var m = fxMeta(id), img = fxAtlas(id);
     if (!m || !img) return;
-    var fi = Math.min(m.frames - 1, Math.max(0, Math.floor(frac * m.frames)));
+    var f = clamp(frac, 0, 0.999);
+    var fi = Math.floor(f * m.frames);
     var fw = m.frameSize[0], fh = m.frameSize[1];
     var sx = (fi % m.cols) * fw, sy = Math.floor(fi / m.cols) * fh;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
+    if (blend) ctx.globalCompositeOperation = blend;
     ctx.globalAlpha = (alpha !== undefined ? alpha : 1) * fade;
-    ctx.translate(snap(px), snap(py));
+    ctx.translate(Math.round(px), Math.round(py));
     if (rot) ctx.rotate(rot);
     if (flipX) ctx.scale(-1, 1);
     ctx.drawImage(img, sx, sy, fw, fh, -m.pivot[0] * sc, -m.pivot[1] * sc, fw * sc, fh * sc);
     ctx.restore();
   };
-  /* 绘制出镜像素仓鼠本体 */
-  var drawSpr = function(u, px, py, sz, alpha, flipX){
+  /* 绘制像素仓鼠本体（可带冲刺残影） */
+  var spr = function(u, px, py, sz, alpha, flipX){
     if (!u || typeof unitArtImg !== 'function') return;
     var art = unitArtImg(unitArtKey(u), false, u, now);
     if (!art || !art.complete || art.naturalWidth <= 0) return;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    ctx.globalAlpha = alpha;
-    ctx.translate(snap(px), snap(py));
+    ctx.globalAlpha = alpha * fade;
+    ctx.translate(Math.round(px), Math.round(py));
     if (flipX) ctx.scale(-1, 1);
     ctx.drawImage(art, -sz / 2, -sz / 2, sz, sz);
     ctx.restore();
+  };
+  /* 飞散像素火星粒子（2~3px 细腻碎星，衬托手绘特效） */
+  var sparks = function(mx, my, count, spread, col1, col2, seed){
+    ctx.save();
+    for (var i = 0; i < count; i++){
+      var a = (i / count) * Math.PI * 2 + seed * 1.7 + (i % 3) * 0.25;
+      var spd = 0.45 + ((i * 37) % 10) / 14;
+      var dist = spread * Math.pow(p, 0.72) * spd;
+      var sx = Math.round((mx + Math.cos(a) * dist) / 2) * 2;
+      var sy = Math.round((my + Math.sin(a) * dist * 0.72 - p * 16) / 2) * 2;
+      var sz = (i % 3 === 0) ? 4 : 2;
+      ctx.globalAlpha = Math.max(0, (1 - p * 0.85)) * fade;
+      ctx.fillStyle = (i % 2 === 0) ? col1 : col2;
+      ctx.fillRect(sx, sy, sz, sz);
+    }
+    ctx.restore();
+  };
+  /* 动漫风暗幕 + 细微水平速度线 */
+  var cutInBg = function(rgba, lineCol){
+    ctx.fillStyle = rgba;
+    ctx.fillRect(ux, uy, uw, uh);
+    if (lineCol){
+      ctx.save();
+      ctx.globalAlpha = 0.22 * fade;
+      ctx.fillStyle = lineCol;
+      for (var li = 0; li < 7; li++){
+        var ly = uy + 58 + li * 36 + ((li * 13) % 9);
+        var lw = 48 + ((li * 29) % 70);
+        var lx = ux + ((now * 0.55 + li * 83) % (uw + lw)) - lw;
+        ctx.fillRect(Math.round(lx), Math.round(ly), lw, 2);
+      }
+      ctx.restore();
+    }
   };
 
   ctx.save();
@@ -4679,304 +4666,260 @@ function drawComboScene(now){
   ctx.clip();
 
   if (cs.kind === 'cross'){
-    /* 近战+近战：十字裂空斩 — 双鼠左上/右上对向像素合斩 + cleave/crit 像素斩爆 */
-    var dash = Math.min(1, p * 1.9);
+    /* 1. 近战+近战 · 十字裂空斩：双鼠对角冲锋残影 + 两道巨型手绘 cleave/slash 弧光交叉斩爆 */
+    cutInBg('rgba(16,10,24,' + (0.36 * fade).toFixed(2) + ')', '#ffd466');
+    var dash = clamp(p * 1.85, 0, 1);
     var ease = 1 - Math.pow(1 - dash, 3);
-    var ax0 = ux + 20, ay0 = uy + 56, ax1 = ux + uw - 24, ay1 = uy + uh - 54;
-    var bx0 = ux + uw - 20, by0 = uy + 56, bx1 = ux + 24, by1 = uy + uh - 54;
+    var ax0 = ux + 32, ay0 = uy + 74, ax1 = ux + uw - 38, ay1 = uy + uh - 68;
+    var bx0 = ux + uw - 32, by0 = uy + 74, bx1 = ux + 38, by1 = uy + uh - 68;
     var curAx = ax0 + (ax1 - ax0) * ease, curAy = ay0 + (ay1 - ay0) * ease;
     var curBx = bx0 + (bx1 - bx0) * ease, curBy = by0 + (by1 - by0) * ease;
+    var mx = (ax0 + ax1) / 2, my = (ay0 + ay1) / 2;
 
-    ctx.fillStyle = 'rgba(14,10,24,' + (0.30 * fade).toFixed(2) + ')';
-    ctx.fillRect(ux, uy, uw, uh);
-
-    ctx.globalAlpha = fade;
-    /* 阶梯像素外缘 + 炽金主刃 + 亮白刃芯 */
-    pxLine(ax0, ay0, curAx, curAy, 5, '#b84a18');
-    pxLine(ax0, ay0, curAx, curAy, 3, '#ffbe55');
-    pxLine(ax0, ay0, curAx, curAy, 1, '#fffbe8');
-    pxLine(bx0, by0, curBx, curBy, 5, '#b84a18');
-    pxLine(bx0, by0, curBx, curBy, 3, '#ffd966');
-    pxLine(bx0, by0, curBx, curBy, 1, '#fffbe8');
-
-    /* 仓库 pixelfx：交叉中心重斩 + 暴击爆裂 */
-    var midX = (ax0 + ax1) / 2, midY = (ay0 + ay1) / 2;
-    if (p > 0.18){
-      pxFx('cleave', midX, midY + 18, clamp((p - 0.18) / 0.65, 0, 1), 1.05, 0.35, false, 0.95);
-      pxFx('cleave', midX, midY + 18, clamp((p - 0.22) / 0.65, 0, 1), 1.05, -0.35, true, 0.95);
-      pxFx('crit', midX, midY + 14, clamp((p - 0.24) / 0.6, 0, 1), 0.95, 0, false, 1);
+    /* 冲刺残影（每只 3 层递减透明度） */
+    for (var g = 3; g >= 1; g--){
+      var ge = Math.max(0, ease - g * 0.13);
+      spr(us[0], ax0 + (ax1 - ax0) * ge, ay0 + (ay1 - ay0) * ge, 50, 0.22 * (4 - g), false);
+      spr(us[1] || us[0], bx0 + (bx1 - bx0) * ge, by0 + (by1 - by0) * ge, 50, 0.22 * (4 - g), true);
     }
-    drawSpr(us[0], curAx, curAy, 52, 0.94 * fade, false);
-    drawSpr(us[1] || us[0], curBx, curBy, 52, 0.94 * fade, true);
-    if (p > 0.22) pxStar(midX, midY, 20 * fade, '#ffd966', '#ffffff');
+    /* 两道巨型手绘像素重斩弧光交叉成「×」（放慢播放速率让最亮刀光峰值完整停留在画面中） */
+    fx('cleave', mx, my + 24, clamp(p * 0.82, 0, 1), 1.85, 0.45, false, 1, 'lighter');
+    fx('cleave', mx, my + 24, clamp(p * 0.82, 0, 1), 1.85, -0.45, true, 1, 'lighter');
+    fx('slash', mx - 14, my + 16, clamp(p * 0.95, 0, 1), 1.65, 0.42, false, 1, 'lighter');
+    fx('slash', mx + 14, my + 16, clamp(p * 0.95, 0, 1), 1.65, -0.42, true, 1, 'lighter');
+    fx('crit', mx, my + 20, clamp((p - 0.08) * 1.05, 0, 1), 1.45, 0, false, 1, 'lighter');
+    fx('zap', mx, my + 18, clamp((p - 0.06) * 1.1, 0, 1), 1.25, 0, false, 0.9, 'lighter');
+    sparks(mx, my, 22, 105, '#ffe680', '#ff8a4c', 1);
+    spr(us[0], curAx, curAy, 54, 1, false);
+    spr(us[1] || us[0], curBx, curBy, 54, 1, true);
 
   } else if (cs.kind === 'shield_snipe'){
-    /* 盾+射：盾墙狙击 — 仓库 shield 像素护盾 + 阶梯像素盾弧 + lance/crit 像素贯穿激光 */
-    var wallX = ux + uw * 0.42, wallY = uy + uh * 0.56;
-    var beamP = clamp((p - 0.14) / 0.34, 0, 1);
-    var beamEase = 1 - Math.pow(1 - beamP, 3);
-    ctx.fillStyle = 'rgba(10,16,30,' + (0.28 * fade).toFixed(2) + ')';
-    ctx.fillRect(ux, uy, uw, uh);
+    /* 2. 盾+射 · 盾墙狙击：巨型手绘圣盾 + 蓄能法环 + 多重光矛/雷链穿透增幅轰击 */
+    cutInBg('rgba(10,16,32,' + (0.36 * fade).toFixed(2) + ')', '#7de0ff');
+    var wx = ux + uw * 0.42, wy = uy + uh * 0.56;
+    var bp = clamp((p - 0.10) / 0.42, 0, 1);
+    var be = 1 - Math.pow(1 - bp, 2);
 
-    ctx.globalAlpha = fade;
-    pxRing(wallX - 22, wallY, 56, 56, '#ffd466', 2, -0.92, 0.92);
-    pxRing(wallX - 16, wallY, 62, 62, '#7de0ff', 1, -0.82, 0.82);
-    pxFx('shield', wallX + 12, wallY + 22, clamp(p * 1.1, 0, 1), 1.35, 0, false, 0.95);
+    fx('charge', ux + uw * 0.20, wy + 22, (p * 1.8) % 1, 1.1, 0, false, 0.9, 'lighter');
+    fx('shield', wx + 8, wy + 28, clamp(p * 1.1, 0, 1), 2.0, 0, false, 1, 'lighter');
+    spr(us[0], wx + 4, wy + 2, 52, 1, false);
+    spr(us[1] || us[0], ux + uw * 0.16, wy + 2, 50, 1, false);
 
-    drawSpr(us[0], wallX + 10, wallY + 4, 48, 0.95 * fade, false);
-    drawSpr(us[1] || us[0], ux + uw * 0.16, wallY + 2, 46, 0.95 * fade, false);
-
-    if (beamP > 0){
-      var sx0 = ux + uw * 0.22, sxEnd = sx0 + (ux + uw - 8 - sx0) * beamEase;
-      /* 阶梯像素粗激光束（穿过盾墙后增幅变粗） */
-      pxRect(wallX + 24, wallY - 9, sxEnd - (wallX + 24), 18, '#ff5c44');
-      pxRect(sx0, wallY - 5, sxEnd - sx0, 10, '#7de0ff');
-      pxRect(sx0, wallY - 2, sxEnd - sx0, 4, '#ffffff');
-      /* 仓库 pixelfx：冰枪光矛 + 盾面增幅暴击 */
-      pxFx('lance', sxEnd - 12, wallY, (p * 2.2) % 1, 1.15, 0, false, 0.95);
-      pxFx('crit', wallX + 34, wallY + 12, clamp((p - 0.16) / 0.6, 0, 1), 0.88, 0, false, 0.95);
-      pxStar(wallX + 32, wallY, 16 * fade, '#ffd466', '#ffffff');
+    if (bp > 0){
+      var lx0 = ux + uw * 0.24, lx1 = ux + uw - 18;
+      var curX = lx0 + (lx1 - lx0) * be;
+      fx('chain', wx + 10, wy + 24, clamp((p - 0.10) * 1.25, 0, 1), 1.25, 0, false, 0.95, 'lighter');
+      fx('lance', curX, wy, (p * 2.4) % 1, 1.55, 0, false, 1, 'lighter');
+      fx('lance', curX - 42, wy - 8, (p * 2.4 + 0.3) % 1, 1.15, 0, false, 0.85, 'lighter');
+      fx('lance', curX - 42, wy + 8, (p * 2.4 + 0.6) % 1, 1.15, 0, false, 0.85, 'lighter');
+      fx('crit', wx + 28, wy + 18, clamp((p - 0.14) * 1.4, 0, 1), 1.15, 0, false, 1, 'lighter');
+      if (bp > 0.55) fx('boom', lx1 - 24, wy + 14, clamp((bp - 0.55) / 0.45, 0, 1), 1.05, 0, false, 0.95, 'lighter');
+      sparks(wx + 28, wy, 14, 72, '#7de0ff', '#fff6b8', 2);
     }
 
   } else if (cs.kind === 'lava_slam'){
-    /* 盾+法：熔岩震地 — fireball 裹身砸地 + 仓库 slam 震地 + boom 爆裂 + 像素熔岩环与火柱 */
-    var dropP = clamp(p / 0.34, 0, 1);
-    var dropEase = dropP * dropP;
-    var impactP = clamp((p - 0.30) / 0.70, 0, 1);
-    var lx = ux + uw * 0.56, ly0 = uy + 24, ly1 = uy + uh * 0.62;
-    var curY = ly0 + (ly1 - ly0) * dropEase;
+    /* 3. 盾+法 · 熔岩震地：火球裹身坠击 + 巨型手绘 ground-slam 震地 + 三连火焰爆裂 */
+    cutInBg('rgba(28,10,8,' + (0.38 * fade).toFixed(2) + ')', '#ff8a4c');
+    var dropP = clamp(p / 0.28, 0, 1);
+    var impP = clamp((p - 0.24) / 0.76, 0, 1);
+    var lx = ux + uw * 0.58, ly0 = uy + 34, ly1 = uy + uh * 0.62;
+    var curY = ly0 + (ly1 - ly0) * (dropP * dropP);
 
-    ctx.fillStyle = 'rgba(28,10,8,' + (0.30 * fade).toFixed(2) + ')';
-    ctx.fillRect(ux, uy, uw, uh);
-
-    drawSpr(us[1] || us[0], ux + uw * 0.18, uy + uh * 0.60, 46, 0.92 * fade, false);
+    spr(us[1] || us[0], ux + uw * 0.18, uy + uh * 0.60, 48, 0.95, false);
+    fx('charge', ux + uw * 0.18, uy + uh * 0.60 + 22, (p * 2) % 1, 1.0, 0, false, 0.85, 'lighter');
     if (dropP < 1){
-      ctx.globalAlpha = fade;
-      pxLine(ux + uw * 0.22, uy + uh * 0.56, lx, curY, 2, '#ff7b3b');
-      pxFx('fireball', lx, curY, (p * 3) % 1, 0.95, Math.PI / 2, false, 0.95);
+      fx('fireball', lx, curY, (p * 3) % 1, 1.45, Math.PI / 2, false, 1, 'lighter');
     }
-    drawSpr(us[0], lx, curY, 52, 0.95 * fade, false);
+    spr(us[0], lx, curY, 54, 1, false);
 
-    if (impactP > 0){
-      ctx.globalAlpha = fade;
-      pxRing(lx, ly1 + 10, 26 + impactP * 108, (26 + impactP * 108) * 0.34, '#ff6a2b', 2);
-      pxRing(lx, ly1 + 10, 48 + impactP * 92, (48 + impactP * 92) * 0.34, '#ffd466', 1);
-      /* 3 道像素阶梯火柱（分三段纯色像素块） */
-      var pH = Math.sin(Math.min(1, impactP * 1.35) * Math.PI) * 84;
-      if (pH > P * 2){
-        for (var fi = -1; fi <= 1; fi++){
-          var px2 = lx + fi * 48;
-          pxRect(px2 - 9, ly1 - pH, 18, pH + 9, '#d9481e');
-          pxRect(px2 - 6, ly1 - pH * 0.85, 12, pH * 0.85 + 6, '#ff8e3c');
-          pxRect(px2 - 3, ly1 - pH * 0.60, 6, pH * 0.60 + 3, '#fff099');
-        }
-      }
-      /* 仓库 pixelfx：重击震地 + 火焰爆裂 */
-      pxFx('slam', lx, ly1 + 20, impactP, 0.92, 0, false, 0.95);
-      pxFx('boom', lx, ly1 - 4, clamp(impactP * 1.2, 0, 1), 0.95, 0, false, 0.92);
+    if (impP > 0){
+      fx('slam', lx, ly1 + 36, impP, 1.45, 0, false, 1);
+      fx('boom', lx, ly1 + 6, clamp(impP * 1.25, 0, 1), 1.35, 0, false, 0.96, 'lighter');
+      fx('boom', lx - 56, ly1 + 14, clamp((impP - 0.08) * 1.3, 0, 1), 0.95, 0, false, 0.9, 'lighter');
+      fx('boom', lx + 56, ly1 + 14, clamp((impP - 0.12) * 1.3, 0, 1), 0.95, 0, false, 0.9, 'lighter');
+      fx('fireball', lx - 24 - impP * 75, ly1 - impP * 38, (p * 3) % 1, 0.85, -2.5, false, 0.9, 'lighter');
+      fx('fireball', lx + 24 + impP * 75, ly1 - impP * 38, (p * 3 + 0.4) % 1, 0.85, -0.6, false, 0.9, 'lighter');
+      sparks(lx, ly1, 22, 105, '#ff6a2b', '#ffe680', 3);
     }
 
   } else if (cs.kind === 'barrage_slash'){
-    /* 刃+射：弹幕追击斩 — 仓库 arrow 像素弹雨 + 阶梯像素青金 Z 字斩 + slash 像素双斩 */
-    ctx.fillStyle = 'rgba(10,18,24,' + (0.26 * fade).toFixed(2) + ')';
-    ctx.fillRect(ux, uy, uw, uh);
+    /* 4. 刃+射 · 弹幕追击斩：7道手绘箭矢/光矛弹雨 + 三连错位手绘 slash/cleave 疾风瞬斩 */
+    cutInBg('rgba(10,18,28,' + (0.34 * fade).toFixed(2) + ')', '#6ef2d6');
     var ox = ux + uw * 0.16, oy = uy + uh * 0.58;
-    drawSpr(us[1] || us[0], ox, oy, 46, 0.92 * fade, false);
+    spr(us[1] || us[0], ox, oy, 48, 1, false);
+    fx('haste', ox + 12, oy + 12, (p * 2.2) % 1, 1.0, 0, false, 0.85, 'lighter');
 
-    ctx.globalAlpha = fade;
-    for (var bi = 0; bi < 5; bi++){
-      var angB = -0.28 + bi * 0.14;
-      var bp = clamp((p - bi * 0.04) / 0.45, 0, 1);
-      if (bp <= 0) continue;
-      var distB = 26 + bp * (uw * 0.66);
-      pxFx('arrow', ox + Math.cos(angB) * distB, oy + Math.sin(angB) * distB, (p * 3) % 1, 0.85, angB, false, 0.95);
+    for (var bi = 0; bi < 6; bi++){
+      var angB = -0.32 + bi * 0.13;
+      var bp2 = clamp((p - bi * 0.04) / 0.48, 0, 1);
+      if (bp2 <= 0) continue;
+      var dB = 28 + bp2 * (uw * 0.68);
+      fx(bi % 2 === 0 ? 'arrow' : 'lance', ox + Math.cos(angB) * dB, oy + Math.sin(angB) * dB, (p * 3) % 1, bi % 2 === 0 ? 1.15 : 0.82, angB, false, 0.95, 'lighter');
     }
 
-    var zPts = [
-      [ux + uw * 0.36, uy + uh * 0.32],
-      [ux + uw * 0.86, uy + uh * 0.34],
-      [ux + uw * 0.40, uy + uh * 0.72],
-      [ux + uw * 0.88, uy + uh * 0.72]
+    var hits = [
+      [ux + uw * 0.54, uy + uh * 0.42, 0.08, false, 0.2],
+      [ux + uw * 0.74, uy + uh * 0.58, 0.22, true, -0.25],
+      [ux + uw * 0.64, uy + uh * 0.70, 0.36, false, 0.15]
     ];
-    var zProg = clamp((p - 0.10) / 0.52, 0, 1) * 3;
-    var bxCur = zPts[0][0], byCur = zPts[0][1];
-    for (var zi = 0; zi < 3; zi++){
-      var seg = clamp(zProg - zi, 0, 1);
-      if (seg <= 0) break;
-      var sx1 = zPts[zi][0], sy1 = zPts[zi][1];
-      var sx2 = sx1 + (zPts[zi + 1][0] - sx1) * seg;
-      var sy2 = sy1 + (zPts[zi + 1][1] - sy1) * seg;
-      bxCur = sx2; byCur = sy2;
-      pxLine(sx1, sy1, sx2, sy2, 4, '#189e8c');
-      pxLine(sx1, sy1, sx2, sy2, 2, '#5cf7dc');
-      pxLine(sx1, sy1, sx2, sy2, 1, '#ffffff');
-      if (seg > 0.75) pxFx('slash', zPts[zi + 1][0], zPts[zi + 1][1] + 10, clamp((zProg - zi - 0.75) * 1.4, 0, 1), 0.78, 0, zi === 1, 0.92);
+    var bxCur = hits[0][0], byCur = hits[0][1];
+    for (var hi = 0; hi < hits.length; hi++){
+      var hp = clamp((p - hits[hi][2]) / 0.46, 0, 1);
+      if (hp <= 0) continue;
+      bxCur = hits[hi][0]; byCur = hits[hi][1];
+      fx('slash', bxCur, byCur + 14, hp, 1.35, hits[hi][4], hits[hi][3], 1, 'lighter');
+      fx('crit', bxCur, byCur + 10, clamp(hp * 1.2, 0, 1), 0.95, 0, false, 0.92, 'lighter');
+      spr(us[0], bxCur - (hits[hi][3] ? -24 : 24), byCur, 46, 0.32, hits[hi][3]);
     }
-    drawSpr(us[0], bxCur, byCur, 48, 0.95 * fade, false);
+    spr(us[0], bxCur, byCur, 52, 1, false);
+    sparks(ux + uw * 0.66, uy + uh * 0.56, 16, 86, '#6ef2d6', '#ffffff', 4);
 
   } else if (cs.kind === 'flame_vortex'){
-    /* 刃+法：炎刃龙卷 — 阶梯像素火焰螺旋环 + 仓库 fireball/haste/boom 像素龙卷横扫 */
-    var sweepP = clamp(p / 0.74, 0, 1);
-    var vx = ux + uw * (0.24 + sweepP * 0.62);
-    var vy = uy + uh * 0.56;
-    ctx.fillStyle = 'rgba(26,10,12,' + (0.28 * fade).toFixed(2) + ')';
-    ctx.fillRect(ux, uy, uw, uh);
-    drawSpr(us[1] || us[0], ux + uw * 0.16, uy + uh * 0.62, 46, 0.92 * fade, false);
+    /* 5. 刃+法 · 炎刃龙卷：巨型 haste 飓风 + 4 颗环绕 fireball + cleave 烈焰斩波横扫 */
+    cutInBg('rgba(28,10,12,' + (0.36 * fade).toFixed(2) + ')', '#ff7043');
+    var swP = clamp(p / 0.76, 0, 1);
+    var vx = ux + uw * (0.24 + swP * 0.62), vy = uy + uh * 0.56;
+    spr(us[1] || us[0], ux + uw * 0.16, uy + uh * 0.62, 48, 0.95, false);
+    fx('charge', ux + uw * 0.16, uy + uh * 0.62 + 22, (p * 2) % 1, 0.95, 0, false, 0.85, 'lighter');
 
-    ctx.globalAlpha = fade;
-    for (var vi2 = 0; vi2 < 6; vi2++){
-      var yy = vy - 45 + vi2 * 18;
-      var rw = 24 + (5 - vi2) * 5 + Math.sin(now / 45 + vi2) * 6;
-      pxRing(vx, yy, rw, 8, vi2 % 2 === 0 ? '#ff6a33' : '#ffd466', 2);
+    fx('haste', vx, vy + 24, (p * 2.8) % 1, 1.95, 0, false, 0.95, 'lighter');
+    fx('cleave', vx, vy + 22, (p * 2.0) % 1, 1.35, 0, (Math.floor(now / 90) % 2) === 1, 0.92, 'lighter');
+    for (var fi2 = 0; fi2 < 4; fi2++){
+      var fa = p * 9 + fi2 * (Math.PI / 2);
+      var fx2 = vx + Math.cos(fa) * 44, fy2 = vy + Math.sin(fa) * 28;
+      fx('fireball', fx2, fy2, (p * 3 + fi2 * 0.25) % 1, 0.95, fa + Math.PI / 2, false, 0.95, 'lighter');
     }
-    pxFx('haste', vx, vy + 18, (p * 2.5) % 1, 1.3, 0, false, 0.88);
-    pxFx('fireball', vx + 16, vy - 18, (p * 3) % 1, 0.78, 0, false, 0.92);
-    pxFx('fireball', vx - 16, vy + 14, (p * 3 + 0.5) % 1, 0.78, Math.PI, false, 0.92);
-    drawSpr(us[0], vx, vy + Math.sin(now / 35) * 6, 52, 0.96 * fade, (Math.floor(now / 60) % 2) === 1);
+    if (p > 0.35) fx('boom', vx, vy + 10, clamp((p - 0.35) / 0.55, 0, 1), 1.1, 0, false, 0.85, 'lighter');
+    spr(us[0], vx, vy + Math.sin(now / 35) * 6, 54, 1, (Math.floor(now / 65) % 2) === 1);
+    sparks(vx, vy, 20, 88, '#ff7043', '#ffd466', 5);
 
   } else if (cs.kind === 'star_barrage'){
-    /* 射+法：星火陨弹 — 仓库 charge 像素法阵裂隙 + fireball/frost 倾斜流星雨 + boom 像素爆裂 */
-    ctx.fillStyle = 'rgba(18,10,32,' + (0.30 * fade).toFixed(2) + ')';
-    ctx.fillRect(ux, uy, uw, uh);
-    var riftX = ux + uw * 0.56, riftY = uy + 52;
-    var riftW = uw * 0.34 * Math.min(1, p * 3.2);
+    /* 6. 射+法 · 星火陨弹：天空巨型 charge+frost 星门 + 5 枚冰火陨弹轰击 boom/zap */
+    cutInBg('rgba(18,10,34,' + (0.38 * fade).toFixed(2) + ')', '#c48aff');
+    var rx = ux + uw * 0.58, ry = uy + 72;
+    fx('charge', rx, ry + 26, (p * 2.0) % 1, 1.85, 0, false, 0.95, 'lighter');
+    fx('frost', rx, ry + 34, clamp(p * 1.1, 0, 1), 1.35, 0, false, 0.85, 'lighter');
 
-    ctx.globalAlpha = fade;
-    pxRing(riftX, riftY, riftW, 13, '#c48aff', 2);
-    pxRing(riftX, riftY, riftW * 0.70, 8, '#ffe680', 1);
-    pxFx('charge', riftX, riftY + 18, (p * 2) % 1, 1.25, 0, false, 0.85);
-
-    for (var sm = 0; sm < 6; sm++){
-      var mp2 = clamp((p - 0.08 - sm * 0.06) / 0.48, 0, 1);
+    for (var sm = 0; sm < 5; sm++){
+      var mp2 = clamp((p - 0.06 - sm * 0.07) / 0.46, 0, 1);
       if (mp2 <= 0) continue;
-      var sx3 = riftX - riftW * 0.75 + (sm / 5) * riftW * 1.5;
-      var sy3 = riftY;
-      var ex3 = sx3 + 24, ey3 = uy + uh * (0.50 + (sm % 2) * 0.22);
+      var sx3 = rx - 76 + sm * 38, sy3 = ry;
+      var ex3 = sx3 + 28, ey3 = uy + uh * (0.54 + (sm % 2) * 0.18);
       var mx3 = sx3 + (ex3 - sx3) * mp2, my3 = sy3 + (ey3 - sy3) * mp2;
-      var t0p = Math.max(0, mp2 - 0.36);
-      pxLine(sx3 + (ex3 - sx3) * t0p, sy3 + (ey3 - sy3) * t0p, mx3, my3, 3, sm % 2 === 0 ? '#b06cff' : '#ff8640');
-      pxLine(sx3 + (ex3 - sx3) * t0p, sy3 + (ey3 - sy3) * t0p, mx3, my3, 1, '#fffbe8');
-      pxFx(sm % 2 === 0 ? 'lance' : 'fireball', mx3, my3, (p * 3) % 1, 0.58, Math.atan2(ey3 - sy3, ex3 - sx3), false, 0.92);
-      if (mp2 > 0.82) pxFx('boom', ex3, ey3, (mp2 - 0.82) / 0.18, 0.52, 0, false, 0.90);
+      var angM = Math.atan2(ey3 - sy3, ex3 - sx3);
+      fx(sm % 2 === 0 ? 'lance' : 'fireball', mx3, my3, (p * 3) % 1, 1.05, angM, false, 1, 'lighter');
+      if (mp2 > 0.72){
+        var bp3 = (mp2 - 0.72) / 0.28;
+        fx(sm % 2 === 0 ? 'zap' : 'boom', ex3, ey3 + 12, bp3, 0.95, 0, false, 0.95, 'lighter');
+      }
     }
-    drawSpr(us[0], ux + uw * 0.16, uy + uh * 0.62, 44, 0.92 * fade, false);
-    drawSpr(us[1] || us[0], ux + uw * 0.28, uy + uh * 0.56, 44, 0.92 * fade, false);
+    spr(us[0], ux + uw * 0.16, uy + uh * 0.64, 46, 0.96, false);
+    spr(us[1] || us[0], ux + uw * 0.28, uy + uh * 0.58, 46, 0.96, false);
+    sparks(rx, uy + uh * 0.56, 18, 96, '#c48aff', '#ffe680', 6);
 
   } else if (cs.kind === 'holy_burst'){
-    /* 任意+奶：圣光加护 — 仓库 blessing/heal 像素圣光柱 + 像素圣光波弧 + 像素十字粒子 */
-    ctx.fillStyle = 'rgba(10,24,20,' + (0.26 * fade).toFixed(2) + ')';
-    ctx.fillRect(ux, uy, uw, uh);
-    var hx = ux + uw * 0.34, hy = uy + uh * 0.58;
-    ctx.globalAlpha = fade;
-    pxRect(hx - 24, uy + 24, 48, uh - 46, 'rgba(116,242,168,0.22)');
-    pxRect(hx - 12, uy + 24, 24, uh - 46, 'rgba(255,248,200,0.34)');
-    pxFx('blessing', hx, hy + 28, clamp(p * 1.1, 0, 1), 1.45, 0, false, 0.96);
-    pxFx('heal', ux + uw * 0.18, hy + 20, clamp(p * 1.2, 0, 1), 1.25, 0, false, 0.92);
+    /* 7. 任意+奶 · 圣光加护：巨型 blessing 圣光柱 + heal/shield 圣佑 + frost/crit 净化冲击 */
+    cutInBg('rgba(10,24,22,' + (0.34 * fade).toFixed(2) + ')', '#74f2a8');
+    var hx = ux + uw * 0.36, hy = uy + uh * 0.58;
+    fx('blessing', hx, hy + 42, clamp(p * 1.15, 0, 1), 2.15, 0, false, 1, 'lighter');
+    fx('heal', ux + uw * 0.18, hy + 28, clamp(p * 1.2, 0, 1), 1.55, 0, false, 0.95, 'lighter');
+    fx('shield', hx, hy + 24, clamp(p * 1.1, 0, 1), 1.5, 0, false, 0.85, 'lighter');
 
-    var waveX = hx + clamp((p - 0.14) / 0.56, 0, 1) * (uw * 0.62);
-    pxRing(waveX - 28, hy, 56, 56, '#74f2a8', 3, -0.95, 0.95);
-    pxRing(waveX - 22, hy, 56, 56, '#fffbe8', 1, -0.85, 0.85);
-
-    for (var hi = 0; hi < 5; hi++){
-      var cx2 = ux + uw * (0.20 + hi * 0.14);
-      var cy2 = uy + uh * (0.70 - p * 0.26 - (hi % 2) * 0.12);
-      pxStar(cx2, cy2, 6, '#74f2a8', '#ffffff');
+    var waveP = clamp((p - 0.14) / 0.62, 0, 1);
+    if (waveP > 0){
+      var wx2 = hx + 30 + waveP * (uw * 0.44);
+      fx('frost', wx2, hy + 30, waveP, 1.35, 0, false, 0.9, 'lighter');
+      fx('crit', wx2 + 12, hy + 16, waveP, 1.15, 0, false, 0.95, 'lighter');
     }
-    drawSpr(us[0], ux + uw * 0.18, hy + 4, 46, 0.94 * fade, false);
-    drawSpr(us[1] || us[0], hx + 6, hy, 50, 0.96 * fade, false);
+    spr(us[0], ux + uw * 0.18, hy + 4, 48, 1, false);
+    spr(us[1] || us[0], hx + 4, hy, 52, 1, false);
+    sparks(hx + 24, hy, 20, 92, '#74f2a8', '#fffbe8', 7);
 
   } else if (cs.kind === 'tri_holy' || cs.kind === 'tri'){
-    /* 3只铁三角：圣盾三角阵 — 金/赤/翠阶梯像素三角阵 + shield/zap/blessing 像素阵爆 */
-    var rot = p * 1.4;
-    var rad = Math.min(uw, uh) * (0.22 + 0.14 * Math.min(1, p * 2.2));
-    var pts = [];
-    var tCols = ['#ffd466', '#ff7a55', '#6be69e'];
+    /* 8. 3只铁三角 · 圣盾三角阵：三鼠环绕 + shield/blessing/charge 复合圣阵 + chain 雷链汇聚 crit 爆裂 */
+    cutInBg('rgba(14,14,28,' + (0.36 * fade).toFixed(2) + ')', '#ffd466');
+    var rot = p * 1.25;
+    var rad = Math.min(uw, uh) * (0.20 + 0.11 * Math.min(1, p * 2.2));
     var tFx = ['shield', 'zap', 'blessing'];
+    fx('charge', cx, cy + 28, (p * 1.8) % 1, 1.85, 0, false, 0.9, 'lighter');
+    fx('frost', cx, cy + 34, clamp(p * 1.1, 0, 1), 1.25, 0, false, 0.78, 'lighter');
     for (var k = 0; k < 3; k++){
       var ang = rot + k * (Math.PI * 2 / 3) - Math.PI / 2;
-      pts.push([cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad * 0.72]);
+      var pxk = cx + Math.cos(ang) * rad, pyk = cy + Math.sin(ang) * rad * 0.68;
+      fx('chain', pxk, pyk + 12, clamp(p * 1.2, 0, 1), 0.68, Math.atan2(cy - pyk, cx - pxk), false, 0.88, 'lighter');
+      fx(tFx[k], pxk, pyk + 18, p, 1.05, 0, false, 0.95, 'lighter');
+      if (us[k]) spr(us[k], pxk, pyk, 42, 1, false);
     }
-    ctx.fillStyle = 'rgba(14,14,26,' + (0.26 * fade).toFixed(2) + ')';
-    ctx.fillRect(ux, uy, uw, uh);
-    ctx.globalAlpha = fade;
-    for (var k1 = 0; k1 < 3; k1++){
-      var nxt = (k1 + 1) % 3;
-      pxLine(pts[k1][0], pts[k1][1], pts[nxt][0], pts[nxt][1], 2, tCols[k1]);
-      pxLine(pts[k1][0], pts[k1][1], cx, cy, 1, tCols[k1]);
-      pxFx(tFx[k1], pts[k1][0], pts[k1][1] + 12, p, 0.72, 0, false, 0.88);
-      if (us[k1]) drawSpr(us[k1], pts[k1][0], pts[k1][1], 36, 0.92 * fade, false);
-    }
-    pxFx('crit', cx, cy + 12, p, 0.95, 0, false, 0.95);
-    pxStar(cx, cy, 18 * fade, '#ffd466', '#ffffff');
+    fx('crit', cx, cy + 20, clamp((p - 0.12) * 1.2, 0, 1), 1.35, 0, false, 1, 'lighter');
+    sparks(cx, cy, 20, 96, '#ffd466', '#6be69e', 8);
 
   } else if (cs.kind === 'meteor'){
-    /* 3~4只纯输出：乱舞火雨阵 — 4道旋转像素 fireball 流星 + 阶梯火尾 + boom 像素爆裂 */
-    ctx.fillStyle = 'rgba(24,10,10,' + (0.24 * fade).toFixed(2) + ')';
-    ctx.fillRect(ux, uy, uw, uh);
+    /* 9. 3~4只纯输出 · 乱舞火雨阵：4颗巨型斜掠 fireball 流星 + 尾焰 + 四连 boom/slam 轰炸 */
+    cutInBg('rgba(24,10,10,' + (0.36 * fade).toFixed(2) + ')', '#ff9d42');
     for (var m = 0; m < 4; m++){
-      var mp = clamp((p - m * 0.08) / 0.55, 0, 1);
+      var mp = clamp((p - m * 0.08) / 0.56, 0, 1);
       if (mp <= 0) continue;
-      var sx = ux + uw * (0.26 + m * 0.16), sy = uy + 14;
-      var tx2 = sx + 74, ty2 = uy + uh * (0.48 + (m % 2) * 0.22);
-      var mx = sx + (tx2 - sx) * mp, my = sy + (ty2 - sy) * mp;
-      var tailT = Math.max(0, mp - 0.36);
-      var tx0 = sx + (tx2 - sx) * tailT, ty0 = sy + (ty2 - sy) * tailT;
-      ctx.globalAlpha = fade;
-      pxLine(tx0, ty0, mx, my, 4, '#d9481e');
-      pxLine(tx0, ty0, mx, my, 2, '#ff9d42');
-      pxLine(tx0, ty0, mx, my, 1, '#fff6b8');
-      pxFx('fireball', mx, my, (p * 3 + m * 0.2) % 1, 0.82, Math.atan2(ty2 - sy, tx2 - sx), false, 0.95);
-      if (mp > 0.78) pxFx('boom', tx2, ty2, (mp - 0.78) / 0.22, 0.78, 0, false, 0.95);
+      var sx = ux + uw * (0.20 + m * 0.17), sy = uy + 24;
+      var tx2 = sx + 86, ty2 = uy + uh * (0.52 + (m % 2) * 0.18);
+      var mx2 = sx + (tx2 - sx) * mp, my2 = sy + (ty2 - sy) * mp;
+      var angF = Math.atan2(ty2 - sy, tx2 - sx);
+      /* 两段错位火球叠加出厚重拖尾 */
+      fx('fireball', mx2 - Math.cos(angF) * 28, my2 - Math.sin(angF) * 28, (p * 3 + m * 0.2) % 1, 0.95, angF, false, 0.65, 'lighter');
+      fx('fireball', mx2, my2, (p * 3 + m * 0.2) % 1, 1.35, angF, false, 1, 'lighter');
+      if (mp > 0.65){
+        var bp4 = (mp - 0.65) / 0.35;
+        fx('boom', tx2, ty2 + 12, bp4, 1.2, 0, false, 0.98, 'lighter');
+        if (m % 2 === 0) fx('slam', tx2, ty2 + 24, bp4, 0.82, 0, false, 0.85);
+      }
     }
+    sparks(cx, cy + 12, 22, 110, '#ff7b3b', '#ffe680', 9);
 
   } else if (cs.kind === 'allout'){
-    /* 5只非五职满编：全军总攻 — 5鼠像素楔阵齐冲 + 各职业像素光束 + cleave/haste 像素特效 */
-    var chP = clamp(p / 0.65, 0, 1);
-    var chEase = 1 - Math.pow(1 - chP, 3);
-    var clsColor = { tank: '#ffd466', blade: '#ff6e54', shot: '#7de0ff', hex: '#c48aff', care: '#74f2a8' };
-    ctx.fillStyle = 'rgba(16,12,24,' + (0.28 * fade).toFixed(2) + ')';
-    ctx.fillRect(ux, uy, uw, uh);
+    /* 10. 5只满编 · 全军总攻：五鼠冲锋残影 + haste 疾风 + 全套职业手绘特效齐射轰炸 */
+    cutInBg('rgba(18,12,28,' + (0.36 * fade).toFixed(2) + ')', '#ffd466');
+    var chP = clamp(p / 0.68, 0, 1);
+    var chE = 1 - Math.pow(1 - chP, 3);
+    var fxSet = ['shield', 'cleave', 'lance', 'fireball', 'blessing'];
     for (var ai = 0; ai < 5; ai++){
       var au = us[ai] || us[0];
-      var colA = clsColor[comboClsOf(au)] || '#ffd466';
       var ay = uy + uh * (0.30 + ai * 0.125);
-      var axStart = ux + 18 + (ai % 2) * 16;
-      var axCur = axStart + (uw - 60) * chEase;
-      ctx.globalAlpha = fade;
-      pxRect(axStart, ay - 5, Math.max(P, axCur - axStart), 10, colA);
-      pxRect(axStart, ay - 2, Math.max(P, axCur - axStart), 4, '#ffffff');
-      pxFx('haste', axCur - 18, ay + 6, (p * 2.5) % 1, 0.72, 0, false, 0.82);
-      drawSpr(au, axCur, ay, 40, 0.94 * fade, false);
+      var axStart = ux + 26 + (ai % 2) * 18;
+      var axCur = axStart + (uw * 0.56) * chE;
+      fx('haste', axCur - 22, ay + 10, (p * 2.6 + ai * 0.15) % 1, 1.05, 0, false, 0.88, 'lighter');
+      spr(au, axCur - 18, ay, 42, 0.28, false);
+      spr(au, axCur, ay, 44, 1, false);
+      fx(fxSet[ai], axCur + 34, ay + 12, (p * 1.8 + ai * 0.12) % 1, 1.05, 0, false, 0.95, 'lighter');
     }
-    if (p > 0.35) pxFx('cleave', ux + uw * 0.74, cy + 12, clamp((p - 0.35) / 0.6, 0, 1), 1.15, 0, false, 0.95);
+    if (p > 0.28){
+      var ep = clamp((p - 0.28) / 0.65, 0, 1);
+      fx('boom', ux + uw * 0.78, cy + 8, ep, 1.35, 0, false, 0.95, 'lighter');
+      fx('crit', ux + uw * 0.74, cy + 12, ep, 1.25, 0, false, 0.95, 'lighter');
+    }
+    sparks(ux + uw * 0.74, cy, 22, 100, '#ffd466', '#ff8a4c', 10);
 
   } else if (cs.kind === 'star5'){
-    /* 5只五职齐聚：五色五芒星·终极奥义 — 阶梯五色像素五芒星阵 + 仓库 charge/zap/crit/blessing 中心超新星 */
-    var rot5 = p * 1.1;
-    var rad5 = Math.min(uw, uh) * (0.18 + 0.24 * Math.min(1, p * 2));
-    var p5Cols = ['#ffd466', '#ff6e54', '#7de0ff', '#c48aff', '#74f2a8'];
-    var v5 = [];
+    /* 11. 五职齐聚 · 五色五芒星·终极奥义：多层神圣魔法阵 + 五道雷链星环 + 五鼠环绕 + 超新星大爆裂 */
+    cutInBg('rgba(16,10,30,' + (0.42 * fade).toFixed(2) + ')', '#ffe680');
+    var rot5 = p * 1.05;
+    var rad5 = Math.min(uw, uh) * (0.20 + 0.16 * Math.min(1, p * 2.0));
+    var fx5 = ['shield', 'cleave', 'lance', 'fireball', 'blessing'];
+
+    /* 中心巨型复合手绘魔法曼陀罗 */
+    fx('charge', cx, cy + 36, (p * 1.8) % 1, 2.25, 0, false, 0.95, 'lighter');
+    fx('frost', cx, cy + 44, clamp(p * 1.15, 0, 1), 1.65, rot5 * 0.4, false, 0.9, 'lighter');
+    fx('blessing', cx, cy + 46, clamp(p * 1.1, 0, 1), 1.9, 0, false, 0.85, 'lighter');
+
     for (var s = 0; s < 5; s++){
       var a5 = rot5 + s * (Math.PI * 2 / 5) - Math.PI / 2;
-      v5.push([cx + Math.cos(a5) * rad5, cy + Math.sin(a5) * rad5 * 0.78]);
+      var vx5 = cx + Math.cos(a5) * rad5, vy5 = cy + Math.sin(a5) * rad5 * 0.74;
+      fx('chain', vx5, vy5 + 10, clamp(p * 1.25, 0, 1), 0.72, Math.atan2(cy - vy5, cx - vx5), false, 0.88, 'lighter');
+      fx(fx5[s], vx5, vy5 + 16, (p * 1.5 + s * 0.12) % 1, 0.92, 0, false, 0.92, 'lighter');
+      if (us[s]) spr(us[s], vx5, vy5, 42, 1, false);
     }
-    ctx.fillStyle = 'rgba(20,14,30,' + (0.32 * fade).toFixed(2) + ')';
-    ctx.fillRect(ux, uy, uw, uh);
-    ctx.globalAlpha = fade;
-    pxRing(cx, cy, rad5, rad5 * 0.78, '#ffd466', 1);
-    var order = [0, 2, 4, 1, 3, 0];
-    for (var oi = 0; oi < 5; oi++){
-      var vpA = v5[order[oi]], vpB = v5[order[oi + 1]];
-      pxLine(vpA[0], vpA[1], vpB[0], vpB[1], 2, p5Cols[oi]);
-    }
-    for (var vi = 0; vi < 5; vi++){
-      pxStar(v5[vi][0], v5[vi][1], 9 * fade, p5Cols[vi], '#ffffff');
-      if (us[vi]) drawSpr(us[vi], v5[vi][0], v5[vi][1], 36, 0.94 * fade, false);
-    }
-    pxFx('charge', cx, cy + 20, (p * 2) % 1, 1.35, 0, false, 0.85);
-    pxFx('zap', cx, cy + 14, clamp(p * 1.2, 0, 1), 1.1, 0, false, 0.92);
-    pxFx('crit', cx, cy + 16, clamp((p - 0.15) / 0.75, 0, 1), 1.15, 0, false, 0.98);
-    pxStar(cx, cy, 22 * fade, '#ffe680', '#ffffff');
+    fx('zap', cx, cy + 20, clamp(p * 1.25, 0, 1), 1.45, 0, false, 1, 'lighter');
+    fx('crit', cx, cy + 22, clamp((p - 0.12) * 1.25, 0, 1), 1.55, 0, false, 1, 'lighter');
+    if (p > 0.30) fx('boom', cx, cy + 16, clamp((p - 0.30) / 0.62, 0, 1), 1.4, 0, false, 0.95, 'lighter');
+    sparks(cx, cy, 28, 120, '#ffe680', '#c48aff', 11);
   }
   ctx.restore();
 }
