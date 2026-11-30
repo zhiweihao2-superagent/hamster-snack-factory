@@ -4582,18 +4582,83 @@ function drawBoardLinkOverlay(now){
   }
 }
 
-/* ---------- 职业羁绊合击专属演出动画（11套按职业配合定制的舞台大招视觉） ---------- */
+/* ---------- 职业羁绊合击专属像素演出动画（结合仓库 art/fx/ 像素序列帧 + 3px 阶梯像素绘制） ---------- */
 function drawComboScene(now){
   var cs = R.comboScene;
   if (!cs || !L) return;
   var age = now - cs.t0;
   if (age >= cs.dur){ R.comboScene = null; return; }
   var p = age / cs.dur;
-  var fade = p > 0.72 ? Math.max(0, (1 - p) / 0.28) : 1;
+  var fade = p > 0.74 ? Math.max(0, (1 - p) / 0.26) : 1;
   var ux = L.pad, uy = L.giftY, uw = W - L.pad * 2, uh = L.giftH;
   var cx = ux + uw * 0.54, cy = uy + uh * 0.56;
   var us = cs.units || [];
+  var P = 3; /* 统一 3px 复古像素颗粒 */
 
+  var snap = function(v){ return Math.round(v / P) * P; };
+  var pxRect = function(x, y, w, h, col){
+    ctx.fillStyle = col;
+    ctx.fillRect(snap(x), snap(y), Math.max(P, snap(w)), Math.max(P, snap(h)));
+  };
+  /* 阶梯像素直线（纯方块步进，无平滑抗锯齿） */
+  var pxLine = function(x0, y0, x1, y1, thickBlocks, col){
+    var dx = x1 - x0, dy = y1 - y0;
+    var dist = Math.hypot(dx, dy);
+    var steps = Math.max(1, Math.ceil(dist / P));
+    var sz = Math.max(1, thickBlocks) * P;
+    var half = Math.floor(sz / 2);
+    ctx.fillStyle = col;
+    for (var i = 0; i <= steps; i++){
+      var t = i / steps;
+      var px = snap(x0 + dx * t) - half;
+      var py = snap(y0 + dy * t) - half;
+      ctx.fillRect(px, py, sz, sz);
+    }
+  };
+  /* 阶梯像素椭圆/圆弧 */
+  var pxRing = function(mx, my, rx, ry, col, thickBlocks, a0, a1){
+    var start = (a0 !== undefined) ? a0 : 0;
+    var end = (a1 !== undefined) ? a1 : Math.PI * 2;
+    var steps = Math.max(16, Math.ceil(Math.max(rx, ry) * Math.abs(end - start) / P));
+    var sz = Math.max(1, thickBlocks) * P;
+    var half = Math.floor(sz / 2);
+    ctx.fillStyle = col;
+    for (var i = 0; i <= steps; i++){
+      var a = start + (end - start) * (i / steps);
+      ctx.fillRect(snap(mx + Math.cos(a) * rx) - half, snap(my + Math.sin(a) * ry) - half, sz, sz);
+    }
+  };
+  /* 16-bit 像素十字星闪 */
+  var pxStar = function(mx, my, rad, col, coreCol){
+    var r = Math.max(P * 2, snap(rad));
+    var sx = snap(mx), sy = snap(my);
+    ctx.fillStyle = col;
+    ctx.fillRect(sx - r, sy - P, r * 2 + P, P * 2);
+    ctx.fillRect(sx - P, sy - r, P * 2, r * 2 + P);
+    var d = Math.max(P, snap(r * 0.45));
+    ctx.fillRect(sx - d, sy - d, d * 2 + P, d * 2 + P);
+    if (coreCol){
+      ctx.fillStyle = coreCol;
+      ctx.fillRect(sx - P, sy - P, P * 2, P * 2);
+    }
+  };
+  /* 播放仓库 art/fx/ 里的 pixelfx 像素动画帧 */
+  var pxFx = function(id, px, py, frac, sc, rot, flipX, alpha){
+    var m = fxMeta(id), img = fxAtlas(id);
+    if (!m || !img) return;
+    var fi = Math.min(m.frames - 1, Math.max(0, Math.floor(frac * m.frames)));
+    var fw = m.frameSize[0], fh = m.frameSize[1];
+    var sx = (fi % m.cols) * fw, sy = Math.floor(fi / m.cols) * fh;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = (alpha !== undefined ? alpha : 1) * fade;
+    ctx.translate(snap(px), snap(py));
+    if (rot) ctx.rotate(rot);
+    if (flipX) ctx.scale(-1, 1);
+    ctx.drawImage(img, sx, sy, fw, fh, -m.pivot[0] * sc, -m.pivot[1] * sc, fw * sc, fh * sc);
+    ctx.restore();
+  };
+  /* 绘制出镜像素仓鼠本体 */
   var drawSpr = function(u, px, py, sz, alpha, flipX){
     if (!u || typeof unitArtImg !== 'function') return;
     var art = unitArtImg(unitArtKey(u), false, u, now);
@@ -4601,166 +4666,139 @@ function drawComboScene(now){
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.globalAlpha = alpha;
-    ctx.translate(px, py);
+    ctx.translate(snap(px), snap(py));
     if (flipX) ctx.scale(-1, 1);
     ctx.drawImage(art, -sz / 2, -sz / 2, sz, sz);
     ctx.restore();
   };
 
   ctx.save();
+  ctx.imageSmoothingEnabled = false;
   ctx.beginPath();
   rr(ux, uy, uw, uh, 12);
   ctx.clip();
 
   if (cs.kind === 'cross'){
-    /* 近战+近战：十字裂空斩 — 两只仓鼠从舞台左上/右上高速冲向对向角，劈出巨型发光「×」光刃 */
+    /* 近战+近战：十字裂空斩 — 双鼠左上/右上对向像素合斩 + cleave/crit 像素斩爆 */
     var dash = Math.min(1, p * 1.9);
     var ease = 1 - Math.pow(1 - dash, 3);
-    var ax0 = ux + 18, ay0 = uy + 58, ax1 = ux + uw - 24, ay1 = uy + uh - 54;
-    var bx0 = ux + uw - 18, by0 = uy + 58, bx1 = ux + 24, by1 = uy + uh - 54;
+    var ax0 = ux + 20, ay0 = uy + 56, ax1 = ux + uw - 24, ay1 = uy + uh - 54;
+    var bx0 = ux + uw - 20, by0 = uy + 56, bx1 = ux + 24, by1 = uy + uh - 54;
     var curAx = ax0 + (ax1 - ax0) * ease, curAy = ay0 + (ay1 - ay0) * ease;
     var curBx = bx0 + (bx1 - bx0) * ease, curBy = by0 + (by1 - by0) * ease;
 
-    ctx.fillStyle = 'rgba(14,10,24,' + (0.28 * fade).toFixed(2) + ')';
+    ctx.fillStyle = 'rgba(14,10,24,' + (0.30 * fade).toFixed(2) + ')';
     ctx.fillRect(ux, uy, uw, uh);
 
     ctx.globalAlpha = fade;
-    ctx.lineCap = 'round';
-    var pairs = [[ax0, ay0, curAx, curAy, '#ffbe55'], [bx0, by0, curBx, curBy, '#ffd966']];
-    for (var pi = 0; pi < 2; pi++){
-      var q = pairs[pi];
-      ctx.strokeStyle = q[4]; ctx.lineWidth = 11 * fade + 2;
-      ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(q[2], q[3]); ctx.stroke();
-      ctx.strokeStyle = '#fffbe8'; ctx.lineWidth = 4 * fade + 1;
-      ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(q[2], q[3]); ctx.stroke();
+    /* 阶梯像素外缘 + 炽金主刃 + 亮白刃芯 */
+    pxLine(ax0, ay0, curAx, curAy, 5, '#b84a18');
+    pxLine(ax0, ay0, curAx, curAy, 3, '#ffbe55');
+    pxLine(ax0, ay0, curAx, curAy, 1, '#fffbe8');
+    pxLine(bx0, by0, curBx, curBy, 5, '#b84a18');
+    pxLine(bx0, by0, curBx, curBy, 3, '#ffd966');
+    pxLine(bx0, by0, curBx, curBy, 1, '#fffbe8');
+
+    /* 仓库 pixelfx：交叉中心重斩 + 暴击爆裂 */
+    var midX = (ax0 + ax1) / 2, midY = (ay0 + ay1) / 2;
+    if (p > 0.18){
+      pxFx('cleave', midX, midY + 18, clamp((p - 0.18) / 0.65, 0, 1), 1.05, 0.35, false, 0.95);
+      pxFx('cleave', midX, midY + 18, clamp((p - 0.22) / 0.65, 0, 1), 1.05, -0.35, true, 0.95);
+      pxFx('crit', midX, midY + 14, clamp((p - 0.24) / 0.6, 0, 1), 0.95, 0, false, 1);
     }
-    drawSpr(us[0], curAx, curAy, 52, 0.92 * fade, false);
-    drawSpr(us[1] || us[0], curBx, curBy, 52, 0.92 * fade, true);
-    if (p > 0.25 && typeof drawFourPointStar === 'function'){
-      var midFade = Math.max(0, 1 - Math.abs(p - 0.45) * 2.2);
-      drawFourPointStar((ax0 + ax1) / 2, (ay0 + ay1) / 2, 26 * midFade, p * 6, '#fffbe8');
-    }
+    drawSpr(us[0], curAx, curAy, 52, 0.94 * fade, false);
+    drawSpr(us[1] || us[0], curBx, curBy, 52, 0.94 * fade, true);
+    if (p > 0.22) pxStar(midX, midY, 20 * fade, '#ffd966', '#ffffff');
 
   } else if (cs.kind === 'shield_snipe'){
-    /* 盾+射：盾墙狙击 — 盾鼠中场展开弧形金色护盾墙，射鼠穿透盾墙轰出巨型贯穿穿甲激光 */
+    /* 盾+射：盾墙狙击 — 仓库 shield 像素护盾 + 阶梯像素盾弧 + lance/crit 像素贯穿激光 */
     var wallX = ux + uw * 0.42, wallY = uy + uh * 0.56;
-    var beamP = clamp((p - 0.16) / 0.32, 0, 1);
+    var beamP = clamp((p - 0.14) / 0.34, 0, 1);
     var beamEase = 1 - Math.pow(1 - beamP, 3);
-    ctx.fillStyle = 'rgba(10,16,30,' + (0.26 * fade).toFixed(2) + ')';
+    ctx.fillStyle = 'rgba(10,16,30,' + (0.28 * fade).toFixed(2) + ')';
     ctx.fillRect(ux, uy, uw, uh);
 
-    /* 金色弧形能量盾墙 */
-    ctx.save();
     ctx.globalAlpha = fade;
-    ctx.strokeStyle = '#ffd466'; ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.arc(wallX - 24, wallY, 58, -0.92, 0.92);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(125,224,255,0.85)'; ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.arc(wallX - 18, wallY, 64, -0.82, 0.82);
-    ctx.stroke();
-    ctx.restore();
+    pxRing(wallX - 22, wallY, 56, 56, '#ffd466', 2, -0.92, 0.92);
+    pxRing(wallX - 16, wallY, 62, 62, '#7de0ff', 1, -0.82, 0.82);
+    pxFx('shield', wallX + 12, wallY + 22, clamp(p * 1.1, 0, 1), 1.35, 0, false, 0.95);
 
-    /* 盾鼠立于盾墙前，射鼠在后蓄力 */
     drawSpr(us[0], wallX + 10, wallY + 4, 48, 0.95 * fade, false);
-    drawSpr(us[1] || us[0], ux + uw * 0.17, wallY + 2, 46, 0.95 * fade, false);
+    drawSpr(us[1] || us[0], ux + uw * 0.16, wallY + 2, 46, 0.95 * fade, false);
 
-    /* 贯穿激光（穿过盾墙后增幅变粗） */
     if (beamP > 0){
       var sx0 = ux + uw * 0.22, sxEnd = sx0 + (ux + uw - 8 - sx0) * beamEase;
-      ctx.save();
-      ctx.globalAlpha = fade;
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(255,104,72,0.85)'; ctx.lineWidth = 18 * fade;
-      ctx.beginPath(); ctx.moveTo(wallX + 26, wallY); ctx.lineTo(sxEnd, wallY); ctx.stroke();
-      ctx.strokeStyle = '#7de0ff'; ctx.lineWidth = 10 * fade;
-      ctx.beginPath(); ctx.moveTo(sx0, wallY); ctx.lineTo(sxEnd, wallY); ctx.stroke();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4 * fade;
-      ctx.beginPath(); ctx.moveTo(sx0, wallY); ctx.lineTo(sxEnd, wallY); ctx.stroke();
-      if (typeof drawFourPointStar === 'function') drawFourPointStar(wallX + 32, wallY, 22 * fade, p * 5, '#fffbe8');
-      ctx.restore();
+      /* 阶梯像素粗激光束（穿过盾墙后增幅变粗） */
+      pxRect(wallX + 24, wallY - 9, sxEnd - (wallX + 24), 18, '#ff5c44');
+      pxRect(sx0, wallY - 5, sxEnd - sx0, 10, '#7de0ff');
+      pxRect(sx0, wallY - 2, sxEnd - sx0, 4, '#ffffff');
+      /* 仓库 pixelfx：冰枪光矛 + 盾面增幅暴击 */
+      pxFx('lance', sxEnd - 12, wallY, (p * 2.2) % 1, 1.15, 0, false, 0.95);
+      pxFx('crit', wallX + 34, wallY + 12, clamp((p - 0.16) / 0.6, 0, 1), 0.88, 0, false, 0.95);
+      pxStar(wallX + 32, wallY, 16 * fade, '#ffd466', '#ffffff');
     }
 
   } else if (cs.kind === 'lava_slam'){
-    /* 盾+法：熔岩震地 — 盾鼠化作火球从高空重砸中央，炸出环形熔岩冲击波与冲天火柱 */
+    /* 盾+法：熔岩震地 — fireball 裹身砸地 + 仓库 slam 震地 + boom 爆裂 + 像素熔岩环与火柱 */
     var dropP = clamp(p / 0.34, 0, 1);
     var dropEase = dropP * dropP;
-    var impactP = clamp((p - 0.32) / 0.68, 0, 1);
+    var impactP = clamp((p - 0.30) / 0.70, 0, 1);
     var lx = ux + uw * 0.56, ly0 = uy + 24, ly1 = uy + uh * 0.62;
     var curY = ly0 + (ly1 - ly0) * dropEase;
 
-    ctx.fillStyle = 'rgba(28,10,8,' + (0.28 * fade).toFixed(2) + ')';
+    ctx.fillStyle = 'rgba(28,10,8,' + (0.30 * fade).toFixed(2) + ')';
     ctx.fillRect(ux, uy, uw, uh);
 
-    /* 法鼠在左后方施法灌注火焰光束 */
     drawSpr(us[1] || us[0], ux + uw * 0.18, uy + uh * 0.60, 46, 0.92 * fade, false);
     if (dropP < 1){
-      ctx.save();
       ctx.globalAlpha = fade;
-      ctx.strokeStyle = '#ff7b3b'; ctx.lineWidth = 6;
-      ctx.beginPath(); ctx.moveTo(ux + uw * 0.22, uy + uh * 0.56); ctx.lineTo(lx, curY); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,112,52,0.55)';
-      ctx.beginPath(); ctx.arc(lx, curY, 30, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
+      pxLine(ux + uw * 0.22, uy + uh * 0.56, lx, curY, 2, '#ff7b3b');
+      pxFx('fireball', lx, curY, (p * 3) % 1, 0.95, Math.PI / 2, false, 0.95);
     }
     drawSpr(us[0], lx, curY, 52, 0.95 * fade, false);
 
-    /* 砸地后的熔岩扩散环 + 3道火柱 */
     if (impactP > 0){
-      ctx.save();
       ctx.globalAlpha = fade;
-      for (var ri = 0; ri < 2; ri++){
-        var rr2 = 24 + (impactP * 115 + ri * 28);
-        ctx.strokeStyle = ri === 0 ? '#ff6a2b' : '#ffd466';
-        ctx.lineWidth = (5 - ri * 2) * fade;
-        ctx.beginPath(); ctx.ellipse(lx, ly1 + 10, rr2, rr2 * 0.34, 0, 0, Math.PI * 2); ctx.stroke();
+      pxRing(lx, ly1 + 10, 26 + impactP * 108, (26 + impactP * 108) * 0.34, '#ff6a2b', 2);
+      pxRing(lx, ly1 + 10, 48 + impactP * 92, (48 + impactP * 92) * 0.34, '#ffd466', 1);
+      /* 3 道像素阶梯火柱（分三段纯色像素块） */
+      var pH = Math.sin(Math.min(1, impactP * 1.35) * Math.PI) * 84;
+      if (pH > P * 2){
+        for (var fi = -1; fi <= 1; fi++){
+          var px2 = lx + fi * 48;
+          pxRect(px2 - 9, ly1 - pH, 18, pH + 9, '#d9481e');
+          pxRect(px2 - 6, ly1 - pH * 0.85, 12, pH * 0.85 + 6, '#ff8e3c');
+          pxRect(px2 - 3, ly1 - pH * 0.60, 6, pH * 0.60 + 3, '#fff099');
+        }
       }
-      var pH = Math.sin(Math.min(1, impactP * 1.4) * Math.PI) * 90;
-      for (var fi = -1; fi <= 1; fi++){
-        var px2 = lx + fi * 46;
-        var g = ctx.createLinearGradient(px2, ly1 + 10, px2, ly1 - pH);
-        g.addColorStop(0, 'rgba(255,220,120,0.9)');
-        g.addColorStop(0.5, 'rgba(255,96,36,0.75)');
-        g.addColorStop(1, 'rgba(255,60,20,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(px2 - 12, ly1 - pH, 24, pH + 10);
-      }
-      ctx.restore();
+      /* 仓库 pixelfx：重击震地 + 火焰爆裂 */
+      pxFx('slam', lx, ly1 + 20, impactP, 0.92, 0, false, 0.95);
+      pxFx('boom', lx, ly1 - 4, clamp(impactP * 1.2, 0, 1), 0.95, 0, false, 0.92);
     }
 
   } else if (cs.kind === 'barrage_slash'){
-    /* 刃+射：弹幕追击斩 — 左侧倾泻扇形弹雨 + 刃鼠 Z 字三段青金疾风瞬斩 */
-    ctx.fillStyle = 'rgba(10,18,24,' + (0.24 * fade).toFixed(2) + ')';
+    /* 刃+射：弹幕追击斩 — 仓库 arrow 像素弹雨 + 阶梯像素青金 Z 字斩 + slash 像素双斩 */
+    ctx.fillStyle = 'rgba(10,18,24,' + (0.26 * fade).toFixed(2) + ')';
     ctx.fillRect(ux, uy, uw, uh);
     var ox = ux + uw * 0.16, oy = uy + uh * 0.58;
     drawSpr(us[1] || us[0], ox, oy, 46, 0.92 * fade, false);
 
-    /* 扇形金色弹雨 */
-    ctx.save();
     ctx.globalAlpha = fade;
-    ctx.lineCap = 'round';
-    for (var bi = 0; bi < 6; bi++){
-      var angB = -0.32 + bi * 0.12;
-      var bp = clamp((p - bi * 0.03) / 0.42, 0, 1);
+    for (var bi = 0; bi < 5; bi++){
+      var angB = -0.28 + bi * 0.14;
+      var bp = clamp((p - bi * 0.04) / 0.45, 0, 1);
       if (bp <= 0) continue;
-      var len0 = 20 + bp * (uw * 0.68);
-      var len1 = Math.max(20, len0 - 46);
-      ctx.strokeStyle = '#ffd466'; ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(ox + Math.cos(angB) * len1, oy + Math.sin(angB) * len1);
-      ctx.lineTo(ox + Math.cos(angB) * len0, oy + Math.sin(angB) * len0);
-      ctx.stroke();
+      var distB = 26 + bp * (uw * 0.66);
+      pxFx('arrow', ox + Math.cos(angB) * distB, oy + Math.sin(angB) * distB, (p * 3) % 1, 0.85, angB, false, 0.95);
     }
 
-    /* Z 字三段青金疾风斩痕 */
     var zPts = [
       [ux + uw * 0.36, uy + uh * 0.32],
       [ux + uw * 0.86, uy + uh * 0.34],
       [ux + uw * 0.40, uy + uh * 0.72],
       [ux + uw * 0.88, uy + uh * 0.72]
     ];
-    var zProg = clamp((p - 0.12) / 0.52, 0, 1) * 3;
+    var zProg = clamp((p - 0.10) / 0.52, 0, 1) * 3;
     var bxCur = zPts[0][0], byCur = zPts[0][1];
     for (var zi = 0; zi < 3; zi++){
       var seg = clamp(zProg - zi, 0, 1);
@@ -4769,157 +4807,134 @@ function drawComboScene(now){
       var sx2 = sx1 + (zPts[zi + 1][0] - sx1) * seg;
       var sy2 = sy1 + (zPts[zi + 1][1] - sy1) * seg;
       bxCur = sx2; byCur = sy2;
-      ctx.strokeStyle = '#4ef2d2'; ctx.lineWidth = 9 * fade + 1;
-      ctx.beginPath(); ctx.moveTo(sx1, sy1); ctx.lineTo(sx2, sy2); ctx.stroke();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3 * fade;
-      ctx.beginPath(); ctx.moveTo(sx1, sy1); ctx.lineTo(sx2, sy2); ctx.stroke();
+      pxLine(sx1, sy1, sx2, sy2, 4, '#189e8c');
+      pxLine(sx1, sy1, sx2, sy2, 2, '#5cf7dc');
+      pxLine(sx1, sy1, sx2, sy2, 1, '#ffffff');
+      if (seg > 0.75) pxFx('slash', zPts[zi + 1][0], zPts[zi + 1][1] + 10, clamp((zProg - zi - 0.75) * 1.4, 0, 1), 0.78, 0, zi === 1, 0.92);
     }
-    ctx.restore();
     drawSpr(us[0], bxCur, byCur, 48, 0.95 * fade, false);
 
   } else if (cs.kind === 'flame_vortex'){
-    /* 刃+法：炎刃龙卷 — 烈焰螺旋飓风缠绕刃鼠横扫敌阵 */
-    var sweepP = clamp(p / 0.72, 0, 1);
+    /* 刃+法：炎刃龙卷 — 阶梯像素火焰螺旋环 + 仓库 fireball/haste/boom 像素龙卷横扫 */
+    var sweepP = clamp(p / 0.74, 0, 1);
     var vx = ux + uw * (0.24 + sweepP * 0.62);
     var vy = uy + uh * 0.56;
-    ctx.fillStyle = 'rgba(26,10,12,' + (0.26 * fade).toFixed(2) + ')';
+    ctx.fillStyle = 'rgba(26,10,12,' + (0.28 * fade).toFixed(2) + ')';
     ctx.fillRect(ux, uy, uw, uh);
-    drawSpr(us[1] || us[0], ux + uw * 0.16, uy + uh * 0.62, 46, 0.9 * fade, false);
+    drawSpr(us[1] || us[0], ux + uw * 0.16, uy + uh * 0.62, 46, 0.92 * fade, false);
 
-    ctx.save();
     ctx.globalAlpha = fade;
     for (var vi2 = 0; vi2 < 6; vi2++){
-      var yy = vy - 46 + vi2 * 18;
+      var yy = vy - 45 + vi2 * 18;
       var rw = 24 + (5 - vi2) * 5 + Math.sin(now / 45 + vi2) * 6;
-      ctx.strokeStyle = vi2 % 2 === 0 ? '#ff6a33' : '#ffd466';
-      ctx.lineWidth = 4.5;
-      ctx.beginPath();
-      ctx.ellipse(vx, yy, rw, 8, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      pxRing(vx, yy, rw, 8, vi2 % 2 === 0 ? '#ff6a33' : '#ffd466', 2);
     }
-    ctx.restore();
-    drawSpr(us[0], vx, vy + Math.sin(now / 35) * 6, 52, 0.95 * fade, (Math.floor(now / 60) % 2) === 1);
+    pxFx('haste', vx, vy + 18, (p * 2.5) % 1, 1.3, 0, false, 0.88);
+    pxFx('fireball', vx + 16, vy - 18, (p * 3) % 1, 0.78, 0, false, 0.92);
+    pxFx('fireball', vx - 16, vy + 14, (p * 3 + 0.5) % 1, 0.78, Math.PI, false, 0.92);
+    drawSpr(us[0], vx, vy + Math.sin(now / 35) * 6, 52, 0.96 * fade, (Math.floor(now / 60) % 2) === 1);
 
   } else if (cs.kind === 'star_barrage'){
-    /* 射+法：星火陨弹 — 天空紫金魔法裂隙展开 + 6 枚火焰魔法星弹倾泻轰炸 */
-    ctx.fillStyle = 'rgba(18,10,32,' + (0.28 * fade).toFixed(2) + ')';
+    /* 射+法：星火陨弹 — 仓库 charge 像素法阵裂隙 + fireball/frost 倾斜流星雨 + boom 像素爆裂 */
+    ctx.fillStyle = 'rgba(18,10,32,' + (0.30 * fade).toFixed(2) + ')';
     ctx.fillRect(ux, uy, uw, uh);
     var riftX = ux + uw * 0.56, riftY = uy + 52;
     var riftW = uw * 0.34 * Math.min(1, p * 3.2);
 
-    ctx.save();
     ctx.globalAlpha = fade;
-    ctx.strokeStyle = '#c48aff'; ctx.lineWidth = 3.5;
-    ctx.fillStyle = 'rgba(130,60,220,0.35)';
-    ctx.beginPath(); ctx.ellipse(riftX, riftY, riftW, 13, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = '#ffe680'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.ellipse(riftX, riftY, riftW * 0.72, 8, 0, 0, Math.PI * 2); ctx.stroke();
+    pxRing(riftX, riftY, riftW, 13, '#c48aff', 2);
+    pxRing(riftX, riftY, riftW * 0.70, 8, '#ffe680', 1);
+    pxFx('charge', riftX, riftY + 18, (p * 2) % 1, 1.25, 0, false, 0.85);
 
     for (var sm = 0; sm < 6; sm++){
       var mp2 = clamp((p - 0.08 - sm * 0.06) / 0.48, 0, 1);
       if (mp2 <= 0) continue;
       var sx3 = riftX - riftW * 0.75 + (sm / 5) * riftW * 1.5;
       var sy3 = riftY;
-      var ex3 = sx3 + 22, ey3 = uy + uh * (0.50 + (sm % 2) * 0.22);
+      var ex3 = sx3 + 24, ey3 = uy + uh * (0.50 + (sm % 2) * 0.22);
       var mx3 = sx3 + (ex3 - sx3) * mp2, my3 = sy3 + (ey3 - sy3) * mp2;
-      var t0p = Math.max(0, mp2 - 0.38);
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = sm % 2 === 0 ? '#c48aff' : '#ff944d'; ctx.lineWidth = 8;
-      ctx.beginPath(); ctx.moveTo(sx3 + (ex3 - sx3) * t0p, sy3 + (ey3 - sy3) * t0p); ctx.lineTo(mx3, my3); ctx.stroke();
-      ctx.strokeStyle = '#fffbe8'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(sx3 + (ex3 - sx3) * t0p, sy3 + (ey3 - sy3) * t0p); ctx.lineTo(mx3, my3); ctx.stroke();
-      if (typeof drawFourPointStar === 'function') drawFourPointStar(mx3, my3, 9 * fade, p * 6 + sm, '#fffbe8');
+      var t0p = Math.max(0, mp2 - 0.36);
+      pxLine(sx3 + (ex3 - sx3) * t0p, sy3 + (ey3 - sy3) * t0p, mx3, my3, 3, sm % 2 === 0 ? '#b06cff' : '#ff8640');
+      pxLine(sx3 + (ex3 - sx3) * t0p, sy3 + (ey3 - sy3) * t0p, mx3, my3, 1, '#fffbe8');
+      pxFx(sm % 2 === 0 ? 'lance' : 'fireball', mx3, my3, (p * 3) % 1, 0.58, Math.atan2(ey3 - sy3, ex3 - sx3), false, 0.92);
+      if (mp2 > 0.82) pxFx('boom', ex3, ey3, (mp2 - 0.82) / 0.18, 0.52, 0, false, 0.90);
     }
-    ctx.restore();
-    drawSpr(us[0], ux + uw * 0.16, uy + uh * 0.62, 44, 0.9 * fade, false);
-    drawSpr(us[1] || us[0], ux + uw * 0.28, uy + uh * 0.56, 44, 0.9 * fade, false);
+    drawSpr(us[0], ux + uw * 0.16, uy + uh * 0.62, 44, 0.92 * fade, false);
+    drawSpr(us[1] || us[0], ux + uw * 0.28, uy + uh * 0.56, 44, 0.92 * fade, false);
 
   } else if (cs.kind === 'holy_burst'){
-    /* 任意+奶：圣光加护 — 翠绿金白圣光光柱加持搭档 + 净化冲击波横扫 */
-    ctx.fillStyle = 'rgba(10,24,20,' + (0.24 * fade).toFixed(2) + ')';
+    /* 任意+奶：圣光加护 — 仓库 blessing/heal 像素圣光柱 + 像素圣光波弧 + 像素十字粒子 */
+    ctx.fillStyle = 'rgba(10,24,20,' + (0.26 * fade).toFixed(2) + ')';
     ctx.fillRect(ux, uy, uw, uh);
     var hx = ux + uw * 0.34, hy = uy + uh * 0.58;
-    ctx.save();
     ctx.globalAlpha = fade;
-    var gH = ctx.createLinearGradient(hx, uy + 24, hx, uy + uh - 20);
-    gH.addColorStop(0, 'rgba(116,242,168,0)');
-    gH.addColorStop(0.5, 'rgba(116,242,168,0.55)');
-    gH.addColorStop(1, 'rgba(255,248,200,0.8)');
-    ctx.fillStyle = gH;
-    ctx.fillRect(hx - 34, uy + 24, 68, uh - 44);
+    pxRect(hx - 24, uy + 24, 48, uh - 46, 'rgba(116,242,168,0.22)');
+    pxRect(hx - 12, uy + 24, 24, uh - 46, 'rgba(255,248,200,0.34)');
+    pxFx('blessing', hx, hy + 28, clamp(p * 1.1, 0, 1), 1.45, 0, false, 0.96);
+    pxFx('heal', ux + uw * 0.18, hy + 20, clamp(p * 1.2, 0, 1), 1.25, 0, false, 0.92);
 
-    /* 净化光波向右推进 */
-    var waveX = hx + clamp((p - 0.15) / 0.55, 0, 1) * (uw * 0.62);
-    ctx.strokeStyle = '#74f2a8'; ctx.lineWidth = 10 * fade;
-    ctx.beginPath(); ctx.arc(waveX - 28, hy, 56, -0.95, 0.95); ctx.stroke();
-    ctx.strokeStyle = '#fffbe8'; ctx.lineWidth = 4 * fade;
-    ctx.beginPath(); ctx.arc(waveX - 24, hy, 56, -0.85, 0.85); ctx.stroke();
+    var waveX = hx + clamp((p - 0.14) / 0.56, 0, 1) * (uw * 0.62);
+    pxRing(waveX - 28, hy, 56, 56, '#74f2a8', 3, -0.95, 0.95);
+    pxRing(waveX - 22, hy, 56, 56, '#fffbe8', 1, -0.85, 0.85);
 
-    /* 漂浮圣光十字 */
-    ctx.strokeStyle = '#d8ffe8'; ctx.lineWidth = 2.4;
     for (var hi = 0; hi < 5; hi++){
       var cx2 = ux + uw * (0.20 + hi * 0.14);
-      var cy2 = uy + uh * (0.68 - p * 0.25 - (hi % 2) * 0.12);
-      ctx.beginPath(); ctx.moveTo(cx2 - 5, cy2); ctx.lineTo(cx2 + 5, cy2); ctx.moveTo(cx2, cy2 - 5); ctx.lineTo(cx2, cy2 + 5); ctx.stroke();
+      var cy2 = uy + uh * (0.70 - p * 0.26 - (hi % 2) * 0.12);
+      pxStar(cx2, cy2, 6, '#74f2a8', '#ffffff');
     }
-    ctx.restore();
     drawSpr(us[0], ux + uw * 0.18, hy + 4, 46, 0.94 * fade, false);
     drawSpr(us[1] || us[0], hx + 6, hy, 50, 0.96 * fade, false);
 
   } else if (cs.kind === 'tri_holy' || cs.kind === 'tri'){
-    /* 3只铁三角：圣盾三角阵 — 金/赤/翠三色旋转三角法阵 + 三道职业光束汇聚爆裂 */
+    /* 3只铁三角：圣盾三角阵 — 金/赤/翠阶梯像素三角阵 + shield/zap/blessing 像素阵爆 */
     var rot = p * 1.4;
     var rad = Math.min(uw, uh) * (0.22 + 0.14 * Math.min(1, p * 2.2));
     var pts = [];
     var tCols = ['#ffd466', '#ff7a55', '#6be69e'];
+    var tFx = ['shield', 'zap', 'blessing'];
     for (var k = 0; k < 3; k++){
       var ang = rot + k * (Math.PI * 2 / 3) - Math.PI / 2;
       pts.push([cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad * 0.72]);
     }
-    ctx.fillStyle = 'rgba(14,14,26,' + (0.22 * fade).toFixed(2) + ')';
+    ctx.fillStyle = 'rgba(14,14,26,' + (0.26 * fade).toFixed(2) + ')';
     ctx.fillRect(ux, uy, uw, uh);
     ctx.globalAlpha = fade;
     for (var k1 = 0; k1 < 3; k1++){
       var nxt = (k1 + 1) % 3;
-      ctx.strokeStyle = tCols[k1]; ctx.lineWidth = 3.4;
-      ctx.beginPath(); ctx.moveTo(pts[k1][0], pts[k1][1]); ctx.lineTo(pts[nxt][0], pts[nxt][1]); ctx.stroke();
-      ctx.strokeStyle = tCols[k1]; ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.moveTo(pts[k1][0], pts[k1][1]); ctx.lineTo(cx, cy); ctx.stroke();
-      if (typeof drawFourPointStar === 'function') drawFourPointStar(pts[k1][0], pts[k1][1], 10 * fade, -p * 4, '#fffbe8');
-      if (us[k1]) drawSpr(us[k1], pts[k1][0], pts[k1][1], 36, 0.9 * fade, false);
+      pxLine(pts[k1][0], pts[k1][1], pts[nxt][0], pts[nxt][1], 2, tCols[k1]);
+      pxLine(pts[k1][0], pts[k1][1], cx, cy, 1, tCols[k1]);
+      pxFx(tFx[k1], pts[k1][0], pts[k1][1] + 12, p, 0.72, 0, false, 0.88);
+      if (us[k1]) drawSpr(us[k1], pts[k1][0], pts[k1][1], 36, 0.92 * fade, false);
     }
-    if (typeof drawFourPointStar === 'function') drawFourPointStar(cx, cy, 22 * fade, p * 5, '#fffbe8');
+    pxFx('crit', cx, cy + 12, p, 0.95, 0, false, 0.95);
+    pxStar(cx, cy, 18 * fade, '#ffd466', '#ffffff');
 
   } else if (cs.kind === 'meteor'){
-    /* 3~4只纯输出：乱舞火雨阵 — 四道火流星从天而降俯冲轰炸敌阵 */
+    /* 3~4只纯输出：乱舞火雨阵 — 4道旋转像素 fireball 流星 + 阶梯火尾 + boom 像素爆裂 */
+    ctx.fillStyle = 'rgba(24,10,10,' + (0.24 * fade).toFixed(2) + ')';
+    ctx.fillRect(ux, uy, uw, uh);
     for (var m = 0; m < 4; m++){
       var mp = clamp((p - m * 0.08) / 0.55, 0, 1);
       if (mp <= 0) continue;
-      var mFade = mp < 0.85 ? 1 : (1 - (mp - 0.85) / 0.15);
-      var sx = ux + uw * (0.28 + m * 0.16);
-      var sy = uy + 10;
+      var sx = ux + uw * (0.26 + m * 0.16), sy = uy + 14;
       var tx2 = sx + 74, ty2 = uy + uh * (0.48 + (m % 2) * 0.22);
       var mx = sx + (tx2 - sx) * mp, my = sy + (ty2 - sy) * mp;
-      var tailT = Math.max(0, mp - 0.35);
+      var tailT = Math.max(0, mp - 0.36);
       var tx0 = sx + (tx2 - sx) * tailT, ty0 = sy + (ty2 - sy) * tailT;
-      ctx.save();
-      ctx.globalAlpha = mFade * fade;
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = '#ff7b3b'; ctx.lineWidth = 10;
-      ctx.beginPath(); ctx.moveTo(tx0, ty0); ctx.lineTo(mx, my); ctx.stroke();
-      ctx.strokeStyle = '#fff1a8'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.moveTo(tx0, ty0); ctx.lineTo(mx, my); ctx.stroke();
-      ctx.fillStyle = '#fffbe6';
-      ctx.beginPath(); ctx.arc(mx, my, 6, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
+      ctx.globalAlpha = fade;
+      pxLine(tx0, ty0, mx, my, 4, '#d9481e');
+      pxLine(tx0, ty0, mx, my, 2, '#ff9d42');
+      pxLine(tx0, ty0, mx, my, 1, '#fff6b8');
+      pxFx('fireball', mx, my, (p * 3 + m * 0.2) % 1, 0.82, Math.atan2(ty2 - sy, tx2 - sx), false, 0.95);
+      if (mp > 0.78) pxFx('boom', tx2, ty2, (mp - 0.78) / 0.22, 0.78, 0, false, 0.95);
     }
 
   } else if (cs.kind === 'allout'){
-    /* 5只非五职满编：全军总攻 — 五鼠楔阵齐冲 + 各自职业色光束同步齐射 */
+    /* 5只非五职满编：全军总攻 — 5鼠像素楔阵齐冲 + 各职业像素光束 + cleave/haste 像素特效 */
     var chP = clamp(p / 0.65, 0, 1);
     var chEase = 1 - Math.pow(1 - chP, 3);
     var clsColor = { tank: '#ffd466', blade: '#ff6e54', shot: '#7de0ff', hex: '#c48aff', care: '#74f2a8' };
-    ctx.fillStyle = 'rgba(16,12,24,' + (0.26 * fade).toFixed(2) + ')';
+    ctx.fillStyle = 'rgba(16,12,24,' + (0.28 * fade).toFixed(2) + ')';
     ctx.fillRect(ux, uy, uw, uh);
     for (var ai = 0; ai < 5; ai++){
       var au = us[ai] || us[0];
@@ -4927,19 +4942,16 @@ function drawComboScene(now){
       var ay = uy + uh * (0.30 + ai * 0.125);
       var axStart = ux + 18 + (ai % 2) * 16;
       var axCur = axStart + (uw - 60) * chEase;
-      ctx.save();
       ctx.globalAlpha = fade;
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = colA; ctx.lineWidth = 9 * fade;
-      ctx.beginPath(); ctx.moveTo(axStart, ay); ctx.lineTo(axCur, ay); ctx.stroke();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3 * fade;
-      ctx.beginPath(); ctx.moveTo(axStart, ay); ctx.lineTo(axCur, ay); ctx.stroke();
-      ctx.restore();
-      drawSpr(au, axCur, ay, 40, 0.92 * fade, false);
+      pxRect(axStart, ay - 5, Math.max(P, axCur - axStart), 10, colA);
+      pxRect(axStart, ay - 2, Math.max(P, axCur - axStart), 4, '#ffffff');
+      pxFx('haste', axCur - 18, ay + 6, (p * 2.5) % 1, 0.72, 0, false, 0.82);
+      drawSpr(au, axCur, ay, 40, 0.94 * fade, false);
     }
+    if (p > 0.35) pxFx('cleave', ux + uw * 0.74, cy + 12, clamp((p - 0.35) / 0.6, 0, 1), 1.15, 0, false, 0.95);
 
   } else if (cs.kind === 'star5'){
-    /* 5只五职齐聚：五色五芒星·终极奥义 — 金/红/青/紫/绿五色五芒星 + 五鼠顶点 + 白金超新星 */
+    /* 5只五职齐聚：五色五芒星·终极奥义 — 阶梯五色像素五芒星阵 + 仓库 charge/zap/crit/blessing 中心超新星 */
     var rot5 = p * 1.1;
     var rad5 = Math.min(uw, uh) * (0.18 + 0.24 * Math.min(1, p * 2));
     var p5Cols = ['#ffd466', '#ff6e54', '#7de0ff', '#c48aff', '#74f2a8'];
@@ -4948,22 +4960,23 @@ function drawComboScene(now){
       var a5 = rot5 + s * (Math.PI * 2 / 5) - Math.PI / 2;
       v5.push([cx + Math.cos(a5) * rad5, cy + Math.sin(a5) * rad5 * 0.78]);
     }
-    ctx.fillStyle = 'rgba(20,14,30,' + (0.28 * fade).toFixed(2) + ')';
+    ctx.fillStyle = 'rgba(20,14,30,' + (0.32 * fade).toFixed(2) + ')';
     ctx.fillRect(ux, uy, uw, uh);
     ctx.globalAlpha = fade;
-    ctx.strokeStyle = 'rgba(255,212,102,0.75)'; ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.ellipse(cx, cy, rad5, rad5 * 0.78, 0, 0, Math.PI * 2); ctx.stroke();
+    pxRing(cx, cy, rad5, rad5 * 0.78, '#ffd466', 1);
     var order = [0, 2, 4, 1, 3, 0];
     for (var oi = 0; oi < 5; oi++){
       var vpA = v5[order[oi]], vpB = v5[order[oi + 1]];
-      ctx.strokeStyle = p5Cols[oi]; ctx.lineWidth = 3.6;
-      ctx.beginPath(); ctx.moveTo(vpA[0], vpA[1]); ctx.lineTo(vpB[0], vpB[1]); ctx.stroke();
+      pxLine(vpA[0], vpA[1], vpB[0], vpB[1], 2, p5Cols[oi]);
     }
     for (var vi = 0; vi < 5; vi++){
-      if (typeof drawFourPointStar === 'function') drawFourPointStar(v5[vi][0], v5[vi][1], 11 * fade, -p * 5, p5Cols[vi]);
-      if (us[vi]) drawSpr(us[vi], v5[vi][0], v5[vi][1], 36, 0.92 * fade, false);
+      pxStar(v5[vi][0], v5[vi][1], 9 * fade, p5Cols[vi], '#ffffff');
+      if (us[vi]) drawSpr(us[vi], v5[vi][0], v5[vi][1], 36, 0.94 * fade, false);
     }
-    if (typeof drawFourPointStar === 'function') drawFourPointStar(cx, cy, 28 * fade, p * 6, '#fffbe6');
+    pxFx('charge', cx, cy + 20, (p * 2) % 1, 1.35, 0, false, 0.85);
+    pxFx('zap', cx, cy + 14, clamp(p * 1.2, 0, 1), 1.1, 0, false, 0.92);
+    pxFx('crit', cx, cy + 16, clamp((p - 0.15) / 0.75, 0, 1), 1.15, 0, false, 0.98);
+    pxStar(cx, cy, 22 * fade, '#ffe680', '#ffffff');
   }
   ctx.restore();
 }
