@@ -1512,8 +1512,10 @@ function drawRatDetail(){
 
     if (rat.line === "none"){
       yy1 += 6;
-      txt("白板仓鼠没有职业 —— 先转职，才能学技能书", pad, yy1 + 12,
-          Math.max(10, Math.round(W * 0.024)), "#a89ec0", "left");
+      pxPanel(pad, yy1, W - pad * 2, 34, 'rgba(34,27,48,.88)', 'rgba(232,172,80,.35)', 1);
+      txt("白板仓鼠没有职业 —— 先在「转职证」页转职，才能学技能书", pad + 12, yy1 + 21,
+          Math.max(10, Math.round(W * 0.024)), "#ffd98a", "left");
+      yy1 += 44;
     } else if (learnOk.length){
       secTitle("可学习（背包里有书）", "#ffd98a", yy1 + 14);
       yy1 += 24;
@@ -1536,12 +1538,10 @@ function drawRatDetail(){
       }
     }
     if (!learnOk.length && yy1 < H - 170){
-      var gy0 = Math.min(yy1 + 8, H - 196);
-      rr(pad, gy0, W - pad * 2, 42, 21);
-      ctx.fillStyle = 'rgba(199,182,255,.18)'; ctx.fill();
-      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(199,182,255,.72)'; ctx.stroke();
+      var gy0 = Math.min(yy1 + 6, H - 196);
+      pxBtn(pad, gy0, W - pad * 2, 42, 'rgba(72,58,116,.92)', '#332659', 'rgba(199,182,255,.72)', true);
       txt(bookCount > 0 ? ('背包有 ' + bookCount + ' 本技能书（非本职业） · 去背包') : '背包里没有技能书 · 去背包看看',
-          W / 2, gy0 + 26, Math.max(10, Math.round(W * 0.026)), "#e4dcff", "center", true);
+          W / 2, gy0 + 24, Math.max(10, Math.round(W * 0.026)), "#efeaff", "center", true);
       shopHit(pad, gy0, W - pad * 2, 42, function(){ SHOP.page = 'bag'; sfx('tap'); });
       yy1 = gy0 + 50;
     }
@@ -2504,11 +2504,19 @@ function drawBoxPage(){
     }
     var rat = box[i];
     var sel = BOX.sel === i;
-    rr(cx, cy, cw, ch, 10);
-    ctx.fillStyle = sel ? 'rgba(64,48,30,.92)' : 'rgba(34,27,48,.88)'; ctx.fill();
-    ctx.lineWidth = sel ? 2 : 1;
-    ctx.strokeStyle = sel ? C.amber : 'rgba(255,255,255,.14)'; ctx.stroke();
+    pxPanel(cx, cy, cw, ch,
+            sel ? 'rgba(64,48,30,.94)' : 'rgba(34,27,48,.9)',
+            sel ? '#ffd166' : 'rgba(255,255,255,.14)', sel ? 2 : 1);
     drawRatAt(rat, cx + cw / 2, cy + ch * 0.38, Math.min(50, ch * 0.52), 1);
+    /* 右上角显示携带技能数，一眼辨认带技能的仓鼠 */
+    var bSk = rat.skills || [];
+    if (bSk.length){
+      var sbw = 28, sbh = 14, sbx = cx + cw - sbw - 5, sby = cy + 5;
+      rr(sbx, sby, sbw, sbh, 5);
+      ctx.fillStyle = 'rgba(72,58,122,.92)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(143,184,255,.75)'; ctx.stroke();
+      txt('技' + bSk.length, sbx + sbw / 2, sby + 11, 9, '#b8d4ff', 'center', true);
+    }
     var name = ratLabel(rat); if (name.length > 4) name = name.slice(0, 4);
     txt(name, cx + cw / 2, cy + ch - 22, Math.max(10, Math.round(W * 0.027)), C.ink, 'center', true);
     var ts = rat.talents || [];
@@ -2529,7 +2537,7 @@ function drawBoxPage(){
   if (pages > 1){
     var pw = 34, phh = 26, pyy = top + ROWS * (ch + gy) + 6;
     function pg(bx, label, dir, on){
-      rr(bx, pyy, pw, phh, 13);
+      rr(bx, pyy, pw, phh, 6);
       ctx.fillStyle = on ? C.panel2 : '#241d2e'; ctx.fill();
       ctx.strokeStyle = on ? C.line : '#332b45'; ctx.lineWidth = 1; ctx.stroke();
       txt(label, bx + pw / 2, pyy + 17, 12, on ? C.ink : '#7d7396', 'center', true);
@@ -2544,41 +2552,65 @@ function drawBoxPage(){
         Math.max(10, Math.round(W * 0.025)), '#b5acc9', 'left');
   }
 
-  /* 选中操作（未选中时收成紧凑提示条，选中时展开操作卡） */
+  /* 选中操作（展示天赋 + 携带技能，未选中时收成紧凑提示条） */
   var hasSel = BOX.sel >= 0 && !!box[BOX.sel];
-  var panelH = hasSel ? 116 : 60;
-  var oy = H - panelH - 36;
-  rr(pad, oy, W - pad * 2, panelH, 12);
-  ctx.fillStyle = 'rgba(30,24,44,.9)'; ctx.fill();
-  ctx.lineWidth = 1; ctx.strokeStyle = hasSel ? 'rgba(232,172,80,.42)' : 'rgba(255,255,255,.1)'; ctx.stroke();
+  var panelH = hasSel ? 148 : 60;
+  var oy = H - panelH - 30;
+  pxPanel(pad, oy, W - pad * 2, panelH, 'rgba(30,24,44,.94)',
+          hasSel ? 'rgba(232,172,80,.48)' : 'rgba(255,255,255,.12)', 1);
   if (!hasSel){
-    txt('↑ 先点上面的仓鼠，再选「取出 / 分解」', W / 2, oy + 36, Math.max(11, Math.round(W * 0.028)), '#cfc6e2', 'center', true);
+    txt('↑ 先点上面的仓鼠，再查看技能并「取出 / 分解」', W / 2, oy + 36, Math.max(10, Math.round(W * 0.027)), '#cfc6e2', 'center', true);
     return;
   }
   var cur = box[BOX.sel];
-  txt(ratLabel(cur) + ' · ' + ratLineLabel(cur), pad + 14, oy + 25,
+  txt(ratLabel(cur) + ' · ' + ratLineLabel(cur), pad + 14, oy + 24,
       Math.max(11, Math.round(W * 0.029)), C.ink, 'left', true);
+  txt('★' + ratScore(cur), W - pad - 14, oy + 24, Math.max(11, Math.round(W * 0.028)), '#ffd166', 'right', true);
+
+  var romanB = ['Ⅰ', 'Ⅱ', 'Ⅲ'];
   var tl = (cur.talents || []).map(function(t){
-    return (TALENT_DEF[t.id] ? TALENT_DEF[t.id].name : t.id) + ['Ⅰ','Ⅱ','Ⅲ'][(t.lv || 1) - 1];
-  }).join(' ');
-  txt(tl || '无天赋', pad + 14, oy + 45, Math.max(10, Math.round(W * 0.025)), '#ffd98a', 'left');
+    return (TALENT_DEF[t.id] ? TALENT_DEF[t.id].name : t.id) + (romanB[(t.lv || 1) - 1] || '');
+  }).join(' · ');
+  txt('天赋', pad + 14, oy + 46, Math.max(10, Math.round(W * 0.025)), '#a89ec0', 'left', true);
+  txt(tl || '无', pad + 48, oy + 46, Math.max(10, Math.round(W * 0.025)), tl ? '#ffd98a' : '#7d7396', 'left');
+
+  /* 携带技能行：图标 + 技能名 + 等级，超出则显示 +N */
+  var skB = cur.skills || [];
+  var skY = oy + 68;
+  txt('技能', pad + 14, skY, Math.max(10, Math.round(W * 0.025)), '#a89ec0', 'left', true);
+  if (!skB.length){
+    txt('无', pad + 48, skY, Math.max(10, Math.round(W * 0.025)), '#7d7396', 'left');
+  } else {
+    var cxB = pad + 48;
+    for (var sb = 0; sb < skB.length; sb++){
+      var dB = skillDefs()[skB[sb].id] || {};
+      var lblB = (dB.name || skB[sb].id) + (romanB[Math.min(3, Math.max(1, skB[sb].lv || 1)) - 1] || '');
+      var needB = 18 + lblB.length * 10 + 10;
+      if (cxB + needB > W - pad - 24) break;
+      var hasIcB = drawSkillIcon(skB[sb].id, cxB + 7, skY - 6, 15);
+      var colB = dB.kind === 'mag' ? '#8fb8ff' : (dB.kind === 'buff' ? '#79c98a' : '#ffb37a');
+      txt(lblB, cxB + (hasIcB ? 17 : 0), skY, Math.max(10, Math.round(W * 0.025)), colB, 'left', true);
+      cxB += needB;
+    }
+    if (sb < skB.length){
+      txt('+' + (skB.length - sb), W - pad - 14, skY, Math.max(10, Math.round(W * 0.025)), '#b5acc9', 'right', true);
+    }
+  }
 
   var fits = SHOP.rats.length < rosterCap();
-  var bw = Math.round((W - pad * 2 - 36) / 2), bh = 38;
-  function act(i, label, enabled, color, onTap){
+  var bw = Math.round((W - pad * 2 - 36) / 2), bh = 42;
+  function act(i, label, enabled, color, depthCol, strokeCol, onTap){
     var bx = pad + 14 + i * (bw + 8);
-    rr(bx, oy + 62, bw, bh, 19);
-    ctx.fillStyle = enabled ? color : '#241d2e'; ctx.fill();
-    if (!enabled){ ctx.lineWidth = 1; ctx.strokeStyle = '#3c3352'; ctx.stroke(); }
-    txt(label, bx + bw / 2, oy + 86, Math.max(10, Math.round(W * 0.028)),
-        enabled ? '#241d2e' : '#7d7396', 'center', true);
-    shopHit(bx, oy + 62, bw, bh, onTap);
+    pxBtn(bx, oy + 92, bw, bh, enabled ? color : '#241d2e', depthCol, enabled ? strokeCol : '#3c3352', enabled);
+    txt(label, bx + bw / 2, oy + 92 + (enabled ? 25 : 27), Math.max(10, Math.round(W * 0.028)),
+        enabled ? '#24150e' : '#7d7396', 'center', true);
+    shopHit(bx, oy + 92, bw, bh, onTap);
   }
-  act(0, fits ? '取出到仓鼠栏' : '仓鼠栏已满', fits, C.amber, function(){
+  act(0, fits ? '取出到仓鼠栏' : '仓鼠栏已满', fits, C.amber, '#9c5f18', '#331b12', function(){
     if (!fits){ sfx('invalid'); return; }
     if (boxTake(BOX.sel)) BOX.sel = -1;
   });
-  act(1, '分解 ' + shardValueOf(cur) + ' 碎片', true, 'rgba(217,109,85,.92)', function(){
+  act(1, '分解 ' + shardValueOf(cur) + ' 碎片', true, 'rgba(217,109,85,.92)', '#8a3424', '#4d1b12', function(){
     var gain = boxDecomp(BOX.sel);
     if (gain > 0){ BOX.sel = -1; floatText('碎片 +' + gain, W / 2, oy - 10, '#c7b6ff', true); }
   });
