@@ -1008,10 +1008,11 @@ function layout(){
   var boardW = cs * N;
   var boardY, giftY, giftH;
 
+  var colBarH = 44;
   for (var guard = 0; guard < 12; guard++){
     boardY = H - bottomH - boardW - Math.round(H * 0.02);
     giftY = headerH + Math.round(H * 0.01);
-    giftH = boardY - Math.round(H * 0.014) - giftY;
+    giftH = boardY - colBarH - 10 - giftY;
     if (giftH >= 96 || cs <= 26) break;
     cs--; boardW = cs * N;
   }
@@ -1020,6 +1021,7 @@ function layout(){
     pad: pad, headerH: headerH, bottomH: bottomH,
     cs: cs, boardW: boardW,
     boardX: Math.round((W - boardW) / 2), boardY: boardY,
+    colBarY: boardY - colBarH - 4, colBarH: colBarH,
     giftY: giftY, giftH: Math.max(60, giftH)
   };
 }
@@ -1748,6 +1750,7 @@ function draw(){
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
   drawHeader();
   drawGiftPanel();
+  if (typeof drawColHamsterBar === 'function') drawColHamsterBar();
   drawBoard();
   drawBottom();
 
@@ -3062,6 +3065,7 @@ function releaseUnit(u){
     var foe = weakestEnemy();
     if (!foe){ u.timerMs = STAGE.windupMs; return; }
     var dmg = wasEmpowered ? act.dmg : (u.baseDmg || 0);
+    if (dmg > 0) dmg = Math.round(dmg * colAtkFactor(u));
     if (dmg > 0){
       spawnShot(u, foe, dmg, !!act.pierce, false);
       if (wasEmpowered) floatText('强化', stageXOf(u, false), stageYOf(u, false) - 14, C.amber);
@@ -3143,13 +3147,21 @@ function rpgResetBattle(){
   R.shots = []; R.fx = [];
   R.hitstopUntil = 0; R.shakeUntil = 0; R.shakeMag = 0;
   R.dmgDealt = 0; R.kills = 0; R.floats = []; R.pending = { energy: 0, armor: 0, parts: 0 };
+  R.pendingCol = [
+    { energy: 0, armor: 0, parts: 0 },
+    { energy: 0, armor: 0, parts: 0 },
+    { energy: 0, armor: 0, parts: 0 },
+    { energy: 0, armor: 0, parts: 0 },
+    { energy: 0, armor: 0, parts: 0 }
+  ];
+  R.colFlash = [null, null, null, null, null];
   R.cursor = { parts: 0, energy: 0 };
   R.ultFlash = 0; R.banner = null; R.log = [];
   R.outOfStock = false; R.graceUntil = 0;
   // 波间补给只在本关有效：开新关时清空
   R.buffArmorMax = 0; R.buffDmgMul = 1; R.buffAtkMul = 1; R.pick = null;
-  /* 三色绑定：{energy,armor,parts} → 我方槽位；-1 = 未绑定（自动分配） */
-  if (!R.feed) R.feed = { energy: -1, armor: -1, parts: -1 };
+  /* 列直连模式取代旧拖动绑定 */
+  R.feed = { energy: -1, armor: -1, parts: -1 };
 
   buildSquad();
   applyPassives();
@@ -3311,17 +3323,57 @@ function spawnWave(idx){
   pushLog('第 ' + (idx + 1) + ' 波进场');
 }
 
-/* ---------- 9. 资源产出：包装 commitClear 采集每格类型 ---------- */
+/* ---------- 9. 资源产出：包装 commitClear 采集每格类型与列号 ---------- */
+function ensurePendingCol(){
+  if (!R.pendingCol || R.pendingCol.length < 5){
+    R.pendingCol = [
+      { energy: 0, armor: 0, parts: 0 },
+      { energy: 0, armor: 0, parts: 0 },
+      { energy: 0, armor: 0, parts: 0 },
+      { energy: 0, armor: 0, parts: 0 },
+      { energy: 0, armor: 0, parts: 0 }
+    ];
+  }
+  return R.pendingCol;
+}
+
+function colTargetUnit(col){
+  var units = R.units || [];
+  if (units[col] && units[col].alive) return units[col];
+  var best = null, bestD = 99;
+  for (var i = 0; i < units.length; i++){
+    var u = units[i];
+    if (!u || !u.alive) continue;
+    var d = Math.abs((u.slot !== undefined ? u.slot : i) - col);
+    if (d < bestD){ bestD = d; best = u; }
+  }
+  return best;
+}
+
+function colAtkFactor(u){
+  if (!u || !u.colAtkUntil) return 1;
+  return (performance.now() < u.colAtkUntil) ? (u.colAtkMul || 1.25) : 1;
+}
+
 var _rpgCommitClear = commitClear;
 commitClear = function(cells, round, log, rec, label){
-  var i, k, t;
+  var i, k, r0, c0, t;
   var cnt = { energy: 0, armor: 0, parts: 0 };
+  var colCnt = [
+    { energy: 0, armor: 0, parts: 0 },
+    { energy: 0, armor: 0, parts: 0 },
+    { energy: 0, armor: 0, parts: 0 },
+    { energy: 0, armor: 0, parts: 0 },
+    { energy: 0, armor: 0, parts: 0 }
+  ];
   for (i = 0; i < cells.length; i++){
     k = cells[i].split(',');
-    t = S.board[+k[0]][+k[1]];
-    if (t === 0) cnt.energy++;
-    else if (t === 1) cnt.armor++;
-    else if (t === 2) cnt.parts++;
+    r0 = +k[0]; c0 = +k[1];
+    t = S.board[r0][c0];
+    var cc = (c0 >= 0 && c0 < 5) ? colCnt[c0] : null;
+    if (t === 0){ cnt.energy++; if (cc) cc.energy++; }
+    else if (t === 1){ cnt.armor++; if (cc) cc.armor++; }
+    else if (t === 2){ cnt.parts++; if (cc) cc.parts++; }
   }
   var gain = _rpgCommitClear.apply(null, arguments);
   var inTool = R.inTool !== null && R.inTool !== undefined;
@@ -3329,13 +3381,13 @@ commitClear = function(cells, round, log, rec, label){
     var r = Math.max(1, round || 1);
     var mult = ((CFG.cascade[r - 1] !== undefined ? CFG.cascade[r - 1] : CFG.cascade[CFG.cascade.length - 1])
              + (R.cascadeBonus || 0)) * multYield();
-    addYield(cnt, mult);
+    addYield(cnt, mult, colCnt);
     multBump(r);
   }
   return gain;
 };
 
-function addYield(cnt, mult){
+function addYield(cnt, mult, colCnt){
   var ym = (R.mod && R.mod.yieldMul) || {};
   var ye = ym.energy === undefined ? 1 : ym.energy;
   var ya = ym.armor === undefined ? 1 : ym.armor;
@@ -3343,6 +3395,16 @@ function addYield(cnt, mult){
   R.pending.energy += cnt.energy * CFG_YIELD.energy * mult * ye;
   R.pending.armor  += cnt.armor  * CFG_YIELD.armor  * mult * ya;
   R.pending.parts  += cnt.parts  * CFG_YIELD.parts  * mult * yp;
+  if (colCnt){
+    var pc = ensurePendingCol();
+    for (var c = 0; c < 5; c++){
+      var cc = colCnt[c];
+      if (!cc) continue;
+      pc[c].energy += cc.energy * CFG_YIELD.energy * mult * ye;
+      pc[c].armor  += cc.armor  * CFG_YIELD.armor  * mult * ya;
+      pc[c].parts  += cc.parts  * CFG_YIELD.parts  * mult * yp;
+    }
+  }
   R.cellsThisTurn = (R.cellsThisTurn || 0) + cnt.energy + cnt.armor + cnt.parts;
   R.lastYield = { energy: cnt.energy, armor: cnt.armor, parts: cnt.parts, mult: mult };
 }
@@ -3675,6 +3737,7 @@ function unitStrike(u, empowered){
   u.animStrike = now;
   var act = u.act || null;
   var dmg = empowered && act ? act.dmg : (u.baseDmg || 0);
+  if (dmg > 0 && (!act || act.kind !== 'heal')) dmg = Math.round(dmg * colAtkFactor(u));
   if (dmg <= 0) return;
   if (act && act.kind === 'heal'){
     var ally = weakestAlly();
@@ -3851,22 +3914,7 @@ function spawnFx(id, x, y, opt){
 }
 window.__spawnFx = spawnFx;   /* 调试钩子 */
 function drawFeedOverlay(){
-  if (S.phase !== "play") return;
-  if (R.cancelFor >= 0 && R.units && R.units[R.cancelFor] && R.units[R.cancelFor].alive){
-    var cu = R.units[R.cancelFor];
-    var cx2 = unitX(cu), cy2 = unitY(cu) - 62;
-    rr(cx2 - 26, cy2 - 10, 52, 20, 10);
-    ctx.fillStyle = "rgba(20,16,28,.92)"; ctx.fill();
-    ctx.lineWidth = 1; ctx.strokeStyle = "rgba(232,172,80,.8)"; ctx.stroke();
-    txt('取消', cx2 + 8, cy2 + 5, 10, '#ffd98a', 'center', true);
-    drawSnackGlyph(cx2 - 13, cy2, 10, 1);
-  }
-  if (FEED_DRAG && FEED_PT){
-    ctx.save();
-    ctx.globalAlpha = 0.8;
-    drawSnackGlyph(FEED_PT[0], FEED_PT[1] - 20, 16, FEED_DRAG.type);
-    ctx.restore();
-  }
+  /* 已改为"5列直连5只仓鼠"，不再需要跨屏拖动指示层 */
 }
 
 function drawFxLayer(now){
@@ -4818,17 +4866,108 @@ function rpgTurn(wasStep){
     units: R.units.map(function(u){ return u ? (u.id + '|' + u.eats + '|' + u.need + '|' + u.alive) : 'null'; })
   };
   R.cellsThisTurn = 0;
-  // ① 资源结算（护甲每步有软顶：大消除不该一步把盾补满，否则实时制下永远打不穿）
+  // ① 资源结算：5列直连5只仓鼠（护甲仍有每步软顶，溢出自动分给队友不浪费）
   var p = R.pending;
-  if (p.armor > 0){
-    var armorGain = Math.min(p.armor, CFG.armorStepCap || 999);
-    distributeArmor(armorGain);
-    floatText('盾 +' + Math.round(armorGain), stageXOf(null, false), L.giftY + L.giftH - 46, '#9fc6ff');
+  var pc = ensurePendingCol();
+  var nowTurn = performance.now();
+  if (!R.colFlash || R.colFlash.length < 5) R.colFlash = [null, null, null, null, null];
+
+  var colSumA = 0, colSumE = 0, colSumP = 0;
+  for (var ci0 = 0; ci0 < 5; ci0++){
+    colSumA += pc[ci0].armor;
+    colSumE += pc[ci0].energy;
+    colSumP += pc[ci0].parts;
   }
-  distributeResource('parts', p.parts);
-  distributeResource('energy', p.energy);
-  distributeSkillEnergy(p.energy);
+
+  if (colSumA + colSumE + colSumP > 0){
+    var armorCap = CFG.armorStepCap || 999;
+    var armorScale = (colSumA > armorCap) ? (armorCap / colSumA) : 1;
+    var totalArmorApplied = 0;
+    for (var col = 0; col < 5; col++){
+      var cp = pc[col];
+      if (!cp || (cp.armor <= 0 && cp.energy <= 0 && cp.parts <= 0)) continue;
+      var tu = colTargetUnit(col);
+      var tags = [];
+      var flashCol = '#ffd166';
+
+      /* 饼干 → 护盾 */
+      if (cp.armor > 0){
+        var aAmt = cp.armor * armorScale;
+        totalArmorApplied += aAmt;
+        var aLeft = aAmt;
+        if (tu && tu.alive) aLeft -= shieldGive(tu, aLeft);
+        if (aLeft > 0.01) distributeArmor(aLeft);
+        tags.push('+盾');
+        flashCol = '#9fc6ff';
+      }
+
+      /* 花生 → 技能能量 + 能量充能 */
+      if (cp.energy > 0){
+        var eLeft = cp.energy;
+        if (tu && tu.alive) eLeft -= skillEngGive(tu, eLeft);
+        if (eLeft > 0.01) distributeSkillEnergy(eLeft);
+
+        var ecLeft = cp.energy;
+        if (tu && tu.alive && tu.eats === 'energy' && tu.need > 0){
+          var eRoom = Math.max(0, tu.need - tu.charge);
+          if (eRoom > 0.01){
+            var ePut = Math.min(eRoom, ecLeft);
+            tu.charge += ePut;
+            ecLeft -= ePut;
+            if (tu.charge >= tu.need - 0.001){ tu.charge = tu.need; tu.ready = true; }
+          }
+        }
+        if (ecLeft > 0.01) distributeResource('energy', ecLeft);
+        tags.push('+技');
+        flashCol = '#ffd166';
+      }
+
+      /* 瓜子 → 攻击加成（4.5秒 +25%）+ 零件充能 */
+      if (cp.parts > 0){
+        if (tu && tu.alive){
+          tu.colAtkMul = 1.25;
+          tu.colAtkUntil = nowTurn + 4500;
+        }
+        var pLeft = cp.parts;
+        if (tu && tu.alive && tu.eats === 'parts' && tu.need > 0){
+          var pRoom = Math.max(0, tu.need - tu.charge);
+          if (pRoom > 0.01){
+            var pPut = Math.min(pRoom, pLeft);
+            tu.charge += pPut;
+            pLeft -= pPut;
+            if (tu.charge >= tu.need - 0.001){ tu.charge = tu.need; tu.ready = true; }
+          }
+        }
+        if (pLeft > 0.01) distributeResource('parts', pLeft);
+        tags.push('+攻');
+        flashCol = '#79c98a';
+      }
+
+      R.colFlash[col] = {
+        color: flashCol,
+        tag: tags.join(' '),
+        t0: nowTurn,
+        spill: !(R.units && R.units[col] && R.units[col].alive)
+      };
+    }
+    if (totalArmorApplied > 0){
+      floatText('盾 +' + Math.round(totalArmorApplied), stageXOf(null, false), L.giftY + L.giftH - 46, '#9fc6ff');
+    }
+  } else {
+    /* 非棋盘列来源的兜底（例如道具直接写入 R.pending） */
+    if (p.armor > 0){
+      var armorGain = Math.min(p.armor, CFG.armorStepCap || 999);
+      distributeArmor(armorGain);
+      floatText('盾 +' + Math.round(armorGain), stageXOf(null, false), L.giftY + L.giftH - 46, '#9fc6ff');
+    }
+    distributeResource('parts', p.parts);
+    distributeResource('energy', p.energy);
+    distributeSkillEnergy(p.energy);
+  }
   R.pending = { energy: 0, armor: 0, parts: 0 };
+  for (var ci1 = 0; ci1 < 5; ci1++){
+    pc[ci1].energy = 0; pc[ci1].armor = 0; pc[ci1].parts = 0;
+  }
 
   /* 记录这一拍谁吃到了资源 → 头顶飘一个 ▲（让"平均分配"看得见） */
   R.fedNow = R.fedNow || [];
@@ -5056,59 +5195,7 @@ function clearBindings(slot){
   if (n) sfx("tap");
   return n;
 }
-canvas.addEventListener("pointerdown", function(e){
-  try {
-    if (S.phase !== "play") return;
-    var rect = canvas.getBoundingClientRect();
-    var px = e.clientX - rect.left, py = e.clientY - rect.top - SAFE_TOP;
-    FEED_PT = [px, py];
-    if (R.cancelFor >= 0){
-      var cu = R.units[R.cancelFor];
-      if (cu && cu.alive){
-        var cx2 = unitX(cu), cy2 = unitY(cu) - 62;
-        if (Math.abs(px - cx2) < 26 && Math.abs(py - cy2) < 12){
-          clearBindings(R.cancelFor);
-          R.cancelFor = -1;
-          e.preventDefault(); e.stopImmediatePropagation();
-          return;
-        }
-      }
-      R.cancelFor = -1;
-    }
-    var cell = (typeof hitCell === "function") ? hitCell(px, py) : null;
-    if (cell){
-      var t = S.board[cell[0]] ? S.board[cell[0]][cell[1]] : null;
-      FEED_DRAG = (t === 0 || t === 1 || t === 2) ? { type: t, x0: px, y0: py } : null;
-      return;
-    }
-    var u2 = allyAtPoint(px, py);
-    if (u2){
-      var has = R.feed && (R.feed.energy === u2.slot || R.feed.armor === u2.slot || R.feed.parts === u2.slot);
-      R.cancelFor = has ? u2.slot : -1;
-    }
-  } catch (err) {}
-}, true);
-canvas.addEventListener("pointermove", function(e){
-  try {
-    var rect = canvas.getBoundingClientRect();
-    FEED_PT = [e.clientX - rect.left, e.clientY - rect.top - SAFE_TOP];
-  } catch (err) {}
-}, true);
-canvas.addEventListener("pointerup", function(e){
-  try {
-    if (!FEED_DRAG || S.phase !== "play"){ FEED_DRAG = null; return; }
-    var rect = canvas.getBoundingClientRect();
-    var px = e.clientX - rect.left, py = e.clientY - rect.top - SAFE_TOP;
-    var moved = Math.abs(px - FEED_DRAG.x0) + Math.abs(py - FEED_DRAG.y0);
-    var t = FEED_DRAG.type;
-    FEED_DRAG = null;
-    var u = allyAtPoint(px, py);
-    if (u && moved > 24){
-      bindSnackTo(SNACK_RES[t], u);
-      e.preventDefault(); e.stopImmediatePropagation();
-    }
-  } catch (err) {}
-}, true);
+/* 已由"5列直连5只仓鼠"取代旧的跨屏拖动绑定，棋盘拖动完全留给三消交换 */
 
 canvas.addEventListener('pointerdown', function(e){
   if (!(R.tut && R.tutSwap && !R.tutUlt)) return;
@@ -5765,6 +5852,146 @@ function drawFactoryBackdrop(x, y, w, h, beltY, now){
 
 /* 接管原礼盒面板：draw() 里调的是 drawGiftPanel，这里直接换绑 */
 drawGiftPanel = drawStage;
+
+/* ---------- 5列直连仓鼠头像条（紧贴棋盘上方，一一对应 0..4 列） ---------- */
+var COL_CLS_TAG = { tank: '盾', blade: '战', shot: '射', hex: '法', care: '辅' };
+function drawColHamsterBar(){
+  if (S.phase !== 'play' && S.phase !== 'pick' && S.phase !== 'win' && S.phase !== 'lose') return;
+  if (!L || L.colBarY === undefined || !L.colBarH) return;
+  var now = performance.now();
+  var units = R.units || [];
+  var flashes = R.colFlash || [];
+  var cs = L.cs;
+  var cy = L.colBarY;
+  var ch = L.colBarH - 3;
+
+  for (var c = 0; c < N; c++){
+    var cx = L.boardX + c * cs + 2;
+    var cw = cs - 4;
+    var u = units[c] || null;
+    var alive = !!(u && u.alive);
+    var fl = flashes[c];
+    var flAge = fl ? (now - fl.t0) : 9999;
+    var flOn = fl && flAge >= 0 && flAge < 750;
+    var flFade = flOn ? (1 - flAge / 750) : 0;
+    var atkBoosted = alive && colAtkFactor(u) > 1;
+
+    ctx.save();
+    /* 卡片底板（像素斜切风） */
+    rr(cx, cy, cw, ch, 6);
+    ctx.fillStyle = alive ? '#2b223d' : '#211a30';
+    ctx.fill();
+
+    /* 消除闪光底色 */
+    if (flOn){
+      ctx.save();
+      ctx.globalAlpha = 0.24 * flFade;
+      rr(cx + 1, cy + 1, cw - 2, ch - 2, 5);
+      ctx.fillStyle = fl.color || '#ffd166';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    /* 顶部 1px 高光线 */
+    ctx.fillStyle = alive ? 'rgba(255,255,255,0.11)' : 'rgba(255,255,255,0.04)';
+    ctx.fillRect(cx + 4, cy + 1, cw - 8, 1);
+
+    /* 边框：消除亮色 > 攻↑绿框 > 常态 */
+    rr(cx, cy, cw, ch, 6);
+    ctx.lineWidth = flOn ? 1.8 : (atkBoosted ? 1.4 : 1);
+    ctx.strokeStyle = flOn ? (fl.color || '#ffd166')
+                    : (atkBoosted ? '#79c98a' : (alive ? '#554973' : '#3a3150'));
+    ctx.stroke();
+
+    /* 底部指向本列的小三角，一眼看懂"这一列喂给上面这只鼠" */
+    var tx = Math.round(cx + cw * 0.5);
+    var ty = cy + ch;
+    ctx.beginPath();
+    ctx.moveTo(tx - 4, ty - 1);
+    ctx.lineTo(tx + 4, ty - 1);
+    ctx.lineTo(tx, ty + 4);
+    ctx.closePath();
+    ctx.fillStyle = flOn ? (fl.color || '#ffd166') : (atkBoosted ? '#79c98a' : (alive ? '#554973' : '#3a3150'));
+    ctx.fill();
+
+    if (u){
+      var sp = Math.min(30, ch - 6);
+      var sx = cx + 3;
+      var sy = cy + Math.round((ch - sp) / 2);
+      var art = (typeof unitArtImg === 'function') ? unitArtImg(unitArtKey(u), false, u, now) : null;
+      ctx.save();
+      if (!alive) ctx.globalAlpha = 0.32;
+      ctx.imageSmoothingEnabled = false;
+      if (art && art.complete && art.naturalWidth > 0){
+        ctx.drawImage(art, sx, sy, sp, sp);
+      } else {
+        /* 无图兜底：圆形仓鼠色块 */
+        ctx.fillStyle = '#e8ac50';
+        ctx.beginPath();
+        ctx.arc(sx + sp / 2, sy + sp / 2, sp * 0.38, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      var bx = sx + sp + 4;
+      var bw = Math.max(14, cw - sp - 9);
+      if (alive){
+        /* 右上状态标：瓜子攻↑ 或 职业简称 */
+        if (atkBoosted){
+          txt('攻↑', bx + bw / 2, cy + 12, 9, '#8ee09c', 'center', true);
+        } else {
+          var clsTag = COL_CLS_TAG[u.cls] || '工';
+          txt(clsTag, bx + bw / 2, cy + 12, 9, '#bfb5d4', 'center', true);
+        }
+
+        /* 三条微状态条：HP(绿) / 护盾(蓝) / 技能能量(金) */
+        var hpPct = clamp((u.hp || 0) / Math.max(1, u.hpMax || 1), 0, 1);
+        var shPct = clamp((u.shield || 0) / Math.max(1, u.shieldMax || 1), 0, 1);
+        var enPct = clamp((u.skillEng || 0) / 100, 0, 1);
+        var barH = 4;
+        var y1 = cy + 16, y2 = cy + 23, y3 = cy + 30;
+
+        /* HP */
+        ctx.fillStyle = '#171222'; ctx.fillRect(bx, y1, bw, barH);
+        if (hpPct > 0){
+          ctx.fillStyle = hpPct < 0.35 ? '#e07058' : '#69c882';
+          ctx.fillRect(bx, y1, Math.max(2, Math.round(bw * hpPct)), barH);
+        }
+        /* Shield */
+        ctx.fillStyle = '#171222'; ctx.fillRect(bx, y2, bw, barH);
+        if (shPct > 0){
+          ctx.fillStyle = '#7ec0ff';
+          ctx.fillRect(bx, y2, Math.max(2, Math.round(bw * shPct)), barH);
+        }
+        /* Skill Energy */
+        ctx.fillStyle = '#171222'; ctx.fillRect(bx, y3, bw, barH);
+        if (enPct > 0){
+          ctx.fillStyle = enPct >= 0.99 ? '#fff099' : '#ffd166';
+          ctx.fillRect(bx, y3, Math.max(2, Math.round(bw * enPct)), barH);
+        }
+      } else {
+        txt('退场', bx + bw / 2, cy + Math.round(ch * 0.58), 9, '#8b80a0', 'center', false);
+      }
+    } else {
+      txt('空位', cx + cw / 2, cy + Math.round(ch * 0.58), 9, '#6f6587', 'center', false);
+    }
+
+    /* 消除飘字标签（+盾 / +技 / +攻） */
+    if (flOn && fl.tag){
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, flFade * 1.4);
+      var py = cy - 4 - Math.round((1 - flFade) * 14);
+      var tw = Math.max(28, fl.tag.length * 10 + 10);
+      rr(tx - tw / 2, py - 12, tw, 15, 7);
+      ctx.fillStyle = 'rgba(20,15,30,0.92)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = fl.color || '#ffd166'; ctx.stroke();
+      txt(fl.tag, tx, py - 1, 9, fl.color || '#ffd166', 'center', true);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+}
 
 function dashBox(x, y, w, h, r){
   ctx.save();

@@ -726,10 +726,11 @@ function layout(){
   var boardW = cs * N;
   var boardY, giftY, giftH;
 
+  var colBarH = 44;
   for (var guard = 0; guard < 12; guard++){
     boardY = H - bottomH - boardW - Math.round(H * 0.02);
     giftY = headerH + Math.round(H * 0.01);
-    giftH = boardY - Math.round(H * 0.014) - giftY;
+    giftH = boardY - colBarH - 10 - giftY;
     if (giftH >= 96 || cs <= 26) break;
     cs--; boardW = cs * N;
   }
@@ -738,6 +739,7 @@ function layout(){
     pad: pad, headerH: headerH, bottomH: bottomH,
     cs: cs, boardW: boardW,
     boardX: Math.round((W - boardW) / 2), boardY: boardY,
+    colBarY: boardY - colBarH - 4, colBarH: colBarH,
     giftY: giftY, giftH: Math.max(60, giftH)
   };
 }
@@ -1466,6 +1468,7 @@ function draw(){
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
   drawHeader();
   drawGiftPanel();
+  if (typeof drawColHamsterBar === 'function') drawColHamsterBar();
   drawBoard();
   drawBottom();
 
