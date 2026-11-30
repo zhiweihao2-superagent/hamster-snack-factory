@@ -6420,7 +6420,7 @@ function drawIntroOverlay(){
 /* ---------- 消除星光指引：从消除格子出发，经列头像条飞向战场上的对应仓鼠 ---------- */
 var STAR_PALETTE = [
   { main: '#ffd466', glow: 'rgba(255,212,102,', core: '#fffbe6' }, /* 0 花生：金 */
-  { main: '#84c5ff', glow: 'rgba(132,197,255,', core: '#edf7ff' }, /* 1 饼干：蓝 */
+  { main: '#ff7a66', glow: 'rgba(255,122,102,', core: '#ffece8' }, /* 1 饼干：红 */
   { main: '#7fe295', glow: 'rgba(127,226,149,', core: '#ecfff0' }  /* 2 瓜子：绿 */
 ];
 
