@@ -3164,6 +3164,7 @@ function rpgResetBattle(){
     { energy: 0, armor: 0, parts: 0 }
   ];
   R.colFlash = [null, null, null, null, null];
+  R.stars = []; R.starBursts = [];
   R.cursor = { parts: 0, energy: 0 };
   R.ultFlash = 0; R.banner = null; R.log = [];
   R.outOfStock = false; R.graceUntil = 0;
@@ -3375,14 +3376,15 @@ commitClear = function(cells, round, log, rec, label){
     { energy: 0, armor: 0, parts: 0 },
     { energy: 0, armor: 0, parts: 0 }
   ];
+  var starCells = [];
   for (i = 0; i < cells.length; i++){
     k = cells[i].split(',');
     r0 = +k[0]; c0 = +k[1];
     t = S.board[r0][c0];
     var cc = (c0 >= 0 && c0 < 5) ? colCnt[c0] : null;
-    if (t === 0){ cnt.energy++; if (cc) cc.energy++; }
-    else if (t === 1){ cnt.armor++; if (cc) cc.armor++; }
-    else if (t === 2){ cnt.parts++; if (cc) cc.parts++; }
+    if (t === 0){ cnt.energy++; if (cc) cc.energy++; starCells.push([r0, c0, 0]); }
+    else if (t === 1){ cnt.armor++; if (cc) cc.armor++; starCells.push([r0, c0, 1]); }
+    else if (t === 2){ cnt.parts++; if (cc) cc.parts++; starCells.push([r0, c0, 2]); }
   }
   var gain = _rpgCommitClear.apply(null, arguments);
   var inTool = R.inTool !== null && R.inTool !== undefined;
@@ -3391,6 +3393,7 @@ commitClear = function(cells, round, log, rec, label){
     var mult = ((CFG.cascade[r - 1] !== undefined ? CFG.cascade[r - 1] : CFG.cascade[CFG.cascade.length - 1])
              + (R.cascadeBonus || 0)) * multYield();
     addYield(cnt, mult, colCnt);
+    if (typeof spawnStarGuides === 'function' && starCells.length) spawnStarGuides(starCells);
     multBump(r);
   }
   return gain;
@@ -6423,10 +6426,172 @@ function drawIntroOverlay(){
   else if (R.tut && !R.tutUlt) drawTutorialResourcePage(now);
 }
 
+/* ---------- 消除星光指引：从消除格子出发，经列头像条飞向战场上的对应仓鼠 ---------- */
+var STAR_PALETTE = [
+  { main: '#ffd466', glow: 'rgba(255,212,102,', core: '#fffbe6' }, /* 0 花生：金 */
+  { main: '#84c5ff', glow: 'rgba(132,197,255,', core: '#edf7ff' }, /* 1 饼干：蓝 */
+  { main: '#7fe295', glow: 'rgba(127,226,149,', core: '#ecfff0' }  /* 2 瓜子：绿 */
+];
+
+function spawnStarGuides(starCells){
+  if (!L || !L.cs || !starCells || !starCells.length) return;
+  if (!R.stars) R.stars = [];
+  var now = performance.now();
+  for (var i = 0; i < starCells.length; i++){
+    var sc = starCells[i];
+    var r0 = sc[0], c0 = sc[1], t = sc[2];
+    var u = colTargetUnit(c0);
+    if (!u) continue;
+    var sx = L.boardX + (c0 + 0.5) * L.cs;
+    var sy = L.boardY + (r0 + 0.5) * L.cs;
+    var colMidX = L.boardX + (c0 + 0.5) * L.cs;
+    var colMidY = (L.colBarY !== undefined) ? (L.colBarY + L.colBarH * 0.45) : (L.boardY - 22);
+    var side = ((i % 2) ? 1 : -1) * (10 + (i % 3) * 7);
+    R.stars.push({
+      t0: now + i * 28,
+      dur: 480 + (i % 3) * 45,
+      sx: sx, sy: sy,
+      cx: colMidX + side, cy: colMidY,
+      unit: u,
+      fallbackX: unitX(u),
+      fallbackY: unitY(u) - 22,
+      type: t,
+      spin: (i * 0.9)
+    });
+    if (R.stars.length > 30) R.stars.shift();
+  }
+}
+
+function drawFourPointStar(x, y, r, rot, fill){
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  var inner = r * 0.34;
+  for (var k = 0; k < 8; k++){
+    var ang = k * Math.PI / 4;
+    var rad = (k % 2 === 0) ? r : inner;
+    var px = Math.cos(ang) * rad, py = Math.sin(ang) * rad;
+    if (k === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function bezierPt(p0, p1, p2, t){
+  var u = 1 - t;
+  return u * u * p0 + 2 * u * t * p1 + t * t * p2;
+}
+
+function drawStarGuides(now){
+  var stars = R.stars;
+  var bursts = R.starBursts;
+  if ((!stars || !stars.length) && (!bursts || !bursts.length)) return;
+
+  if (stars && stars.length){
+    for (var i = stars.length - 1; i >= 0; i--){
+      var st = stars[i];
+      var age = now - st.t0;
+      if (age < 0) continue;
+      var u = st.unit;
+      var tx = (u && u.alive) ? unitX(u) : st.fallbackX;
+      var ty = (u && u.alive) ? (unitY(u) - 22) : st.fallbackY;
+      st.fallbackX = tx; st.fallbackY = ty;
+
+      var p = age / st.dur;
+      var pal = STAR_PALETTE[st.type] || STAR_PALETTE[0];
+      if (p >= 1){
+        /* 抵达仓鼠：绽放一圈小星光 */
+        if (!R.starBursts) R.starBursts = [];
+        R.starBursts.push({ x: tx, y: ty, t0: now, dur: 260, type: st.type });
+        if (R.starBursts.length > 18) R.starBursts.shift();
+        stars.splice(i, 1);
+        continue;
+      }
+
+      /* 缓出加速：起手轻快、落点精准 */
+      var te = p < 0.5 ? (2 * p * p) : (1 - Math.pow(-2 * p + 2, 2) / 2);
+      var hx = bezierPt(st.sx, st.cx, tx, te);
+      var hy = bezierPt(st.sy, st.cy, ty, te);
+
+      ctx.save();
+      /* 柔光拖尾丝带（6 节渐隐光粒 + 细连线） */
+      ctx.beginPath();
+      var started = false;
+      for (var k = 6; k >= 0; k--){
+        var tk = Math.max(0, te - k * 0.042);
+        var px = bezierPt(st.sx, st.cx, tx, tk);
+        var py = bezierPt(st.sy, st.cy, ty, tk);
+        if (!started){ ctx.moveTo(px, py); started = true; }
+        else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = pal.glow + '0.42)';
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      for (var j = 5; j >= 1; j--){
+        var tj = Math.max(0, te - j * 0.048);
+        var dx = bezierPt(st.sx, st.cx, tx, tj);
+        var dy = bezierPt(st.sy, st.cy, ty, tj);
+        var fade = (1 - j / 6) * 0.85;
+        ctx.fillStyle = pal.glow + fade.toFixed(2) + ')';
+        ctx.beginPath();
+        ctx.arc(dx, dy, Math.max(1.2, 3.4 - j * 0.42), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      /* 头部星光光晕 + 四角星本体 */
+      ctx.fillStyle = pal.glow + '0.32)';
+      ctx.beginPath();
+      ctx.arc(hx, hy, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawFourPointStar(hx, hy, 7.2, st.spin + p * 3.8, pal.main);
+      drawFourPointStar(hx, hy, 3.8, st.spin + p * 3.8 + 0.4, pal.core);
+      ctx.restore();
+    }
+  }
+
+  /* 抵达仓鼠时的星光绽放 */
+  if (bursts && bursts.length){
+    for (var b = bursts.length - 1; b >= 0; b--){
+      var bu = bursts[b];
+      var bAge = now - bu.t0;
+      if (bAge >= bu.dur){ bursts.splice(b, 1); continue; }
+      var bp = bAge / bu.dur;
+      var bFade = 1 - bp;
+      var bPal = STAR_PALETTE[bu.type] || STAR_PALETTE[0];
+      ctx.save();
+      ctx.strokeStyle = bPal.glow + (0.65 * bFade).toFixed(2) + ')';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(bu.x, bu.y, 6 + bp * 16, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (var s = 0; s < 5; s++){
+        var ang = s * (Math.PI * 2 / 5) + bp * 0.8;
+        var dist = 5 + bp * 18;
+        var sx2 = bu.x + Math.cos(ang) * dist;
+        var sy2 = bu.y + Math.sin(ang) * dist;
+        ctx.globalAlpha = bFade;
+        drawFourPointStar(sx2, sy2, 4.2 * (1 - bp * 0.4), ang, s % 2 ? bPal.core : bPal.main);
+      }
+      ctx.restore();
+    }
+  }
+}
+
 var _rpgDrawOverlay = draw;
 draw = function(){
   _rpgDrawOverlay();
-  if (S.phase === 'play') drawIntroOverlay();
+  if (S.phase === 'play'){
+    drawStarGuides(performance.now());
+    drawIntroOverlay();
+  }
 };
 
 /* 抬手时朝对面探身（左右对峙：我方往右、敌方往左），让"要打人了"看得见 */
