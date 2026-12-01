@@ -14113,7 +14113,13 @@ function drawFuse(){
       rr(obx, oby, obw, obh, 6);
       ctx.fillStyle = 'rgba(121,201,138,.28)'; ctx.fill();
       ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(121,201,138,.85)'; ctx.stroke();
-      txt('上', obx + obw / 2, oby + 10, 8, '#9ce8b2', 'center', true);
+      txt('战', obx + obw / 2, oby + 10, 8, '#9ce8b2', 'center', true);
+    } else {
+      var rbw = 18, rbh = 13, rbx = cx + cw - rbw - 6, rby = cy + 6;
+      rr(rbx, rby, rbw, rbh, 6);
+      ctx.fillStyle = 'rgba(92,82,120,.38)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(176,166,204,.45)'; ctx.stroke();
+      txt('休', rbx + rbw / 2, rby + 10, 8, '#c8bede', 'center', true);
     }
     txt((LINE_NAME[r.line] || '工鼠') + ' T' + (r.tier || 1), cx + 7, cy + 18, Math.max(10, Math.round(W * 0.027)), C.ink, 'left', true);
     /* 第2行：天赋技能 */
@@ -14724,7 +14730,7 @@ function drawRatStats(x, y, w){
 
   txt(String(u.name || "仓鼠").slice(0, 7), x + pad, y + 21, Math.max(12, Math.round(W * 0.032)),
       C.ink, 'left', true);
-  txt(ratLineLabel(rat) + (onField ? ' · 上场' : ''), x + pad, y + 36,
+  txt(ratLineLabel(rat) + (onField ? ' · 出战中' : ' · 休息中'), x + pad, y + 36,
       Math.max(9, Math.round(W * 0.024)), onField ? '#79c98a' : '#a89ec0', 'left');
 
   function panelBtn(bx, label, enabled, tone, onTap){
@@ -14995,11 +15001,15 @@ function drawRatCard(x, y, w, h, idx){
     ctx.fillStyle = "rgba(255,209,102,.9)"; ctx.fill();
     txt("NEW", x + w - nw / 2 - 6, y + h - nh + 3, 8, "#241d2e", "center", true);
   }
+  var bw2 = 16, bh2 = 12;
+  rr(x + 8, y + h - bh2 - 4, bw2, bh2, 6);
   if (onSquad){
-    var bw2 = 16, bh2 = 12;
-    rr(x + 8, y + h - bh2 - 4, bw2, bh2, 6);
-    ctx.fillStyle = "rgba(121,201,138,.9)"; ctx.fill();
-    txt("上", x + 16, y + h - 8, 8, "#12301c", "center", true);
+    ctx.fillStyle = "rgba(121,201,138,.92)"; ctx.fill();
+    txt("战", x + 16, y + h - 8, 8, "#12301c", "center", true);
+  } else {
+    ctx.fillStyle = "rgba(78,68,104,.82)"; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = "rgba(176,166,204,.45)"; ctx.stroke();
+    txt("休", x + 16, y + h - 8, 8, "#d2c9e8", "center", true);
   }
   if (typeof ratHasUnseenGear === 'function' && ratHasUnseenGear(idx)){
     var gp = 0.52 + 0.48 * Math.sin(performance.now() * 0.011);
