@@ -4574,44 +4574,98 @@ drawTitle = function(){
   var hasTitleArt = (typeof artFromMap === "function") && !!artFromMap(unitArtMap(), ["title-art"]);
   if (!hasTitleArt) drawTeamStrip();
 
+  /* 定制像素街机风封面按钮：暖金光晕 + 多层立体厚边 + 像素四角铆钉 + 顶高光 */
+  function drawCoverBtn(x, y, w, h, style){
+    var d = 5, rad = 8;
+    ctx.save();
+    if (style === 'primary'){
+      var glow = ctx.createRadialGradient(x + w / 2, y + h / 2, 10, x + w / 2, y + h / 2, w * 0.65);
+      glow.addColorStop(0, 'rgba(255,204,84,0.28)');
+      glow.addColorStop(1, 'rgba(255,204,84,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 24, y - 16, w + 48, h + 32);
+    }
+    /* 外阴影 */
+    rr(x, y + 3, w, h, rad);
+    ctx.fillStyle = 'rgba(8,5,14,0.55)'; ctx.fill();
+    /* 立体底厚边 */
+    rr(x, y, w, h, rad);
+    ctx.fillStyle = style === 'primary' ? '#944e12' : (style === 'danger' ? '#2c1824' : '#191329');
+    ctx.fill();
+    /* 按钮主体渐变 */
+    var bg = ctx.createLinearGradient(0, y, 0, y + h - d);
+    if (style === 'primary'){
+      bg.addColorStop(0, '#ffe685');
+      bg.addColorStop(0.55, '#f2ac3a');
+      bg.addColorStop(1, '#d87e1d');
+    } else if (style === 'danger'){
+      bg.addColorStop(0, '#442838');
+      bg.addColorStop(1, '#2d1a26');
+    } else {
+      bg.addColorStop(0, '#463768');
+      bg.addColorStop(1, '#2b2144');
+    }
+    rr(x, y, w, h - d, rad);
+    ctx.fillStyle = bg; ctx.fill();
+    /* 顶部像素高光条 */
+    ctx.save();
+    rr(x + 2, y + 1, w - 4, h - d - 2, rad - 1);
+    ctx.clip();
+    ctx.fillStyle = style === 'primary' ? 'rgba(255,252,226,0.52)' : 'rgba(218,204,255,0.22)';
+    ctx.fillRect(x, y + 1, w, 3);
+    ctx.restore();
+    /* 像素四角小铆钉 */
+    var rvCol = style === 'primary' ? 'rgba(92,44,10,0.42)' : 'rgba(214,198,255,0.30)';
+    ctx.fillStyle = rvCol;
+    ctx.fillRect(x + 7, y + 7, 3, 3);
+    ctx.fillRect(x + w - 10, y + 7, 3, 3);
+    ctx.fillRect(x + 7, y + h - d - 10, 3, 3);
+    ctx.fillRect(x + w - 10, y + h - d - 10, 3, 3);
+    /* 外描边 */
+    rr(x, y, w, h, rad);
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = style === 'primary' ? '#33190c' : (style === 'danger' ? 'rgba(255,146,126,0.48)' : 'rgba(199,182,255,0.52)');
+    ctx.stroke();
+    ctx.restore();
+  }
+
   var saved = hasSavedRun();
-  var bw = Math.min(256, Math.round(W * 0.66));
-  var bh = 52;
+  var bw = Math.min(268, Math.round(W * 0.69));
+  var bh = 56;
   var bx = Math.round((W - bw) / 2);
-  var by = Math.round(H * 0.67);
+  var by = Math.round(H * 0.685);
 
   /* 主按钮：有存档 → 「继续闯关 · 第X关」（先进入备战页）；无存档 → 「开始游戏」（直接进第1关） */
-  pxBtn(bx, by, bw, bh, C.amber, '#9c5f18', '#331b12', true);
+  drawCoverBtn(bx, by, bw, bh, 'primary');
   if (saved){
-    txt('继续闯关 · 第 ' + (SHOP.level || 1) + ' 关', bx + bw / 2, by + 30, 16, '#24150e', 'center', true);
+    txt('▶  继续闯关 · 第 ' + (SHOP.level || 1) + ' 关', bx + bw / 2, by + 32, 16, '#2b1508', 'center', true);
     shopHit(bx, by, bw, bh, function(){ enterPrepFromTitle(); });
   } else {
-    txt('开 始 游 戏', bx + bw / 2, by + 31, 18, '#24150e', 'center', true);
+    txt('▶  开 始 游 戏', bx + bw / 2, by + 33, 18, '#2b1508', 'center', true);
     shopHit(bx, by, bw, bh, function(){ sfx('pick'); newRun(Date.now() & 0x7fffffff); });
   }
 
-  /* 次级功能按钮行 */
-  var sy = by + bh + 12, sh = 40;
+  /* 次级功能按钮行（与主按钮等宽对齐，视觉稳重统一） */
+  var sy = by + bh + 14, sh = 44;
   if (saved){
     var gap = 10, sw = Math.floor((bw - gap) / 2);
     /* 左：仓鼠图鉴 */
-    pxBtn(bx, sy, sw, sh, '#3a2e56', '#1c152b', 'rgba(199,182,255,.52)', true);
-    txt('仓鼠图鉴', bx + sw / 2, sy + 23, 12.5, '#eee6ff', 'center', true);
+    drawCoverBtn(bx, sy, sw, sh, 'secondary');
+    txt('📖 仓鼠图鉴', bx + sw / 2, sy + 24.5, 13, '#f3ecff', 'center', true);
     shopHit(bx, sy, sw, sh, function(){
       SHOP.codex = true; SHOP.codexPage = 0; SHOP.codexFromTitle = true;
       S.phase = 'shop'; sfx('tap');
     });
     /* 右：重新开档（带二次确认） */
     var rx = bx + sw + gap;
-    pxBtn(rx, sy, sw, sh, '#2d2342', '#171124', 'rgba(255,154,126,.38)', true);
-    txt('重新开档', rx + sw / 2, sy + 23, 12.5, '#e8c4be', 'center', true);
+    drawCoverBtn(rx, sy, sw, sh, 'danger');
+    txt('↺ 重新开档', rx + sw / 2, sy + 24.5, 13, '#ffd2c9', 'center', true);
     shopHit(rx, sy, sw, sh, function(){ SHOP.resetConfirm = true; sfx('tap'); });
   } else {
-    /* 无存档时只居中放一个「仓鼠图鉴」 */
-    var cw = Math.round(bw * 0.58), cx = Math.round((W - cw) / 2);
-    pxBtn(cx, sy, cw, sh, '#3a2e56', '#1c152b', 'rgba(199,182,255,.52)', true);
-    txt('仓鼠图鉴', cx + cw / 2, sy + 23, 12.5, '#eee6ff', 'center', true);
-    shopHit(cx, sy, cw, sh, function(){
+    /* 无存档时等宽居中「仓鼠图鉴」，与上方主按钮左右齐边 */
+    drawCoverBtn(bx, sy, bw, sh, 'secondary');
+    txt('📖  仓 鼠 图 鉴', bx + bw / 2, sy + 24.5, 13.5, '#f3ecff', 'center', true);
+    shopHit(bx, sy, bw, sh, function(){
       SHOP.codex = true; SHOP.codexPage = 0; SHOP.codexFromTitle = true;
       S.phase = 'shop'; sfx('tap');
     });
@@ -4619,7 +4673,7 @@ drawTitle = function(){
 
   /* 底部简洁存档提示（有存档时展示最高关与金币） */
   if (saved){
-    txt('最高第 ' + SHOP.best + ' 关  ·  金币 ' + SHOP.coins, W / 2, sy + sh + 26, 11, '#b5acc9', 'center', true);
+    txt('最高第 ' + SHOP.best + ' 关  ·  金币 ' + SHOP.coins, W / 2, sy + sh + 26, 11, '#bfb5d6', 'center', true);
   }
   if (window.BUILD_TAG){
     txt(window.BUILD_TAG, W - 14, H - 14, Math.max(9, Math.round(W * 0.023)), '#7d7396', 'right');

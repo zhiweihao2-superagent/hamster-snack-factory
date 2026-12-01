@@ -1352,18 +1352,23 @@ function drawTitle(){
   }
 
   /* 招牌风像素主标题：使用点阵像素字体 px12（整数倍 48px 锐利对齐）+ 暖金渐变 + 硬朗深棕像素描边 */
-  var cy = Math.round(H * 0.295);
+  var cy = Math.round(H * 0.278);
   var titleFs = (W >= 360) ? 48 : 36;
   var fam = (typeof PIXEL_FONT_OK !== 'undefined' && PIXEL_FONT_OK && typeof PIXEL_FAMILY !== 'undefined')
     ? (PIXEL_FAMILY + ',-apple-system,"PingFang SC","Microsoft YaHei",sans-serif')
     : '-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
 
-  /* 标题上方小徽章 */
-  var topTagW = 148, topTagH = 20, topTagY = cy - titleFs - 22;
-  rr(Math.round((W - topTagW) / 2), topTagY, topTagW, topTagH, 5);
-  ctx.fillStyle = 'rgba(24,17,38,.82)'; ctx.fill();
-  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,212,102,.52)'; ctx.stroke();
-  txt('★ 像素三消 · 策略养成 ★', W / 2, topTagY + 13.5, 10, '#ffe18c', 'center', true);
+  /* 标题上方像素小签（留足呼吸间距） */
+  var topTagW = 158, topTagH = 22, topTagY = cy - titleFs - 32;
+  var topTagX = Math.round((W - topTagW) / 2);
+  rr(topTagX, topTagY, topTagW, topTagH, 5);
+  ctx.fillStyle = 'rgba(22,15,36,.84)'; ctx.fill();
+  ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(255,212,102,.55)'; ctx.stroke();
+  /* 左右像素星点装饰 */
+  ctx.fillStyle = '#ffd466';
+  ctx.fillRect(topTagX + 7, topTagY + 9, 3, 3);
+  ctx.fillRect(topTagX + topTagW - 10, topTagY + 9, 3, 3);
+  txt('像素三消 · 策略养成', W / 2, topTagY + 14.5, 10.5, '#ffe394', 'center', true);
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -1381,19 +1386,20 @@ function drawTitle(){
   ctx.strokeText('仓鼠零食工厂', Math.round(W / 2), cy);
   /* 暖金渐变主体 */
   var lg = ctx.createLinearGradient(0, cy - titleFs * 0.88, 0, cy + 4);
-  lg.addColorStop(0, '#fff9d6');
-  lg.addColorStop(0.52, '#ffd052');
+  lg.addColorStop(0, '#fffad9');
+  lg.addColorStop(0.50, '#ffd052');
   lg.addColorStop(1, '#dd7a24');
   ctx.fillStyle = lg;
   ctx.fillText('仓鼠零食工厂', Math.round(W / 2), cy);
   ctx.restore();
 
-  /* 副标题：加半透明暗底像素胶囊，清晰传达当前核心玩法 */
-  var subY = cy + 32;
+  /* 副标题：下移留出舒展间距，半透明深紫底托压住背景货架 */
+  var subY = cy + 44;
   var subFs = 12;
-  var subW = Math.min(W - L.pad * 2, 260), subH = 26;
-  rr(Math.round((W - subW) / 2), subY - 18, subW, subH, 6);
-  ctx.fillStyle = 'rgba(20,14,32,.84)'; ctx.fill();
+  var subW = Math.min(W - L.pad * 2, 264), subH = 26;
+  var subX = Math.round((W - subW) / 2);
+  rr(subX, subY - 18, subW, subH, 6);
+  ctx.fillStyle = 'rgba(18,12,30,.86)'; ctx.fill();
   ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(255,212,102,.42)'; ctx.stroke();
   txt('三消供能 · 连消合击 · 仓鼠养成', W / 2, subY, subFs, '#f5ecff', 'center', true);
 
