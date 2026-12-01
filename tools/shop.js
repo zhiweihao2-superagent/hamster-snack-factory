@@ -3410,7 +3410,7 @@ function drawSkillIcon(id, cx, cy, size){
   var img = (typeof artFromMap === 'function') ? artFromMap(unitArtMap(), ['skill-' + id]) : null;
   if (!img) return false;
   ctx.save();
-  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingEnabled = false;
   ctx.drawImage(img, Math.round(cx - size / 2), Math.round(cy - size / 2), size, size);
   ctx.restore();
   return true;
@@ -3421,7 +3421,7 @@ function drawTalentIcon(id, cx, cy, size){
   var img = (typeof artFromMap === 'function') ? artFromMap(unitArtMap(), ['talent-' + id]) : null;
   if (!img) return false;
   ctx.save();
-  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingEnabled = false;
   ctx.drawImage(img, Math.round(cx - size / 2), Math.round(cy - size / 2), size, size);
   ctx.restore();
   return true;

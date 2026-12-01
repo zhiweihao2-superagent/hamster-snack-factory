@@ -4511,7 +4511,7 @@ function castBuffSkill(u, sk, def, lv){
     }
   }
 
-  floatText((def.name || sk.id) + '!', stageXOf(u, false), stageYOf(u, false) - 18, '#79c98a', true);
+  skillFloat(sk.id, (def.name || sk.id) + '!', stageXOf(u, false), stageYOf(u, false) - 18, '#79c98a');
   var cx = stageXOf(u, false), cy = stageYOf(u, false);
   R.skillFx = R.skillFx || [];
   R.skillFx.push({ t0: now, x: cx, y: cy, dur: 420, col: '#79c98a' });
@@ -4679,8 +4679,8 @@ function castSkill(u, sk){
     spawnFx("crit", txs, tys - 12, { scale: 0.55 });
   }
 
-  var name = def.name || sk.id;  var name = def.name || sk.id;
-  floatText(name, stageXOf(u, false), stageYOf(u, false) - 12, '#ffd166', false);
+  var name = def.name || sk.id;
+  skillFloat(sk.id, name, stageXOf(u, false), stageYOf(u, false) - 12, def.kind === 'mag' ? '#8fb8ff' : '#ffd166');
   var cx = stageXOf(u, false), cy = stageYOf(u, false);
   R.skillFx = R.skillFx || [];
   R.skillFx.push({ t0: performance.now(), x: cx, y: cy, dur: 320, col: def.kind === 'mag' ? '#8fb8ff' : '#ffd166' });
@@ -8855,6 +8855,18 @@ function foeArtKeys(o){
 
 /* 按优先级取第一张"存在的"贴图：一旦命中就认它，不再往下退。
    否则贴图还在解码的那几帧会掉到下一档 —— 敌人会短暂变成"我方同款"。 */
+var _artRedrawTimer = 0;
+function _scheduleArtRedraw(){
+  if (_artRedrawTimer || typeof setTimeout !== 'function') return;
+  _artRedrawTimer = setTimeout(function(){
+    _artRedrawTimer = 0;
+    try {
+      if (typeof S !== 'undefined' && S.phase === 'shop' && typeof drawShop === 'function') drawShop();
+      else if (typeof S !== 'undefined' && S.phase === 'map' && typeof drawFactoryMap === 'function') drawFactoryMap();
+    } catch (e) {}
+  }, 16);
+}
+
 function artFromMap(map, keys){
   var k = null;
   for (var i = 0; i < keys.length; i++){
@@ -8865,13 +8877,26 @@ function artFromMap(map, keys){
   if (!img){
     img = new Image();
     img.__ready = false;
-    img.onload = function(){ img.__ready = true; };
+    img.onload = function(){ img.__ready = true; _scheduleArtRedraw(); };
     img.onerror = function(){ img.__ready = false; };
     img.src = map[k];
     ART_IMG[k] = img;
   }
   return img.__ready ? img : null;
 }
+
+/* 启动预热：把技能 / 天赋 / 转职证 / 职业等小图标提前解码，首次打开商店/仓鼠盒/战斗就能立刻显示图标 */
+function warmCommonIcons(){
+  var map = unitArtMap();
+  var prefixes = ['skill-', 'talent-', 'cert-', 'class-', 'gear-', 'mod-'];
+  for (var k in map){
+    if (!Object.prototype.hasOwnProperty.call(map, k)) continue;
+    for (var p = 0; p < prefixes.length; p++){
+      if (k.indexOf(prefixes[p]) === 0){ artFromMap(map, [k]); break; }
+    }
+  }
+}
+if (typeof setTimeout === 'function'){ setTimeout(warmCommonIcons, 0); }
 
 /* 预热：进场就把这批敌人 / 我方贴图开始解码，第一帧就不会回退成别的造型 */
 function warmUnitArt(list, isFoe){
@@ -13943,7 +13968,7 @@ function drawSkillIcon(id, cx, cy, size){
   var img = (typeof artFromMap === 'function') ? artFromMap(unitArtMap(), ['skill-' + id]) : null;
   if (!img) return false;
   ctx.save();
-  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingEnabled = false;
   ctx.drawImage(img, Math.round(cx - size / 2), Math.round(cy - size / 2), size, size);
   ctx.restore();
   return true;
@@ -13954,7 +13979,7 @@ function drawTalentIcon(id, cx, cy, size){
   var img = (typeof artFromMap === 'function') ? artFromMap(unitArtMap(), ['talent-' + id]) : null;
   if (!img) return false;
   ctx.save();
-  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingEnabled = false;
   ctx.drawImage(img, Math.round(cx - size / 2), Math.round(cy - size / 2), size, size);
   ctx.restore();
   return true;
