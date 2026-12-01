@@ -638,7 +638,8 @@ function shopSave(){
       version: 3,
       coins: SHOP.coins, level: SHOP.level, best: SHOP.best,
       rats: SHOP.rats, squad: SHOP.squad, box: SHOP.box || [], gears: SHOP.gears || {},
-      shard: SHOP.shard | 0, gachaPity: SHOP.gachaPity | 0, tier2Pity: SHOP.tier2Pity | 0
+      shard: SHOP.shard | 0, gachaPity: SHOP.gachaPity | 0, tier2Pity: SHOP.tier2Pity | 0,
+      nextBuff: SHOP.nextBuff || null
     }));
   } catch (e) {}
 }
@@ -682,6 +683,7 @@ function shopLoad(){
       SHOP.gears = o.gears;
     }
     if (typeof o.tier2Pity === 'number') SHOP.tier2Pity = Math.max(0, o.tier2Pity | 0);
+    if (typeof o.nextBuff === 'string' && o.nextBuff) SHOP.nextBuff = o.nextBuff;
     if (Array.isArray(o.squad)) SHOP.squad = o.squad.slice();
     squadNormalize();
     if (!squadOnCount()){ SHOP.squad[0] = 0; }
@@ -858,7 +860,9 @@ checkBattleEnd = function(){
 
 function onLevelWin(){
   // 无限步之后，"剩余步数"不再存在：改用存活仓鼠数 + 护甲余量结算
-  var coins = 12 + aliveUnits().length * 6 + (R.armor >= R.armorMax * 0.8 ? 8 : 0);
+  var bonus = (R && R.overclockBonus) ? (R.overclockBonus | 0) : 0;
+  if (R) R.overclockBonus = 0;
+  var coins = 12 + aliveUnits().length * 6 + (R.armor >= R.armorMax * 0.8 ? 8 : 0) + bonus;
   SHOP.earned = coins;
   SHOP.coins += coins;
   SHOP.best = Math.max(SHOP.best, SHOP.level);
@@ -873,6 +877,120 @@ function onLevelLose(){
   shopSave();
 }
 
+/* ---------- 战前「工厂奇遇」二选一事件（每过 2 关触发一次，像素风弹窗） ---------- */
+var FACTORY_EVENTS = [
+  {
+    id: 'stray_rat', tag: '奇遇 · 车间通道', title: '流浪仓鼠求助', accent: '#8be0a8',
+    lines: ['一只沾满面粉的流浪仓鼠蹲在传送带旁，', '手里攥着半张皱巴巴的转职申请表。'],
+    optA: {
+      label: '花 20 金币收编', sub: '随机招募 1 只仓鼠加入队伍/仓鼠盒',
+      cost: 20,
+      run: function(){
+        SHOP.coins -= 20;
+        var rat = rollRat();
+        var toBox = SHOP.rats.length >= rosterCap();
+        if (toBox) boxAdd(rat);
+        else { SHOP.rats.push(rat); SHOP.sel = SHOP.rats.length - 1; markFresh(SHOP.sel); }
+        var nm = (CLASS_NAME[rat.line] || '白板') + '鼠 · ' + rat.tier + '阶';
+        shopSave();
+        return '收编了「' + nm + '」，已放入' + (toBox ? '仓鼠盒！' : '仓鼠栏！');
+      }
+    },
+    optB: {
+      label: '送它一袋瓜子', sub: '免费 · 获得 +6 零件碎片',
+      cost: 0,
+      run: function(){
+        addShard(6);
+        shopSave();
+        return '它感激地留下 6 枚零件碎片，挥手跑远了。';
+      }
+    }
+  },
+  {
+    id: 'overclock', tag: '奇遇 · 配电室', title: '流水线超频', accent: '#ff944d',
+    lines: ['老旧的电压表指针微微颤动，', '拉下红闸就能让整条产线进入超频状态。'],
+    optA: {
+      label: '拉闸超频', sub: '下关我方攻速+30% · 敌攻+20% · 过关+40金',
+      cost: 0,
+      run: function(){
+        SHOP.nextBuff = 'overclock';
+        shopSave();
+        return '产线已超频！下一关过关额外奖励 +40 金币。';
+      }
+    },
+    optB: {
+      label: '稳健巡检', sub: '安全保底 · 立即获得 +18 金币',
+      cost: 0,
+      run: function(){
+        SHOP.coins += 18;
+        shopSave();
+        return '检修省下一笔电费，稳稳入账 +18 金币！';
+      }
+    }
+  },
+  {
+    id: 'inspector', tag: '奇遇 · 质检口', title: '神秘质检员', accent: '#7de0ff',
+    lines: ['戴着金丝眼镜的质检鼠拿起你的饼干盒，', '似乎对仓鼠工厂的新工艺很感兴趣。'],
+    optA: {
+      label: '请它品尝新饼干', sub: '获得祝福 · 下关全队开局满护盾',
+      cost: 0,
+      run: function(){
+        SHOP.nextBuff = 'fullShield';
+        shopSave();
+        return '质检员赞不绝口！下关全队开局获得满护盾。';
+      }
+    },
+    optB: {
+      label: '收下它的备件箱', sub: '立即获得 +25 金币 + 3 零件碎片',
+      cost: 0,
+      run: function(){
+        SHOP.coins += 25;
+        addShard(3);
+        shopSave();
+        return '打开备件箱：收获 +25 金币与 +3 碎片！';
+      }
+    }
+  },
+  {
+    id: 'black_market', tag: '奇遇 · 工厂后巷', title: '黑市改装台', accent: '#c7b6ff',
+    lines: ['后巷的改装鼠摆出一台吱呀作响的旧机床，', '神秘兮兮地掀开盖着蓝布的零件箱。'],
+    optA: {
+      label: '花 15 金币抽改装件', sub: '随机 1 件 2 阶职业零件 + 4 碎片',
+      cost: 15,
+      run: function(){
+        SHOP.coins -= 15;
+        var ln = CLASS_LINES[Math.floor(Math.random() * CLASS_LINES.length)] || 'tank';
+        gearAdd(ln, 2, 1);
+        addShard(4);
+        shopSave();
+        return '改装出货！获得「' + (CLASS_NAME[ln] || ln) + ' · 2阶零件」+ 4 碎片。';
+      }
+    },
+    optB: {
+      label: '礼貌路过', sub: '免费 · 顺手捡到 +15 金币',
+      cost: 0,
+      run: function(){
+        SHOP.coins += 15;
+        shopSave();
+        return '顺手在路边捡到 15 枚亮晶晶的金币！';
+      }
+    }
+  }
+];
+
+function triggerFactoryEvent(forceIdx){
+  var idx = (typeof forceIdx === 'number' && forceIdx >= 0)
+    ? (forceIdx % FACTORY_EVENTS.length)
+    : Math.floor(Math.random() * FACTORY_EVENTS.length);
+  var def = FACTORY_EVENTS[idx];
+  SHOP.event = { def: def, result: null };
+}
+window.__openFactoryEvent = function(idx){
+  if (S.phase !== 'shop') openShop(true);
+  triggerFactoryEvent(typeof idx === 'number' ? idx : 0);
+  return SHOP.event && SHOP.event.def ? SHOP.event.def.title : null;
+};
+
 function openShop(afterWin){
   if (S.phase === 'shop') return;      // 幂等：事件顺序兜底，别重复摇货架
   window.__counters.openShop++;
@@ -882,6 +1000,12 @@ function openShop(afterWin){
   SHOP.refreshLeft = 3;
   SHOP.sel = Math.min(SHOP.sel, SHOP.rats.length - 1);
   rollOffers();
+  /* 每过 2 关触发一次战前「工厂奇遇」二选一弹窗 */
+  if (SHOP.advance && SHOP.level >= 2 && SHOP.level % 2 === 0){
+    triggerFactoryEvent();
+  } else {
+    SHOP.event = null;
+  }
   shopSave();
 }
 
@@ -947,6 +1071,109 @@ function shopRecover(where){
   } catch (e) {}
   try { console.warn("shop page recovered from:", where); } catch (e) {}
 }
+/* ---------- 战前「工厂奇遇」像素风二选一弹窗 ---------- */
+function drawFactoryEvent(){
+  var ev = SHOP.event;
+  if (!ev || !ev.def) return;
+  var def = ev.def;
+  var accent = def.accent || '#ffd466';
+
+  /* 弹窗接管点击，防止误触底下的商店按钮 */
+  HITS = [];
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(12,8,22,0.74)';
+  ctx.fillRect(0, 0, W, H);
+
+  var mw = Math.min(338, W - 26);
+  var mh = ev.result ? 238 : 304;
+  var mx = Math.round((W - mw) / 2);
+  var my = Math.round((H - mh) / 2) - 10;
+
+  pxPanel(mx, my, mw, mh, '#241c35', accent, 1.8);
+
+  /* 顶部像素风标签条 + 右侧当前金币 */
+  var tagW = 108, tagH = 20;
+  rr(mx + 14, my + 14, tagW, tagH, 5);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = accent; ctx.stroke();
+  txt(def.tag, mx + 14 + tagW / 2, my + 27.5, 9.5, accent, 'center', true);
+  txt('金币 ' + SHOP.coins, mx + mw - 14, my + 27.5, 10, '#ffd466', 'right', true);
+
+  /* 像素小图标 + 奇遇标题 */
+  var iconBox = 44, ix = mx + 14, iy = my + 44;
+  pxPanel(ix, iy, iconBox, iconBox, 'rgba(18,13,30,0.88)', 'rgba(199,182,255,0.38)', 1);
+  var headImg = (typeof ratArt64 === 'function')
+    ? ratArt64({ line: def.id === 'inspector' ? 'care' : (def.id === 'overclock' ? 'hex' : (def.id === 'black_market' ? 'shot' : 'none')), tier: def.id === 'stray_rat' ? 1 : 2 })
+    : null;
+  if (headImg){
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(headImg, ix + 4, iy + 4, iconBox - 8, iconBox - 8);
+    ctx.restore();
+  }
+  txt(def.title, ix + iconBox + 12, iy + 18, 15, '#fff6e0', 'left', true);
+  txt('工厂随机奇遇 · 请做出选择', ix + iconBox + 12, iy + 36, 9.5, '#b5acc9', 'left', false);
+
+  /* 剧情描述底框 */
+  var sy = my + 98, sh = 54;
+  pxPanel(mx + 14, sy, mw - 28, sh, 'rgba(18,13,30,0.72)', 'rgba(255,255,255,0.10)', 1);
+  for (var li = 0; li < def.lines.length; li++){
+    txt(def.lines[li], mx + 24, sy + 22 + li * 18, 10.5, '#e8e0f5', 'left', false);
+  }
+
+  if (!ev.result){
+    var opts = [def.optA, def.optB];
+    var btnY0 = sy + sh + 14;
+    var btnH = 58, btnGap = 10;
+    for (var oi = 0; oi < opts.length; oi++){
+      var op = opts[oi];
+      var by = btnY0 + oi * (btnH + btnGap);
+      var cost = op.cost || 0;
+      var ok = SHOP.coins >= cost;
+      var isPrimary = oi === 0;
+      if (ok){
+        pxBtn(mx + 14, by, mw - 28, btnH,
+              isPrimary ? C.amber : '#392d52',
+              isPrimary ? '#9c5f18' : '#1b1429',
+              isPrimary ? '#ffe1a3' : 'rgba(199,182,255,0.55)', true);
+      } else {
+        pxBtn(mx + 14, by, mw - 28, btnH, '#2a2238', '#1a1426', '#453b59', false);
+      }
+      var titleCol = !ok ? '#7d7396' : (isPrimary ? '#24150e' : '#f2ecff');
+      var subCol = !ok ? '#655c7a' : (isPrimary ? '#4a2b14' : '#c7b6ff');
+      txt((oi === 0 ? 'A. ' : 'B. ') + op.label + (!ok ? '（金币不足）' : ''),
+          mx + 26, by + 23, 12, titleCol, 'left', true);
+      txt(op.sub, mx + 26, by + 41, 9.5, subCol, 'left', false);
+
+      (function(opt, canAfford){
+        shopHit(mx + 14, by, mw - 28, btnH, function(){
+          if (!canAfford){ sfx('invalid'); return; }
+          ev.result = opt.run();
+          sfx('pick');
+        });
+      })(op, ok);
+    }
+  } else {
+    /* 已做选择：展示结果与确认按钮 */
+    var ry = sy + sh + 12, rh = 34;
+    rr(mx + 14, ry, mw - 28, rh, 6);
+    ctx.fillStyle = 'rgba(255,212,102,0.14)'; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = '#ffd466'; ctx.stroke();
+    txt(ev.result, mx + mw / 2, ry + 21, 10.5, '#ffe89a', 'center', true);
+
+    var cy = ry + rh + 12, ch = 36;
+    pxBtn(mx + 44, cy, mw - 88, ch, C.amber, '#9c5f18', '#ffe1a3', true);
+    txt('收下继续 ▶', mx + mw / 2, cy + 22, 12, '#24150e', 'center', true);
+    shopHit(mx + 44, cy, mw - 88, ch, function(){
+      SHOP.event = null;
+      sfx('tap');
+    });
+  }
+
+  ctx.restore();
+}
+
 draw = function(){
   if (S.phase !== 'shop'){ _shopDraw(); return; }
   var where = SHOP.codex ? "codex"
@@ -966,9 +1193,11 @@ draw = function(){
       ctx.fillRect(0, 0, W, H + SAFE_TOP + SAFE_BOT);
       ctx.translate(0, SAFE_TOP);
       scene();
+      if (SHOP.event) drawFactoryEvent();
       ctx.restore();
     } else {
       scene();
+      if (SHOP.event) drawFactoryEvent();
     }
   } catch (e) {
     try { ctx.restore(); } catch (e2) {}
@@ -3299,21 +3528,29 @@ function drawShop(){
                              : '需至少 2 只仓鼠上阵才可连消合击';
   txt(synTxt, cardX + cardW - 9, synY + 17.5, 9, combos.length ? '#dfe8ff' : '#8b80a0', 'right', combos.length > 0);
 
-  /* 底部左侧：下一关预告卡（关卡名 + 特殊词条） */
+  /* 底部左侧：下一关预告卡（关卡名 + 特殊词条 + 奇遇祝福徽章） */
   var isRetry = SHOP.advance === false;
   var nextLv = isRetry ? (SHOP.level || 1) : ((SHOP.level || 1) + 1);
   var lvList = (RULES.rpg && RULES.rpg.levels) || [];
+  var isEndless = nextLv > lvList.length;
   var lvDef = lvList[(nextLv - 1) % Math.max(1, lvList.length)] || {};
-  var lvName = lvDef.name || ('第 ' + nextLv + ' 关');
-  var lvBrief = lvDef.brief || (((lvDef.waves || []).length || 5) + ' 波敌军');
+  var lvName = isEndless ? '无尽夜班' : (lvDef.name || ('第 ' + nextLv + ' 关'));
+  var lvBrief = isEndless ? '高难词条挑战 · 奖励丰厚' : (lvDef.brief || (((lvDef.waves || []).length || 5) + ' 波敌军'));
 
   var nextW = Math.round(cardW * 0.44);
   var infoW = cardW - nextW - 8;
   rr(cardX, by, infoW, btnH, 10);
   ctx.fillStyle = 'rgba(34,27,48,.92)'; ctx.fill();
-  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(199,182,255,.28)'; ctx.stroke();
+  ctx.lineWidth = 1; ctx.strokeStyle = SHOP.nextBuff ? 'rgba(255,212,102,.65)' : 'rgba(199,182,255,.28)'; ctx.stroke();
   txt((isRetry ? '重打 · 第' : '预告 · 第') + nextLv + '关 ' + lvName, cardX + 10, by + 18, 9.5, '#ffd98a', 'left', true);
-  txt(lvBrief, cardX + 10, by + 35, 9, '#b5acc9', 'left');
+  if (SHOP.nextBuff){
+    var bTxt = SHOP.nextBuff === 'overclock' ? '⚡超频+40金' : '🛡开局满盾';
+    var bCol = SHOP.nextBuff === 'overclock' ? '#ff944d' : '#7de0ff';
+    txt(bTxt, cardX + infoW - 8, by + 35, 8.5, bCol, 'right', true);
+    txt(lvBrief.slice(0, 10), cardX + 10, by + 35, 8.5, '#b5acc9', 'left');
+  } else {
+    txt(lvBrief, cardX + 10, by + 35, 9, '#b5acc9', 'left');
+  }
 
   /* 底部右侧主按钮「下一关」 */
   var nx = cardX + cardW - nextW;
@@ -4209,7 +4446,7 @@ drawTitle = function(){
   ctx.fillRect(0, y - fs - 4, W, fs * 2 + 8);
   var pillW = Math.min(W - L.pad * 2, 290), pillH = 30;
   pxPanel((W - pillW) / 2, y - 20, pillW, pillH, 'rgba(34,27,48,.88)', 'rgba(232,172,80,.35)', 1);
-  txt('6 关一轮 · 最高第 ' + SHOP.best + ' 关 · 金币 ' + SHOP.coins, W / 2, y, fs, '#e4dcf2', 'center', true);
+  txt('12 关四章 · 最高第 ' + SHOP.best + ' 关 · 金币 ' + SHOP.coins, W / 2, y, fs, '#e4dcf2', 'center', true);
   if (window.BUILD_TAG){
     txt(window.BUILD_TAG, W - 14, H - 14, Math.max(9, Math.round(W * 0.023)), '#7d7396', 'right');
   }

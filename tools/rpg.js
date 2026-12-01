@@ -160,8 +160,74 @@ var WAVES_DEFAULT = [
 ];
 var CHAPTER = RPGR.chapter || { name: '工厂开张', steps: 14, waves: WAVES_DEFAULT, tools: [1, 2, 1], onField: 2 };
 
-var LEVELS_TABLE = (RPGR.levels && RPGR.levels.length) ? RPGR.levels : [CHAPTER];
-var ROUND_SCALE = RPGR.roundScale || 1.15;   // 关卡表循环一圈后，整体强度 ×这个数
+var EXTRA_LEVELS = [
+  /* 第3章 · 低温冷库（7~9关） */
+  { name: '冷库启封', chapter: '低温冷库', onField: 4, tools: [1,1,1], enemyTier: 2,
+    brief: '低温冷库：敌方护甲更厚',
+    mod: { hpMul: 1.25, atkMul: 1.12, cold: true, note: '低温冷库：敌人更耐打' },
+    waves: [
+      [{ type: 'crate' }, { type: 'glue' }, { type: 'shell' }],
+      [{ type: 'crate' }, { type: 'crate' }, { type: 'thief' }, { type: 'glue' }],
+      [{ type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'crate' }],
+      [{ type: 'boss' }, { type: 'glue' }, { type: 'shell' }]
+    ] },
+  { name: '冰霜货运', chapter: '低温冷库', onField: 4, tools: [1,1,1], enemyTier: 3,
+    brief: '冷库激战：引信与胶水双压',
+    mod: { hpMul: 1.32, atkMul: 1.20, cold: true, note: '引信与胶水齐上阵' },
+    waves: [
+      [{ type: 'blast' }, { type: 'glue' }, { type: 'crate' }, { type: 'shell' }],
+      [{ type: 'thief' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }],
+      [{ type: 'crate' }, { type: 'blast' }, { type: 'blast' }, { type: 'shell' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }]
+    ] },
+  { name: '极寒质检', chapter: '低温冷库', onField: 5, tools: [1,1,1], enemyTier: 3,
+    brief: '冷库首领：双质检机镇守',
+    mod: { hpMul: 1.40, atkMul: 1.25, cold: true, note: '双质检机高压验收' },
+    waves: [
+      [{ type: 'crate' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'glue' }, { type: 'shell' }, { type: 'blast' }],
+      [{ type: 'shell' }, { type: 'blast' }, { type: 'crate' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'glue' }, { type: 'shell' }]
+    ] },
+  /* 第4章 · 总部流水线（10~12关） */
+  { name: '总部总闸', chapter: '总部流水线', onField: 5, tools: [1,1,1], enemyTier: 3,
+    brief: '总部攻防：高频鼠潮来袭',
+    mod: { hpMul: 1.48, atkMul: 1.30, chargeMul: 0.86, hq: true, note: '敌方出手大幅加快' },
+    waves: [
+      [{ type: 'crate' }, { type: 'shell' }, { type: 'shell' }, { type: 'blast' }, { type: 'thief' }],
+      [{ type: 'glue' }, { type: 'blast' }, { type: 'shell' }, { type: 'crate' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'shell' }, { type: 'crate' }]
+    ] },
+  { name: '停电危机', chapter: '总部流水线', onField: 5, tools: [1,1,1], enemyTier: 3,
+    brief: '高压停电：大招停用，靠合击破局',
+    mod: { hpMul: 1.54, atkMul: 1.34, noUlt: true, hq: true, note: '大招停用，多打连消合击！' },
+    waves: [
+      [{ type: 'crate' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }, { type: 'thief' }],
+      [{ type: 'shell' }, { type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'crate' }],
+      [{ type: 'boss' }, { type: 'thief' }, { type: 'blast' }, { type: 'glue' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'shell' }]
+    ] },
+  { name: '终极验收', chapter: '总部流水线', onField: 5, tools: [1,1,1], enemyTier: 4,
+    brief: '终局 Boss：满编质检机军团',
+    mod: { hpMul: 1.65, atkMul: 1.42, hq: true, note: '终局大战：全员迎战质检军团！' },
+    waves: [
+      [{ type: 'crate' }, { type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'shell' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'boss' }, { type: 'glue' }, { type: 'blast' }]
+    ] }
+];
+var LEVELS_TABLE = ((RPGR.levels && RPGR.levels.length) ? RPGR.levels.slice() : [CHAPTER]).concat(EXTRA_LEVELS);
+/* 同步回 RULES.rpg.levels，让商店的「下一关预告」直接读到全部 12 关 */
+if (RULES && RULES.rpg) RULES.rpg.levels = LEVELS_TABLE;
+var ROUND_SCALE = RPGR.roundScale || 1.15;   // 12 关通关后进入无尽夜班，每轮整体强度 ×1.15
+var ENDLESS_AFFIXES = [
+  { name: '狂热订单', brief: '无尽词条：双方攻速加快', chargeMul: 0.85 },
+  { name: '低温加班', brief: '无尽词条：冷库高压厚甲', hpMul: 1.18, cold: true },
+  { name: '高压鼠潮', brief: '无尽词条：敌方攻强更高', atkMul: 1.15, hq: true },
+  { name: '紧急停电', brief: '无尽词条：大招停用，靠合击', noUlt: true, hq: true }
+];
 
 /* 当前关的配置：名字 / 波次 / 同屏上限 / 修饰符 / 工具次数 */
 function levelCfgFor(level){
@@ -171,31 +237,32 @@ function levelCfgFor(level){
   var round = Math.floor((lv - 1) / LEVELS_TABLE.length);
   var scale = Math.pow(ROUND_SCALE, round);
   var mod = base.mod || {};
+  var affix = round > 0 ? ENDLESS_AFFIXES[(lv - 1) % ENDLESS_AFFIXES.length] : null;
   function mul(a, b){ return (a === undefined ? 1 : a) * b; }
   return {
-    name: base.name || '工厂开张',
+    name: affix ? ('无尽夜班 · ' + affix.name) : (base.name || '工厂开张'),
+    chapter: round > 0 ? '无尽夜班' : (base.chapter || (lv <= 3 ? '烘焙车间' : '物流仓库')),
     level: lv,
     waves: base.waves || WAVES_DEFAULT,
-    onField: base.onField || 2,
-    enemyTier: base.enemyTier || 1,
-    /* 本关开场提示（教学用），显示成横幅 + 记一条战况 */
+    onField: round > 0 ? 5 : (base.onField || 2),
+    enemyTier: Math.min(4, (base.enemyTier || 1) + round),
     tip: base.tip || '',
-    /* 开场简报：本关会遇到什么困难（开战前整屏显示，点一下才开打） */
-    brief: base.brief || '',
-    tut: !!base.tut,
-    /* 本关我方最多能上几只：第一轮 2→3→4→5 循序渐进；第二轮起一律 5 只（玩家已经熟了） */
+    brief: affix ? affix.brief : (base.brief || ''),
+    tut: round === 0 && !!base.tut,
     slots: round > 0 ? (CFG.slots || 5) : (base.slots || (CFG.slots || 5)),
     tools: base.tools || [1, 1, 1],
     round: round,
     mod: {
-      hpMul: mul(mod.hpMul, scale),
-      atkMul: mul(mod.atkMul, scale),
-      chargeMul: mod.chargeMul === undefined ? 1 : mod.chargeMul,
+      hpMul: mul(mod.hpMul, scale * ((affix && affix.hpMul) || 1)),
+      atkMul: mul(mod.atkMul, scale * ((affix && affix.atkMul) || 1)),
+      chargeMul: (mod.chargeMul === undefined ? 1 : mod.chargeMul) * ((affix && affix.chargeMul) || 1),
       armorMaxDelta: mod.armorMaxDelta || 0,
       yieldMul: mod.yieldMul || {},
-      noUlt: !!mod.noUlt,
+      noUlt: !!(mod.noUlt || (affix && affix.noUlt)),
+      cold: !!(mod.cold || (affix && affix.cold)),
+      hq: !!(mod.hq || (affix && affix.hq)),
       stealBonus: mod.stealBonus || 0,
-      note: mod.note || ''
+      note: (affix && affix.brief) || mod.note || ''
     }
   };
 }
@@ -204,6 +271,7 @@ function levelCfgFor(level){
 function applyLevelCfg(level){
   var cfg = levelCfgFor(level);
   CHAPTER.name = cfg.name;
+  CHAPTER.chapter = cfg.chapter;
   CHAPTER.waves = cfg.waves;
   CHAPTER.onField = cfg.onField;
   CHAPTER.enemyTier = cfg.enemyTier;
@@ -438,6 +506,7 @@ function rpgResetBattle(){
   R.enemies = []; R.queue = []; R.wave = 0;
   R.shots = []; R.fx = [];
   R.comboQte = null; R.comboScene = null; R.comboBanner = null;
+  R.battleEvt = null; R.battleEvtDone = false;
   R.hitstopUntil = 0; R.shakeUntil = 0; R.shakeMag = 0;
   R.dmgDealt = 0; R.kills = 0; R.floats = []; R.pending = { energy: 0, armor: 0, parts: 0 };
   R.pendingCol = [
@@ -625,6 +694,98 @@ function spawnWave(idx){
     R.banner = { text: '第 ' + (idx + 1) + ' / ' + R.waveTotal + ' 波', t0: performance.now() };
     pushLog('第 ' + (idx + 1) + ' 波进场');
   }
+  /* 第 2 关起，在第 2 或第 3 波随机触发一次局内突发事件 */
+  if (S.level >= 2 && !R.battleEvtDone && (idx === 1 || idx === 2) && Math.random() < (idx === 1 ? 0.55 : 0.90)){
+    triggerBattleSuddenEvent(performance.now());
+  }
+}
+
+/* ---------- 局内突发随机事件（烤箱暴走 / 加急订单 / 补给空投 / 金鼠快递） ---------- */
+function triggerBattleSuddenEvent(now){
+  if (R.battleEvt || R.battleEvtDone) return;
+  R.battleEvtDone = true;
+  var pool = ['oven', 'rush_order', 'airdrop', 'golden_rat'];
+  var kind = pool[Math.floor(Math.random() * pool.length)];
+
+  if (kind === 'oven'){
+    R.battleEvt = {
+      kind: 'oven', title: '突发 · 烤箱暴走', desc: '8.5秒内全盘零食产出 ×1.6！',
+      col: '#ff944d', t0: now, dur: 8500, cur: 0, target: 0
+    };
+    pushLog('突发事件：烤箱暴走！全盘零食产出 ×1.6');
+  } else if (kind === 'rush_order'){
+    var want = Math.floor(Math.random() * 3); /* 0=花生 1=饼干 2=瓜子 */
+    var wName = ['花生', '饼干', '瓜子'][want];
+    R.battleEvt = {
+      kind: 'rush_order', want: want, title: '突发 · 紧急加急单',
+      desc: '消除 4 颗' + wName + ' → 全队回血+技力+15金币',
+      col: '#ffd466', t0: now, dur: 9500, cur: 0, target: 4
+    };
+    pushLog('突发事件：紧急加急单（需 4 颗' + wName + '）');
+  } else if (kind === 'airdrop'){
+    R.battleEvt = {
+      kind: 'airdrop', title: '突发 · 补给空投箱',
+      desc: '打出 2 连消或消 6 颗零食拆箱 → 全队厚盾+爆产',
+      col: '#7de0ff', t0: now, dur: 9500, cur: 0, target: 6
+    };
+    pushLog('突发事件：补给空投箱降落！连消即可拆箱');
+  } else {
+    /* 金色快递鼠乱入（血薄不伤人，10秒内击杀爆金币与全队护盾） */
+    var gf = foeMake('thief', Math.max(1, (CHAPTER.enemyTier || 1)), false);
+    if (gf){
+      gf.name = '金鼠快递';
+      gf.hpMax = Math.max(24, Math.round(gf.hpMax * 0.65));
+      gf.hp = gf.hpMax;
+      gf.atk = 0;
+      gf.goldRat = true;
+      gf.slot = R.enemies.length;
+      R.enemies.push(gf);
+      ensurePos(gf, gf.slot, true, R.enemies.length);
+      R.battleEvt = {
+        kind: 'golden_rat', title: '突发 · 金鼠快递乱入',
+        desc: '10秒内击杀爆 +35 金币 + 全队厚盾！',
+        col: '#ffe680', t0: now, dur: 10000, cur: 0, target: 1, foe: gf
+      };
+      pushLog('突发事件：金鼠快递乱入！速杀领赏金');
+    }
+  }
+  sfx('pick');
+}
+
+function completeBattleEvent(){
+  var ev = R.battleEvt;
+  if (!ev) return;
+  R.battleEvt = null;
+  var now = performance.now();
+  var allies = aliveUnits();
+  if (ev.kind === 'rush_order'){
+    for (var i = 0; i < allies.length; i++){
+      var u = allies[i];
+      u.hp = Math.min(u.hpMax, u.hp + Math.max(12, Math.round(u.hpMax * 0.22)));
+      skillEngGive(u, 40);
+      spawnFx('blessing', stageXOf(u, false), stageYOf(u, false), { delay: i * 40, scale: 0.72 });
+    }
+    if (typeof SHOP !== 'undefined' && SHOP){ SHOP.coins = (SHOP.coins | 0) + 15; if (typeof shopSave === 'function') shopSave(); }
+    R.comboBanner = { text: '加急单达成!', sub: '全队回血+40技 · 金币 +15', color: '#ffd466', t0: now, dur: 1200 };
+    pushLog('加急单达成！全队回复并获得 15 金币');
+  } else if (ev.kind === 'airdrop'){
+    for (var j = 0; j < allies.length; j++){
+      shieldGive(allies[j], 26);
+      spawnFx('shield', stageXOf(allies[j], false), stageYOf(allies[j], false), { delay: j * 40, scale: 0.72 });
+    }
+    R.energy = clamp((R.energy || 0) + Math.round((R.energyMax || 130) * 0.45), 0, R.energyMax || 130);
+    R.comboBanner = { text: '空投拆箱成功!', sub: '全队 +26 厚盾 · 爆产 +45%', color: '#7de0ff', t0: now, dur: 1200 };
+    pushLog('空投补给拆箱！全队获得厚盾与爆产充能');
+  } else if (ev.kind === 'golden_rat'){
+    for (var k = 0; k < allies.length; k++){
+      shieldGive(allies[k], 22);
+      spawnFx('blessing', stageXOf(allies[k], false), stageYOf(allies[k], false), { delay: k * 40, scale: 0.72 });
+    }
+    if (typeof SHOP !== 'undefined' && SHOP){ SHOP.coins = (SHOP.coins | 0) + 35; if (typeof shopSave === 'function') shopSave(); }
+    R.comboBanner = { text: '击杀金鼠快递!', sub: '赏金 +35 金币 · 全队 +22 护盾', color: '#ffe680', t0: now, dur: 1300 };
+    pushLog('击杀金鼠快递！获得 35 金币与全队护盾');
+  }
+  juice('crit'); sfx('combo', { round: 2 });
 }
 
 /* ---------- 9. 资源产出：包装 commitClear 采集每格类型与列号 ---------- */
@@ -1086,6 +1247,21 @@ commitClear = function(cells, round, log, rec, label){
     var r = Math.max(1, round || 1);
     var mult = ((CFG.cascade[r - 1] !== undefined ? CFG.cascade[r - 1] : CFG.cascade[CFG.cascade.length - 1])
              + (R.cascadeBonus || 0)) * multYield();
+    var nowEvt = performance.now();
+    if (R.battleEvt && nowEvt < R.battleEvt.t0 + R.battleEvt.dur){
+      if (R.battleEvt.kind === 'oven'){
+        mult *= 1.6;
+      } else if (R.battleEvt.kind === 'rush_order'){
+        var addWant = R.battleEvt.want === 0 ? cnt.energy : (R.battleEvt.want === 1 ? cnt.armor : cnt.parts);
+        if (addWant > 0){
+          R.battleEvt.cur += addWant;
+          if (R.battleEvt.cur >= R.battleEvt.target) completeBattleEvent();
+        }
+      } else if (R.battleEvt.kind === 'airdrop'){
+        R.battleEvt.cur += (cnt.energy + cnt.armor + cnt.parts);
+        if (r >= 2 || R.battleEvt.cur >= R.battleEvt.target) completeBattleEvent();
+      }
+    }
     addYield(cnt, mult, colCnt);
     if (typeof spawnStarGuides === 'function' && starCells.length) spawnStarGuides(starCells);
     /* 累计本次移动的连消段数与各列消除量，在 trySwap 结束时统一判定合击 */
@@ -1402,6 +1578,9 @@ function hurtFoe(foe, dmg, pierce, attacker, kind){
     foe.alive = false;
     R.kills++;
     pushLog(foe.name + ' 被击退');
+    if (foe.goldRat && R.battleEvt && R.battleEvt.kind === 'golden_rat'){
+      completeBattleEvent();
+    }
     if (foe.type === 'blast' && typeof detonateBlastFoe === 'function'){
       detonateBlastFoe(foe, performance.now(), true);
     }
@@ -3244,6 +3423,24 @@ startLevel = function(lv){
   S.tools = (CHAPTER.tools || [1, 1, 1]).slice();
   S.arm = -1;
   rpgResetBattle();
+  R.overclockBonus = 0;
+  if (typeof SHOP !== 'undefined' && SHOP && SHOP.nextBuff){
+    var nb = SHOP.nextBuff;
+    SHOP.nextBuff = null;
+    if (typeof shopSave === 'function') shopSave();
+    if (nb === 'fullShield'){
+      for (var nbi = 0; nbi < R.units.length; nbi++){
+        var nbu = R.units[nbi];
+        if (nbu && nbu.alive && nbu.shieldMax) nbu.shield = nbu.shieldMax;
+      }
+      pushLog('奇遇祝福生效：全队开局满护盾！');
+    } else if (nb === 'overclock'){
+      R.buffAtkMul = (R.buffAtkMul || 1) * 1.30;
+      if (R.mod) R.mod.atkMul = (R.mod.atkMul || 1) * 1.20;
+      R.overclockBonus = 40;
+      pushLog('流水线超频：我方攻速+30%，敌攻+20%，过关+40金币！');
+    }
+  }
   S.phase = 'play';
   S.hintOpen = false;
   if (R.mod && R.mod.note) pushLog(R.mod.note);
@@ -5222,8 +5419,121 @@ function drawComboQte(now){
   ctx.restore();
 }
 
+/* ---------- 章节氛围光效（低温冷库/总部流水线） + 局内突发事件 HUD ---------- */
+function drawBattleEventHud(now){
+  if (!L) return;
+  var sx = L.pad, sy = L.giftY, sw = W - L.pad * 2, sh = L.giftH;
+
+  /* 章节氛围微染色：低温冷库（冰蓝霜边）/ 总部流水线（暖金工业光） */
+  if (R.mod && (R.mod.cold || R.mod.hq)){
+    ctx.save();
+    rr(sx, sy, sw, sh, 12);
+    ctx.clip();
+    if (R.mod.cold){
+      var cg = ctx.createLinearGradient(sx, sy, sx, sy + sh);
+      cg.addColorStop(0, 'rgba(110,196,255,0.13)');
+      cg.addColorStop(0.45, 'rgba(110,196,255,0.03)');
+      cg.addColorStop(1, 'rgba(130,214,255,0.11)');
+      ctx.fillStyle = cg;
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.strokeStyle = 'rgba(138,220,255,0.42)';
+      ctx.lineWidth = 2;
+      rr(sx + 1, sy + 1, sw - 2, sh - 2, 12);
+      ctx.stroke();
+    } else if (R.mod.hq){
+      var hg = ctx.createLinearGradient(sx, sy, sx, sy + sh);
+      hg.addColorStop(0, 'rgba(255,186,88,0.11)');
+      hg.addColorStop(0.5, 'rgba(255,140,70,0.02)');
+      hg.addColorStop(1, 'rgba(255,176,82,0.10)');
+      ctx.fillStyle = hg;
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.strokeStyle = 'rgba(255,196,102,0.36)';
+      ctx.lineWidth = 2;
+      rr(sx + 1, sy + 1, sw - 2, sh - 2, 12);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  var ev = R.battleEvt;
+  if (!ev) return;
+  var leftMs = (ev.t0 + ev.dur) - now;
+  if (leftMs <= 0){
+    if (ev.kind === 'golden_rat' && ev.foe && ev.foe.alive){
+      ev.foe.alive = false;
+      floatText('金鼠溜走了!', stageXOf(ev.foe, true), stageYOf(ev.foe, true) - 10, '#ffe680', false);
+      pushLog('金鼠快递溜走了');
+      if (typeof promoteFromQueue === 'function') promoteFromQueue();
+    } else if (ev.kind === 'oven'){
+      pushLog('烤箱暴走结束');
+    }
+    R.battleEvt = null;
+    return;
+  }
+
+  /* 金鼠快递场上金色光环 */
+  if (ev.kind === 'golden_rat' && ev.foe && ev.foe.alive){
+    var gx = stageXOf(ev.foe, true), gy = stageYOf(ev.foe, true);
+    var gp = 0.5 + 0.5 * Math.sin(now / 120);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,230,112,' + (0.55 + 0.4 * gp).toFixed(2) + ')';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(gx, gy, 18 + gp * 4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,236,128,' + (0.14 + 0.12 * gp).toFixed(2) + ')';
+    ctx.beginPath();
+    ctx.arc(gx, gy, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /* 合击手势/演出期间暂隐事件条，避免遮挡手势轨道 */
+  if (R.comboQte || R.comboScene) return;
+
+  var pct = clamp(leftMs / Math.max(1, ev.dur), 0, 1);
+  var bw = Math.min(258, sw - 20), bh = 34;
+  var bx = sx + Math.round((sw - bw) / 2);
+  var by = sy + 54;
+  var accent = ev.col || '#ffd466';
+
+  ctx.save();
+  rr(bx, by, bw, bh, 6);
+  ctx.fillStyle = 'rgba(34,25,50,0.92)';
+  ctx.fill();
+  ctx.save();
+  rr(bx + 1, by + 1, bw - 2, bh - 2, 5);
+  ctx.clip();
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.fillRect(bx, by, bw, 2);
+  ctx.fillStyle = 'rgba(8,5,16,0.42)';
+  ctx.fillRect(bx, by + bh - 3, bw, 3);
+  ctx.restore();
+  rr(bx, by, bw, bh, 6);
+  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = accent;
+  ctx.stroke();
+
+  var progTxt = '';
+  if (ev.target > 0 && ev.kind !== 'golden_rat'){
+    progTxt = ' ' + Math.min(ev.cur, ev.target) + '/' + ev.target;
+  }
+  txt(ev.title + progTxt, bx + 9, by + 13.5, 9.5, accent, 'left', true);
+  txt((leftMs / 1000).toFixed(1) + 's', bx + bw - 9, by + 13.5, 9, '#fff2c4', 'right', true);
+  txt(ev.desc, bx + 9, by + 24.5, 8.2, '#e4dcf2', 'left', false);
+
+  /* 底部像素倒计时条 */
+  var barX = bx + 8, barY = by + bh - 5, barW = bw - 16, barH = 2.5;
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.fillRect(barX, barY, barW, barH);
+  ctx.fillStyle = accent;
+  ctx.fillRect(barX, barY, Math.max(2, Math.round(barW * pct)), barH);
+  ctx.restore();
+}
+
 /* ---------- 狂热加速舞台光环 + 4消/5消合击横幅 ---------- */
 function drawFrenzyAndComboHud(now){
+  drawBattleEventHud(now);
   drawComboScene(now);
   drawComboQte(now);
   /* 狂热加速（Cascade >= 2）：舞台金边呼吸 + 右上「狂热 ×1.45」徽章 */
@@ -6487,6 +6797,17 @@ window.__autoplay = function(st){
 
 /* 调试口 */
 window.__rpg = function(){ return R; };
+window.__testBattleEvt = function(lv, kind){
+  if (lv) startLevel(lv);
+  R.intro = null; R.battleEvtDone = false; R.battleEvt = null;
+  var pool = ['oven', 'rush_order', 'airdrop', 'golden_rat'];
+  var idx = pool.indexOf(kind);
+  var origRand = Math.random;
+  if (idx >= 0) Math.random = function(){ return (idx + 0.1) / pool.length; };
+  triggerBattleSuddenEvent(performance.now());
+  Math.random = origRand;
+  return { level: S.level, chapter: CHAPTER.chapter, name: CHAPTER.name, cold: !!(R.mod && R.mod.cold), hq: !!(R.mod && R.mod.hq), evt: R.battleEvt ? R.battleEvt.title : null, levelsCount: LEVELS_TABLE.length };
+};
 window.__rpgUlt = useUlt;
 
 /* 配平模拟器：instant 模式下按"会用工具 + 满能量就放大招 + 最优交换"跑 N 局。
