@@ -2794,7 +2794,7 @@ canvas.addEventListener('pointerdown', function(e){
     unlockAudio();
     var rect = canvas.getBoundingClientRect();
     var pt = [e.clientX - rect.left, e.clientY - rect.top - SAFE_TOP];
-    if (HIT.mute && inRect(pt, HIT.mute)){
+    if (S.phase === 'title' && HIT.mute && inRect(pt, HIT.mute)){
       toggleMute();
       if (e.preventDefault) e.preventDefault();
       e.stopImmediatePropagation();
