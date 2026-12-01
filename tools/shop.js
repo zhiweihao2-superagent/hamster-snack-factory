@@ -472,10 +472,35 @@ function fuseRats(mainIdx, subIdx){
   var gotExtra = Math.max(0, tal.length - 1) + sk.length;
   if (!gotExtra){ refunded = pv.refund; addShard(refunded); }
 
+  /* 精确计算本次组装「已保留」与「已丢失（未继承/超槽/被吃）」的天赋与主动技能 */
+  var keptTalIds = {};
+  for (var ktI = 0; ktI < fused.talents.length; ktI++) keptTalIds[fused.talents[ktI].id] = true;
+  var keptSkIds = {};
+  for (var ksI = 0; ksI < fused.skills.length; ksI++) keptSkIds[fused.skills[ksI].id] = true;
+
+  var missedTalents = [], seenMissT = {};
+  var inTal = [pv.slot1].concat(pv.extras || []);
+  for (var itI = 0; itI < inTal.length; itI++){
+    var tx = inTal[itI];
+    if (!tx || !tx.id || keptTalIds[tx.id] || seenMissT[tx.id]) continue;
+    seenMissT[tx.id] = true;
+    missedTalents.push({ id: tx.id, lv: tx.lv || 1 });
+  }
+  var missedSkills = [], seenMissS = {};
+  var inSk = (pv.skillsMain || []).concat(pv.skillsSub || []);
+  for (var isI = 0; isI < inSk.length; isI++){
+    var sx = inSk[isI];
+    if (!sx || !sx.id || keptSkIds[sx.id] || seenMissS[sx.id]) continue;
+    seenMissS[sx.id] = true;
+    missedSkills.push({ id: sx.id, lv: sx.lv || 1 });
+  }
+
   rebuildUnitsIfShop();
   shopSave();
   sfx('pick');
   return { fused: fused, gotExtra: gotExtra, refunded: refunded, kept: kept,
+           keptTalents: fused.talents.slice(), keptSkills: fused.skills.slice(),
+           missedTalents: missedTalents, missedSkills: missedSkills,
            lostSkills: lostSkills, lostTalents: lostTalents };
 }
 
@@ -3035,6 +3060,10 @@ function drawFuseConfirm(){
     FUSE.t0 = performance.now();
     FUSE.anim = { t0: performance.now(), main: mainRat, sub: subRat, res: res.fused,
                   gotExtra: res.gotExtra, refunded: res.refunded,
+                  keptTalents: res.keptTalents || (res.fused && res.fused.talents) || [],
+                  keptSkills: res.keptSkills || (res.fused && res.fused.skills) || [],
+                  missedTalents: res.missedTalents || [],
+                  missedSkills: res.missedSkills || [],
                   lostSkills: res.lostSkills, lostTalents: res.lostTalents };
     sfx('fuseClash');
     setTimeout(function(){ try { sfx('fuseWin'); } catch (e) {} }, 700);
@@ -3044,9 +3073,10 @@ function drawFuseConfirm(){
 }
 
 function drawFuseAnim(){
+  HITS = [];
   var a = FUSE.anim;
   var age = performance.now() - a.t0;
-  var cx = W / 2, cy = H * 0.42;
+  var cx = W / 2, cy = H * 0.25;
   ctx.save();
   ctx.fillStyle = 'rgba(10,8,16,.90)';
   ctx.fillRect(0, 0, W, H);
@@ -3056,48 +3086,106 @@ function drawFuseAnim(){
   var spread = (1 - ease) * (W * 0.34) + 6;
 
   if (age < 520){
-    drawRatAt(a.main, cx - spread, cy, 64, 1);
-    drawRatAt(a.sub, cx + spread, cy, 64, 1);
-    /* 拖尾 */
+    drawRatAt(a.main, cx - spread, H * 0.42, 64, 1);
+    drawRatAt(a.sub, cx + spread, H * 0.42, 64, 1);
     ctx.strokeStyle = 'rgba(232,172,80,.35)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(cx - spread - 40, cy); ctx.lineTo(cx - spread - 8, cy);
-    ctx.moveTo(cx + spread + 40, cy); ctx.lineTo(cx + spread + 8, cy);
+    ctx.moveTo(cx - spread - 40, H * 0.42); ctx.lineTo(cx - spread - 8, H * 0.42);
+    ctx.moveTo(cx + spread + 40, H * 0.42); ctx.lineTo(cx + spread + 8, H * 0.42);
     ctx.stroke();
+    shopHit(0, 0, W, H, function(){ a.t0 = performance.now() - 1200; sfx('tap'); });
+    ctx.restore();
+    return;
   } else if (age < 700){
     var f = (age - 520) / 180;
     ctx.save();
     ctx.globalAlpha = 1 - f * 0.3;
-    var g = ctx.createRadialGradient(cx, cy, 4, cx, cy, W * (0.25 + f * 0.5));
+    var g = ctx.createRadialGradient(cx, H * 0.42, 4, cx, H * 0.42, W * (0.25 + f * 0.5));
     g.addColorStop(0, 'rgba(255,255,255,' + (0.95 - f * 0.5) + ')');
     g.addColorStop(1, 'rgba(232,172,80,0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
-  } else {
-    var p = Math.min(1, (age - 700) / 420);
-    var scale = 0.6 + 0.4 * p;
-    drawRatAt(a.res, cx, cy, 128 * scale, Math.min(1, p * 1.6));
-    ctx.save();
-    ctx.globalAlpha = 1 - p;
-    ctx.strokeStyle = '#ffd166';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 60 + p * 90, 0, Math.PI * 2);
-    ctx.stroke();
+    shopHit(0, 0, W, H, function(){ a.t0 = performance.now() - 1200; sfx('tap'); });
     ctx.restore();
-    if (p > 0.5){
-      txt('组装成功', cx, H * 0.62, Math.round(W * 0.045), '#ffd166', 'center', true);
-      txt(talentText(a.res), cx, H * 0.68, Math.round(W * 0.032), C.ink, 'center');
-      txt(a.gotExtra ? ('继承了 ' + a.gotExtra + ' 条额外天赋') : ('没继承额外天赋，返还 ' + a.refunded + ' 碎片'),
-          cx, H * 0.73, Math.max(10, Math.round(W * 0.028)), C.muted, 'center');
-    }
+    return;
   }
 
-  txt('点屏幕跳过', W / 2, H * 0.88, Math.max(9, Math.round(W * 0.026)), '#8f86a6', 'center');
+  /* ---------- 组装结果结算卡（清晰列出「已保留」与「已丢失」的天赋/技能） ---------- */
+  var p = Math.min(1, (age - 700) / 360);
+  var pad = L.pad;
+  var mw = W - pad * 2;
+  var mh = Math.min(H - 96, 512);
+  var mx = pad, my = Math.round((H - mh) / 2);
+  var gr = ratGrade(a.res);
+
+  pxPanel(mx, my, mw, mh, '#211933', gr.tier >= 2 ? gr.border : '#ffd166', 2);
+
+  /* 顶部：立绘 + 评级 + 标题 */
+  var picY = my + 62;
+  var scale = 0.72 + 0.28 * p;
+  drawRatAt(a.res, cx, picY, 92 * scale, Math.min(1, p * 1.6));
+  if (p < 1){
+    ctx.save();
+    ctx.globalAlpha = 1 - p;
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(cx, picY, 44 + p * 66, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+  drawGradeBadge(mx + mw - 44, my + 12, gr, false);
+  txt('组装完成！', cx, my + 124, 15, '#ffd166', 'center', true);
+  txt(ratLabel(a.res) + ' · ' + ratLineLabel(a.res), cx, my + 144, 10, '#d8ccff', 'center');
+
+  var romanR = ['Ⅰ', 'Ⅱ', 'Ⅲ'];
+  function fmtTal(t){ return (TALENT_DEF[t.id] ? TALENT_DEF[t.id].name : t.id) + (romanR[(t.lv || 1) - 1] || t.lv || ''); }
+  function fmtSk(t){ return skillName(t.id) + (romanR[(t.lv || 1) - 1] || t.lv || ''); }
+
+  var bx = mx + 14, bw = mw - 28;
+  /* 区块 1：✓ 已保留（天赋在前，主动技能在后） */
+  var kY = my + 160, kH = 122;
+  pxPanel(bx, kY, bw, kH, 'rgba(30,48,38,.78)', 'rgba(121,201,138,.65)', 1.2);
+  txt('✓ 已保留（继承到新仓鼠）', bx + 10, kY + 19, 10.5, '#9ce8b2', 'left', true);
+
+  var kTal = (a.keptTalents || []).map(fmtTal);
+  var kSk = (a.keptSkills || []).map(fmtSk);
+  txt('天赋技能：', bx + 10, kY + 45, 9.5, '#ffd98a', 'left', true);
+  txt(kTal.length ? kTal.join(' · ') : '无', bx + 68, kY + 45, 9.5, kTal.length ? '#fff0c2' : '#8b80a0', 'left', kTal.length > 0);
+  txt('主动技能：', bx + 10, kY + 72, 9.5, '#8fd4ff', 'left', true);
+  var kSkStr = kSk.length ? kSk.join(' · ') : '无';
+  txt(kSkStr.length > 22 ? (kSkStr.slice(0, 22) + '…') : kSkStr, bx + 68, kY + 72, 9.5, kSk.length ? '#d8f0ff' : '#8b80a0', 'left', kSk.length > 0);
+  if (a.refunded > 0){
+    txt('未继承额外能力 · 保底返还 +' + a.refunded + ' 碎片', bx + 10, kY + 102, 9.5, '#ffd166', 'left', true);
+  } else {
+    txt('本次共保留 ' + kTal.length + ' 条天赋、' + kSk.length + ' 个主动技能', bx + 10, kY + 102, 9, '#b5e8c6', 'left');
+  }
+
+  /* 区块 2：✕ 已丢失（天赋在前，主动技能在后） */
+  var lY = kY + kH + 12, lH = 114;
+  var mTal = (a.missedTalents || []).map(fmtTal);
+  var mSk = (a.missedSkills || []).map(fmtSk);
+  var anyLost = mTal.length > 0 || mSk.length > 0;
+  pxPanel(bx, lY, bw, lH, anyLost ? 'rgba(54,28,32,.78)' : 'rgba(32,38,48,.74)',
+          anyLost ? 'rgba(217,109,85,.68)' : 'rgba(121,201,138,.40)', 1.2);
+  txt(anyLost ? '✕ 已丢失（本次未继承）' : '✕ 已丢失', bx + 10, lY + 19, 10.5, anyLost ? '#ff9d8a' : '#9ce8b2', 'left', true);
+  if (!anyLost){
+    txt('全部天赋与主动技能完美保留，无一丢失！', bx + 10, lY + 56, 10, '#9ce8b2', 'left', true);
+  } else {
+    txt('天赋技能：', bx + 10, lY + 47, 9.5, '#ffb4a3', 'left', true);
+    txt(mTal.length ? mTal.join(' · ') : '无丢失', bx + 68, lY + 47, 9.5, mTal.length ? '#ffd2c8' : '#8b80a0', 'left', mTal.length > 0);
+    txt('主动技能：', bx + 10, lY + 75, 9.5, '#ffb4a3', 'left', true);
+    var mSkStr = mSk.length ? mSk.join(' · ') : '无丢失';
+    txt(mSkStr.length > 22 ? (mSkStr.slice(0, 22) + '…') : mSkStr, bx + 68, lY + 75, 9.5, mSk.length ? '#ffd2c8' : '#8b80a0', 'left', mSk.length > 0);
+    txt('提示：双方共有的技能/天赋留存概率极高', bx + 10, lY + 100, 8.5, '#b5acc9', 'left');
+  }
+
+  /* 底部确认按钮 */
+  var btnW = Math.min(200, bw), btnH = 42;
+  var btnX = mx + Math.round((mw - btnW) / 2), btnY = my + mh - btnH - 16;
+  pxBtn(btnX, btnY, btnW, btnH, C.amber, '#9c5f18', '#ffe3a8', true);
+  txt('收下仓鼠', btnX + btnW / 2, btnY + 25, 12.5, '#24150e', 'center', true);
+  shopHit(btnX, btnY, btnW, btnH, function(){ FUSE.anim = null; sfx('tap'); });
   ctx.restore();
-  shopHit(0, 0, W, H, function(){ FUSE.anim = null; sfx('tap'); });
 }
 
 /* 底部说明卡：把"抽 → 分解 → 洗练 → 组装"这条循环讲清楚 */
@@ -3716,7 +3804,7 @@ function drawFuse(){
 
   if (FUSE.confirm){ drawFuseConfirm(); return; }
 
-  if (FUSE.anim && performance.now() - FUSE.anim.t0 < 1500){
+  if (FUSE.anim){
     drawFuseAnim();
     return;
   }
@@ -3736,29 +3824,6 @@ function drawFuse(){
     for (var ri3 = 0; ri3 < rl.length; ri3++){
       txt('· ' + rl[ri3], pad + 14, rlY + 42 + ri3 * 17,
           Math.max(9, Math.round(W * 0.023)), '#b5acc9', 'left');
-    }
-  }
-
-  /* 结果 */
-  if (FUSE.result && performance.now() - FUSE.t0 < 6000){
-    var ry = H - 130;
-    rr(pad, ry, W - pad * 2, 108, 12);
-    ctx.fillStyle = 'rgba(46,36,24,.94)'; ctx.fill();
-    ctx.strokeStyle = C.amber; ctx.lineWidth = 2; ctx.stroke();
-    txt('组装结果', pad + 12, ry + 22, Math.max(10, Math.round(W * 0.03)), C.amber, 'left', true);
-    var kt = FUSE.result.kept.map(function(t){
-      return (TALENT_DEF[t.id] ? TALENT_DEF[t.id].name : t.id) + t.lv;
-    }).join(' · ');
-    txt(kt, pad + 12, ry + 46, Math.max(10, Math.round(W * 0.028)), '#ffd98a', 'left', true);
-    txt(FUSE.result.gotExtra ? ('继承了 ' + FUSE.result.gotExtra + ' 条（技能+天赋）')
-        : ('什么都没继承，返还 ' + FUSE.result.refunded + ' 碎片'),
-        pad + 12, ry + 68, Math.max(9, Math.round(W * 0.024)), C.muted, 'left');
-    var lostTxt = [];
-    (FUSE.result.lostSkills || []).forEach(function(t){ lostTxt.push('技能 ' + skillName(t.id)); });
-    (FUSE.result.lostTalents || []).forEach(function(t){ lostTxt.push('天赋 ' + (TALENT_DEF[t.id] ? TALENT_DEF[t.id].name : t.id)); });
-    if (lostTxt.length){
-      txt('失去：' + lostTxt.join(' / '), pad + 12, ry + 86,
-          Math.max(8, Math.round(W * 0.023)), '#d96d55', 'left');
     }
   }
 }
