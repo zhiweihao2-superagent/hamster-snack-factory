@@ -12380,221 +12380,361 @@ function mapSampleWalk(wObj, now){
   return { x: last.x1, y: last.y1, dx: 0, isStair: false, prog: 1 };
 }
 
+/* ---------- 像素网格原语（2px 像素块对齐，零抗锯齿矢量平滑） ---------- */
+function mpSnap(v){ return Math.floor(v / 2) * 2; }
+function mpRect(x, y, w, h, col){
+  if (col) ctx.fillStyle = col;
+  ctx.fillRect(mpSnap(x), mpSnap(y), Math.max(2, mpSnap(w)), Math.max(2, mpSnap(h)));
+}
+/* 像素斜角切角边框（替代光滑圆角 rr，带暗外框+亮高光+暗阴影） */
+function mpBox(x, y, w, h, fill, bd, hi){
+  var sx = mpSnap(x), sy = mpSnap(y), sw = Math.max(8, mpSnap(w)), sh = Math.max(8, mpSnap(h));
+  ctx.fillStyle = '#120c1c';
+  ctx.fillRect(sx + 2, sy, sw - 4, sh);
+  ctx.fillRect(sx, sy + 2, sw, sh - 4);
+  ctx.fillStyle = bd || '#6f648f';
+  ctx.fillRect(sx + 2, sy + 2, sw - 4, sh - 4);
+  ctx.fillStyle = fill || '#1c152b';
+  ctx.fillRect(sx + 4, sy + 4, Math.max(2, sw - 8), Math.max(2, sh - 8));
+  if (hi){
+    ctx.fillStyle = hi;
+    ctx.fillRect(sx + 4, sy + 2, Math.max(2, sw - 8), 2);
+  }
+}
+/* 像素阶梯椭圆平台（2px 逐行扫描，带立体底座与暗色外描边） */
+function mpOvalPad(cx, cy, rx, ry, fill, hi, rim, out){
+  var scx = mpSnap(cx), scy = mpSnap(cy);
+  var srx = Math.max(4, mpSnap(rx)), sry = Math.max(4, mpSnap(ry));
+  for (var dy = -sry; dy <= sry; dy += 2){
+    var ratio = dy / (sry + 1);
+    var dx = mpSnap(srx * Math.sqrt(Math.max(0, 1 - ratio * ratio)));
+    ctx.fillStyle = out || '#120c1c';
+    ctx.fillRect(scx - dx - 2, scy + dy + 2, (dx + 2) * 2, 4);
+  }
+  if (rim){
+    for (var dy2 = 0; dy2 <= sry; dy2 += 2){
+      var r2 = dy2 / (sry + 1);
+      var dx2 = mpSnap(srx * Math.sqrt(Math.max(0, 1 - r2 * r2)));
+      ctx.fillStyle = rim;
+      ctx.fillRect(scx - dx2, scy + dy2 + 2, dx2 * 2, 2);
+    }
+  }
+  for (var dy3 = -sry; dy3 <= sry; dy3 += 2){
+    var r3 = dy3 / (sry + 1);
+    var dx3 = mpSnap(srx * Math.sqrt(Math.max(0, 1 - r3 * r3)));
+    ctx.fillStyle = fill;
+    ctx.fillRect(scx - dx3, scy + dy3, dx3 * 2, 2);
+  }
+  if (hi){
+    ctx.fillStyle = hi;
+    ctx.fillRect(scx - mpSnap(srx * 0.55), scy - mpSnap(sry * 0.5), Math.max(4, mpSnap(srx * 0.6)), 2);
+  }
+}
+/* Bresenham 2px 阶梯像素线（扶手/斜梁零抗锯齿） */
+function mpLine(x0, y0, x1, y1, col){
+  var ax = mpSnap(x0), ay = mpSnap(y0), bx = mpSnap(x1), by = mpSnap(y1);
+  var dx = Math.abs(bx - ax), dy = Math.abs(by - ay);
+  var sx = ax < bx ? 2 : -2, sy = ay < by ? 2 : -2;
+  var err = dx - dy;
+  ctx.fillStyle = col;
+  for (var guard = 0; guard < 240; guard++){
+    ctx.fillRect(ax, ay, 2, 2);
+    if (ax === bx && ay === by) break;
+    var e2 = err * 2;
+    if (e2 > -dy){ err -= dy; ax += sx; }
+    if (e2 < dx){ err += dx; ay += sy; }
+  }
+}
+/* 像素木箱（暗框 + 木板高光 + 封箱贴） */
+function mpCrate(x, y, w, h, mainCol, hiCol, shCol, labelCol){
+  var sx = mpSnap(x), sy = mpSnap(y), sw = Math.max(10, mpSnap(w)), sh = Math.max(10, mpSnap(h));
+  ctx.fillStyle = '#140e1f'; ctx.fillRect(sx, sy, sw, sh);
+  ctx.fillStyle = shCol; ctx.fillRect(sx + 2, sy + 2, sw - 4, sh - 4);
+  ctx.fillStyle = mainCol; ctx.fillRect(sx + 2, sy + 2, sw - 6, sh - 6);
+  ctx.fillStyle = hiCol;
+  ctx.fillRect(sx + 2, sy + 2, sw - 6, 2);
+  ctx.fillRect(sx + 2, sy + 2, 2, sh - 6);
+  ctx.fillStyle = '#140e1f';
+  ctx.fillRect(sx + 2, sy + mpSnap(sh / 2), sw - 4, 2);
+  if (labelCol){
+    ctx.fillStyle = labelCol;
+    ctx.fillRect(sx + mpSnap(sw / 2) - 4, sy + 4, 8, 4);
+  }
+}
+/* 像素齿轮（2px 块离散光栅化，无光滑圆弧） */
+function mpGear(cx, cy, r, ang, col, hiCol, outCol){
+  var scx = mpSnap(cx), scy = mpSnap(cy);
+  var stepAng = Math.floor(ang / (Math.PI / 8)) * (Math.PI / 8);
+  for (var gy = -r - 4; gy <= r + 4; gy += 2){
+    for (var gx = -r - 4; gx <= r + 4; gx += 2){
+      var d = Math.hypot(gx, gy);
+      var a = Math.atan2(gy, gx) - stepAng;
+      var tooth = Math.cos(a * 8) > 0.35;
+      var outer = tooth ? (r + 3) : (r - 1);
+      var inRing = (d <= outer && d >= r - 7) || (d <= 6);
+      if (!inRing) continue;
+      var isEdge = (d > outer - 2) || (d < r - 5 && d > 6);
+      ctx.fillStyle = isEdge ? outCol : ((gy < 0 && gx < 2) ? hiCol : col);
+      ctx.fillRect(scx + gx, scy + gy, 2, 2);
+    }
+  }
+}
+
 /* 绘制每个车间独一无二的像素背景装饰（烘焙炉 / 货架箱 / 冰柱冷管 / 旋转大齿轮） */
 function drawWorkshopScenery(ci, x, y, w, h, unlocked, now){
   var ch = MAP_CHAPTERS[ci];
+  var sx0 = mpSnap(x), sy0 = mpSnap(y), sw0 = mpSnap(w), sh0 = mpSnap(h);
   ctx.save();
-  /* 墙面底色 */
   ctx.fillStyle = unlocked ? ch.wall : '#1a1626';
-  ctx.fillRect(x, y, w, h);
+  ctx.fillRect(sx0, sy0, sw0, sh0);
+  ctx.fillStyle = 'rgba(10,6,18,0.42)';
+  ctx.fillRect(sx0, sy0, sw0, 6);
+  ctx.fillStyle = 'rgba(10,6,18,0.20)';
+  ctx.fillRect(sx0, sy0 + 6, sw0, 4);
 
   if (ci === 0){
-    /* B1 烘焙车间：暖红砖块纹理 + 发光烤炉 + 两盏暖光吊灯 + 传送带 */
-    ctx.fillStyle = unlocked ? 'rgba(130,68,42,0.34)' : 'rgba(60,50,70,0.2)';
-    for (var by = y + 8; by < y + h - 34; by += 14){
-      var off = ((by - y) % 28 === 0) ? 0 : 12;
-      for (var bx = x + 4 + off; bx < x + w - 16; bx += 26){
-        ctx.fillRect(bx, by, 20, 9);
+    /* B1 烘焙车间：2色错缝像素红砖 + 像素烟囱大烤炉 + 阶梯像素灯束 */
+    for (var by = sy0 + 8; by < sy0 + sh0 - 34; by += 12){
+      var off = (((by - sy0) / 12) % 2 === 0) ? 0 : 12;
+      for (var bx = sx0 + 4 + off; bx < sx0 + sw0 - 18; bx += 24){
+        ctx.fillStyle = unlocked ? '#2a1611' : '#141120';
+        ctx.fillRect(bx, by, 22, 10);
+        ctx.fillStyle = unlocked ? (((bx + by) % 36 === 0) ? '#633728' : '#522d20') : '#241f33';
+        ctx.fillRect(bx + 2, by + 2, 18, 6);
+        if (unlocked && (bx + by) % 48 === 0){
+          ctx.fillStyle = '#754330';
+          ctx.fillRect(bx + 2, by + 2, 14, 2);
+        }
       }
     }
-    /* 中央大烤炉 */
-    var ovX = Math.round(x + w * 0.44), ovY = y + 26, ovW = 52, ovH = 44;
-    ctx.fillStyle = '#5c3424'; ctx.fillRect(ovX, ovY, ovW, ovH);
-    ctx.strokeStyle = '#9c5c3e'; ctx.lineWidth = 1.5; ctx.strokeRect(ovX, ovY, ovW, ovH);
-    /* 炉口跳动火光 */
-    var fl = 0.65 + 0.35 * Math.sin(now * 0.014);
-    ctx.fillStyle = '#24120c';
-    ctx.beginPath(); ctx.arc(ovX + ovW / 2, ovY + ovH - 6, 15, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = 'rgba(255,148,46,' + fl.toFixed(2) + ')';
-    ctx.beginPath(); ctx.arc(ovX + ovW / 2, ovY + ovH - 6, 11, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = 'rgba(255,232,120,' + fl.toFixed(2) + ')';
-    ctx.beginPath(); ctx.arc(ovX + ovW / 2, ovY + ovH - 6, 6, Math.PI, 0); ctx.fill();
-    /* 暖光吊灯 */
+    var ovW = 56, ovH = 44;
+    var ovX = mpSnap(sx0 + sw0 / 2 - ovW / 2), ovY = sy0 + 30;
+    mpRect(ovX + 22, sy0, 12, 32, '#140e1f');
+    mpRect(ovX + 24, sy0, 8, 30, unlocked ? '#4a3d4f' : '#262133');
+    mpRect(ovX + 24, sy0, 2, 30, unlocked ? '#7d6c85' : '#3a334d');
+    mpBox(ovX, ovY, ovW, ovH, unlocked ? '#6b3b28' : '#282236', unlocked ? '#a86442' : '#403854', unlocked ? '#cf8659' : null);
+    var fx0 = ovX + 12, fy0 = ovY + 14;
+    mpRect(fx0 + 4, fy0, 24, 24, '#140b0a');
+    mpRect(fx0, fy0 + 4, 32, 20, '#140b0a');
+    mpRect(fx0 + 2, fy0 + 2, 28, 22, '#24110c');
+    if (unlocked){
+      var fFrame = Math.floor(now / 140) % 3;
+      var fh = 12 + (fFrame === 1 ? 4 : (fFrame === 2 ? 2 : 0));
+      mpRect(fx0 + 6, fy0 + 24 - fh, 20, fh, '#e86a24');
+      mpRect(fx0 + 10, fy0 + 24 - fh - 2, 12, fh, '#ff9c38');
+      mpRect(fx0 + 12, fy0 + 24 - Math.max(6, fh - 4), 8, Math.max(6, fh - 4), '#ffe878');
+      if (fFrame !== 0) mpRect(fx0 + 14 + (fFrame === 1 ? -2 : 2), fy0 + 24 - fh - 4, 4, 4, '#ffd166');
+    }
     for (var li = 0; li < 2; li++){
-      var lx = x + Math.round(w * (li === 0 ? 0.22 : 0.78));
-      ctx.fillStyle = '#33221c'; ctx.fillRect(lx - 1, y, 2, 16);
-      ctx.fillStyle = '#d9913b'; ctx.fillRect(lx - 9, y + 14, 18, 6);
-      ctx.fillStyle = 'rgba(255,218,120,0.14)';
-      ctx.beginPath(); ctx.moveTo(lx - 8, y + 20); ctx.lineTo(lx - 32, y + h - 30); ctx.lineTo(lx + 32, y + h - 30); ctx.lineTo(lx + 8, y + 20); ctx.closePath(); ctx.fill();
+      var lx = mpSnap(sx0 + sw0 * (li === 0 ? 0.22 : 0.78));
+      mpRect(lx, sy0, 2, 16, '#140e1f');
+      mpRect(lx - 10, sy0 + 14, 22, 8, '#140e1f');
+      mpRect(lx - 8, sy0 + 16, 18, 4, unlocked ? '#d98c36' : '#3a344d');
+      mpRect(lx - 4, sy0 + 20, 10, 4, unlocked ? '#fff0a6' : '#554d6e');
+      if (unlocked){
+        for (var ly = sy0 + 24; ly < sy0 + sh0 - 32; ly += 4){
+          var progL = (ly - (sy0 + 24)) / Math.max(1, sh0 - 56);
+          var halfL = mpSnap(8 + progL * 24);
+          ctx.fillStyle = ((ly / 4) % 2 === 0) ? 'rgba(255,224,128,0.13)' : 'rgba(255,224,128,0.06)';
+          ctx.fillRect(lx - halfL, ly, halfL * 2, 4);
+        }
+      }
     }
   } else if (ci === 1){
-    /* B2 物流仓库：高大金属货架 + 堆叠零食纸箱 + 警示斜纹条 */
+    /* B2 物流仓库：波纹像素铁墙 + 3 座像素钢铁货架 + 精细像素木箱 + 阶梯黄黑警示带 */
+    for (var wx = sx0 + 10; wx < sx0 + sw0 - 4; wx += 16){
+      ctx.fillStyle = unlocked ? 'rgba(18,14,28,0.35)' : 'rgba(10,8,18,0.3)';
+      ctx.fillRect(wx, sy0 + 6, 4, sh0 - 38);
+      ctx.fillStyle = unlocked ? 'rgba(140,126,184,0.10)' : 'rgba(80,72,110,0.08)';
+      ctx.fillRect(wx + 4, sy0 + 6, 2, sh0 - 38);
+    }
     for (var ri = 0; ri < 3; ri++){
-      var rx = x + 16 + ri * Math.round((w - 60) / 2.2);
-      var ry = y + 22, rw = 62, rh = 56;
-      ctx.strokeStyle = unlocked ? '#5c5578' : '#322d44';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(rx, ry, rw, rh);
-      ctx.beginPath(); ctx.moveTo(rx, ry + 26); ctx.lineTo(rx + rw, ry + 26); ctx.stroke();
-      /* 货架纸箱 */
-      ctx.fillStyle = unlocked ? '#b88346' : '#3a344d';
-      ctx.fillRect(rx + 6, ry + 10, 18, 15);
-      ctx.fillRect(rx + 28, ry + 6, 22, 19);
-      ctx.fillStyle = unlocked ? '#9c6835' : '#302b40';
-      ctx.fillRect(rx + 10, ry + 34, 24, 20);
-      ctx.fillStyle = unlocked ? '#6aa688' : '#2c3640';
-      ctx.fillRect(rx + 38, ry + 38, 16, 16);
+      var rw = 64, rh = 58;
+      var rx = mpSnap(sx0 + 14 + ri * ((sw0 - 28 - rw) / 2));
+      var ry = sy0 + 26;
+      mpRect(rx, ry, 4, rh, '#140e1f'); mpRect(rx + rw - 4, ry, 4, rh, '#140e1f');
+      mpRect(rx + 2, ry, 2, rh, unlocked ? '#7e769e' : '#3a344d');
+      mpRect(rx + rw - 4, ry, 2, rh, unlocked ? '#7e769e' : '#3a344d');
+      mpRect(rx, ry + 26, rw, 4, '#140e1f');
+      mpRect(rx + 2, ry + 26, rw - 4, 2, unlocked ? '#9e94bf' : '#4a4361');
+      mpRect(rx, ry + rh - 4, rw, 4, '#140e1f');
+      mpRect(rx + 2, ry + rh - 4, rw - 4, 2, unlocked ? '#9e94bf' : '#4a4361');
+      var c1 = unlocked ? '#c78a44' : '#363047', h1 = unlocked ? '#f0be78' : '#4a435e', s1 = unlocked ? '#8c5a26' : '#241f33';
+      var c2 = unlocked ? '#5fa382' : '#2b383e', h2 = unlocked ? '#99dbb8' : '#3b4c54', s2 = unlocked ? '#3b6e55' : '#1e282d';
+      mpCrate(rx + 6, ry + 10, 20, 16, c1, h1, s1, unlocked ? '#ffd166' : null);
+      mpCrate(rx + 30, ry + 6, 26, 20, c1, h1, s1, unlocked ? '#ff8066' : null);
+      mpCrate(rx + 8, ry + 34, 26, 20, c1, h1, s1, unlocked ? '#8fd3ff' : null);
+      mpCrate(rx + 38, ry + 38, 18, 16, c2, h2, s2, unlocked ? '#ffe699' : null);
     }
-    /* 黄黑警示条 */
-    var sy = y + h - 35;
-    ctx.fillStyle = unlocked ? '#d9a438' : '#3c354c';
-    ctx.fillRect(x, sy, w, 5);
-    ctx.fillStyle = '#1b1626';
-    for (var sx = x; sx < x + w; sx += 14) ctx.fillRect(sx, sy, 6, 5);
+    var syWarn = sy0 + sh0 - 36;
+    mpRect(sx0, syWarn, sw0, 6, '#140e1f');
+    for (var sxW = sx0; sxW < sx0 + sw0; sxW += 12){
+      ctx.fillStyle = unlocked ? '#e6b23a' : '#453e59';
+      ctx.fillRect(sxW, syWarn, 6, 2);
+      ctx.fillRect(sxW + 2, syWarn + 2, 6, 2);
+      ctx.fillRect(sxW + 4, syWarn + 4, 6, 2);
+    }
   } else if (ci === 2){
-    /* B3 低温冷库：金属冷板拼接 + 吊挂像素冰柱 + 制冷蓝管 + 飘雪微粒 */
-    ctx.strokeStyle = unlocked ? 'rgba(130,206,255,0.22)' : 'rgba(80,96,120,0.16)';
-    ctx.lineWidth = 1;
-    for (var px = x + 36; px < x + w; px += 44){
-      ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px, y + h - 30); ctx.stroke();
+    /* B3 低温冷库：铆钉冷板墙 + 像素制冷蓝管 + 三色阶梯冰柱 + 飘落像素雪花 */
+    for (var px = sx0 + 36; px < sx0 + sw0 - 8; px += 44){
+      mpRect(px, sy0 + 6, 2, sh0 - 38, unlocked ? '#132233' : '#131824');
+      mpRect(px + 2, sy0 + 6, 2, sh0 - 38, unlocked ? '#2c4d6e' : '#222a3b');
+      mpRect(px + 6, sy0 + 10, 2, 2, unlocked ? '#6098c4' : '#323f54');
+      mpRect(px + 6, sy0 + sh0 - 42, 2, 2, unlocked ? '#6098c4' : '#323f54');
     }
-    /* 顶部冷风管道 */
-    ctx.fillStyle = unlocked ? '#3c6e96' : '#263242';
-    ctx.fillRect(x + 8, y + 14, w - 16, 8);
-    ctx.fillStyle = unlocked ? '#7ec8ff' : '#3b4c63';
-    ctx.fillRect(x + 8, y + 14, w - 16, 2);
-    /* 天花板像素冰柱 */
-    var icCol = unlocked ? '#b8ecff' : '#40536b';
-    ctx.fillStyle = icCol;
-    for (var ix = x + 16; ix < x + w - 16; ix += 28){
-      var ih = 8 + ((ix * 7) % 12);
-      ctx.fillRect(ix, y + 22, 5, Math.round(ih * 0.5));
-      ctx.fillRect(ix + 1, y + 22 + Math.round(ih * 0.5), 3, Math.round(ih * 0.5));
+    mpRect(sx0 + 6, sy0 + 18, sw0 - 12, 10, '#121c2b');
+    mpRect(sx0 + 8, sy0 + 20, sw0 - 16, 6, unlocked ? '#3d74a1' : '#263242');
+    mpRect(sx0 + 8, sy0 + 20, sw0 - 16, 2, unlocked ? '#9ce0ff' : '#3e526b');
+    for (var ix = sx0 + 16; ix < sx0 + sw0 - 18; ix += 26){
+      var ih = 10 + (((ix * 7) % 5) * 2);
+      mpRect(ix - 2, sy0 + 28, 10, Math.max(4, mpSnap(ih * 0.45)), '#121c2b');
+      mpRect(ix, sy0 + 28, 6, Math.max(4, mpSnap(ih * 0.45)), unlocked ? '#72c8f5' : '#394b61');
+      mpRect(ix, sy0 + 28, 2, Math.max(4, mpSnap(ih * 0.4)), unlocked ? '#e6f9ff' : '#586e8a');
+      mpRect(ix, sy0 + 28 + mpSnap(ih * 0.45), 6, Math.max(4, mpSnap(ih * 0.35)), '#121c2b');
+      mpRect(ix + 2, sy0 + 28 + mpSnap(ih * 0.45), 2, Math.max(4, mpSnap(ih * 0.55)), unlocked ? '#c7f1ff' : '#4a607a');
     }
-    /* 缓缓飘落的寒气微粒 */
     if (unlocked){
-      ctx.fillStyle = 'rgba(210,242,255,0.55)';
-      for (var fi = 0; fi < 7; fi++){
-        var fx = x + 18 + ((fi * 53 + Math.floor(now * 0.012)) % Math.max(20, w - 36));
-        var fy = y + 26 + ((fi * 29 + Math.floor(now * 0.02)) % Math.max(20, h - 62));
+      for (var fi = 0; fi < 9; fi++){
+        var fx = mpSnap(sx0 + 16 + ((fi * 47 + Math.floor(now * 0.012)) % Math.max(20, sw0 - 32)));
+        var fy = mpSnap(sy0 + 34 + ((fi * 29 + Math.floor(now * 0.018)) % Math.max(20, sh0 - 70)));
+        ctx.fillStyle = (fi % 2 === 0) ? '#d6f5ff' : '#8cd4ff';
         ctx.fillRect(fx, fy, 2, 2);
       }
     }
   } else {
-    /* B4 总部流水线：旋转像素大齿轮 + 霓虹能量管线 + 红金警戒灯 */
-    var gAng = (now * 0.0008) % (Math.PI * 2);
-    for (var gi = 0; gi < 2; gi++){
-      var gcx = x + Math.round(w * (gi === 0 ? 0.26 : 0.74)), gcy = y + 52, gr = 24;
-      ctx.save();
-      ctx.translate(gcx, gcy);
-      ctx.rotate(gi === 0 ? gAng : -gAng);
-      ctx.strokeStyle = unlocked ? 'rgba(255,158,187,0.30)' : 'rgba(90,70,110,0.22)';
-      ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(0, 0, gr, 0, Math.PI * 2); ctx.stroke();
-      for (var gt = 0; gt < 8; gt++){
-        var a0 = gt * Math.PI / 4;
-        ctx.fillStyle = unlocked ? 'rgba(255,209,102,0.34)' : 'rgba(90,70,110,0.22)';
-        ctx.fillRect(Math.round(Math.cos(a0) * (gr + 2) - 3), Math.round(Math.sin(a0) * (gr + 2) - 3), 6, 6);
-      }
-      ctx.restore();
+    /* B4 总部流水线：钢板铆钉墙 + 2 个真像素旋转大齿轮 + 脉冲像素能量光束 */
+    for (var qx = sx0 + 24; qx < sx0 + sw0 - 8; qx += 36){
+      mpRect(qx, sy0 + 6, 2, sh0 - 38, '#1a0e21');
+      mpRect(qx + 2, sy0 + 6, 2, sh0 - 38, unlocked ? '#442452' : '#241c33');
     }
-    /* 能量管线 */
-    var pulse = 0.5 + 0.5 * Math.sin(now * 0.006);
-    ctx.fillStyle = unlocked ? ('rgba(255,112,156,' + (0.35 + 0.35 * pulse).toFixed(2) + ')') : 'rgba(70,54,90,0.3)';
-    ctx.fillRect(x + 12, y + 22, w - 24, 3);
-    ctx.fillRect(x + 12, y + 72, w - 24, 2);
+    var gAng = (now * 0.0009) % (Math.PI * 2);
+    mpGear(sx0 + sw0 * 0.26, sy0 + 54, 22, gAng,
+      unlocked ? '#87426a' : '#302542', unlocked ? '#d678a8' : '#45385c', '#140c1f');
+    mpGear(sx0 + sw0 * 0.74, sy0 + 54, 22, -gAng,
+      unlocked ? '#87426a' : '#302542', unlocked ? '#d678a8' : '#45385c', '#140c1f');
+    mpRect(sx0 + 10, sy0 + 24, sw0 - 20, 6, '#140c1f');
+    mpRect(sx0 + 12, sy0 + 26, sw0 - 24, 2, unlocked ? '#b83d78' : '#362745');
+    if (unlocked){
+      var eOff = mpSnap((now * 0.06) % Math.max(20, sw0 - 40));
+      mpRect(sx0 + 12 + eOff, sy0 + 26, 12, 2, '#ffd166');
+      mpRect(sx0 + 12 + ((eOff + 120) % Math.max(20, sw0 - 40)), sy0 + 26, 10, 2, '#ff9ebb');
+    }
   }
 
-  /* 车间地面厚楼板（带立体高光边缘，让仓鼠真的"踩在地上"） */
-  var flY = y + h - 30;
-  ctx.fillStyle = unlocked ? ch.floorCol : '#231e33';
-  ctx.fillRect(x, flY, w, 30);
-  ctx.fillStyle = unlocked ? ch.trim : '#3d3654';
-  ctx.fillRect(x, flY, w, 3);
-  /* 楼板地砖接缝 */
-  ctx.fillStyle = 'rgba(0,0,0,0.25)';
-  for (var tx = x + 28; tx < x + w; tx += 36) ctx.fillRect(tx, flY + 3, 2, 27);
-
+  /* 车间地面厚像素楼板（带暗顶线、亮高光边、像素地砖缝） */
+  var flY = sy0 + sh0 - 30;
+  mpRect(sx0, flY - 2, sw0, 2, '#120c1c');
+  mpRect(sx0, flY, sw0, 30, unlocked ? ch.floorCol : '#231e33');
+  mpRect(sx0, flY, sw0, 4, unlocked ? ch.trim : '#3d3654');
+  mpRect(sx0, flY, sw0, 2, unlocked ? '#ffe8b8' : '#554d6e');
+  for (var tx = sx0 + 24; tx < sx0 + sw0; tx += 32){
+    mpRect(tx, flY + 4, 2, 26, 'rgba(12,8,20,0.42)');
+    mpRect(tx + 2, flY + 4, 2, 26, 'rgba(255,255,255,0.06)');
+  }
   ctx.restore();
 }
 
-/* 绘制连接上下两层的像素楼梯（斜向台阶 + 铁艺扶手，玩家能清晰看到下楼路线！） */
+/* 绘制连接上下两层的纯像素阶梯楼梯（暗外框 + 8级立体像素台阶 + 阶梯像素扶手 + 像素下箭头） */
 function drawPixelStaircase(xTop, yTop, xBot, yBot, unlocked){
-  var steps = 7;
+  var steps = 8;
   ctx.save();
-  /* 楼梯底板斜梁 */
-  ctx.strokeStyle = unlocked ? '#241a32' : '#181424';
-  ctx.lineWidth = 14;
-  ctx.lineCap = 'square';
-  ctx.beginPath(); ctx.moveTo(xTop, yTop + 4); ctx.lineTo(xBot, yBot + 4); ctx.stroke();
-
-  /* 逐级像素台阶 */
   for (var i = 0; i <= steps; i++){
     var t = i / steps;
-    var sx = Math.round(xTop + (xBot - xTop) * t);
-    var sy = Math.round(yTop + (yBot - yTop) * t);
-    ctx.fillStyle = unlocked ? '#d9a45b' : '#4a435e';
-    ctx.fillRect(sx - 12, sy - 2, 24, 5);
-    ctx.fillStyle = unlocked ? '#ffe6a8' : '#645c7a';
-    ctx.fillRect(sx - 12, sy - 2, 24, 2);
+    var sx = mpSnap(xTop + (xBot - xTop) * t);
+    var sy = mpSnap(yTop + (yBot - yTop) * t);
+    mpRect(sx - 14, sy - 4, 28, 10, '#120c1c');
+    mpRect(sx - 12, sy, 24, 4, unlocked ? '#8c5c2b' : '#2e293d');
+    mpRect(sx - 12, sy - 2, 24, 4, unlocked ? '#d99e4e' : '#4a435e');
+    mpRect(sx - 12, sy - 2, 24, 2, unlocked ? '#fff0b3' : '#6b6282');
   }
-  /* 两侧扶手栏杆 */
-  ctx.strokeStyle = unlocked ? 'rgba(255,217,138,0.85)' : 'rgba(110,102,135,0.45)';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath(); ctx.moveTo(xTop - 11, yTop - 9); ctx.lineTo(xBot - 11, yBot - 9); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(xTop + 11, yTop - 9); ctx.lineTo(xBot + 11, yBot - 9); ctx.stroke();
-  /* 下楼小箭头标 */
-  var mx = Math.round((xTop + xBot) / 2), my = Math.round((yTop + yBot) / 2);
-  txt('▼', mx, my + 4, 8, unlocked ? '#fff0b8' : '#645c7a', 'center', true);
+  var railOut = '#120c1c';
+  var railCol = unlocked ? '#ffd166' : '#645c7a';
+  mpRect(xTop - 14, yTop - 12, 4, 12, railOut); mpRect(xTop - 12, yTop - 10, 2, 10, railCol);
+  mpRect(xTop + 10, yTop - 12, 4, 12, railOut); mpRect(xTop + 12, yTop - 10, 2, 10, railCol);
+  mpRect(xBot - 14, yBot - 12, 4, 12, railOut); mpRect(xBot - 12, yBot - 10, 2, 10, railCol);
+  mpRect(xBot + 10, yBot - 12, 4, 12, railOut); mpRect(xBot + 12, yBot - 10, 2, 10, railCol);
+  mpLine(xTop - 12, yTop - 12, xBot - 12, yBot - 12, railOut);
+  mpLine(xTop - 12, yTop - 10, xBot - 12, yBot - 10, railCol);
+  mpLine(xTop + 12, yTop - 12, xBot + 12, yBot - 12, railOut);
+  mpLine(xTop + 12, yTop - 10, xBot + 12, yBot - 10, railCol);
+
+  /* 中央纯像素向下三角箭头 */
+  var mx = mpSnap((xTop + xBot) / 2), my = mpSnap((yTop + yBot) / 2);
+  mpRect(mx - 6, my - 4, 12, 4, '#120c1c');
+  mpRect(mx - 4, my, 8, 4, '#120c1c');
+  mpRect(mx - 4, my - 2, 8, 2, unlocked ? '#fff0b3' : '#645c7a');
+  mpRect(mx - 2, my, 4, 2, unlocked ? '#fff0b3' : '#645c7a');
   ctx.restore();
 }
 
-/* 绘制顶层大本营的 3 栋像素房间（休息室 / 组装车间 / 小卖部） */
+/* 绘制顶层大本营的 3 栋纯像素建筑（休息室 / 组装车间 / 小卖部） */
 function drawMapBuilding(x, y, w, h, kind, title, sub, alertText, onTap){
+  var sx = mpSnap(x), sy = mpSnap(y), sw = mpSnap(w), sh = mpSnap(h);
   ctx.save();
-  rr(x + 2, y + 4, w, h, 8);
-  ctx.fillStyle = 'rgba(8,5,16,.55)'; ctx.fill();
-  rr(x, y + 14, w, h - 14, 7);
-  var wallCol = kind === 'team' ? '#3a2f52' : (kind === 'fuse' ? '#263a4d' : '#4a3126');
-  var bdCol = kind === 'team' ? '#9ce8b2' : (kind === 'fuse' ? '#8fd3ff' : '#ffd166');
-  ctx.fillStyle = wallCol; ctx.fill();
-  ctx.lineWidth = 1.4; ctx.strokeStyle = bdCol; ctx.stroke();
+  mpRect(sx + 4, sy + sh - 4, sw, 6, 'rgba(8,5,16,0.55)');
+
+  var wallCol = kind === 'team' ? '#3f3259' : (kind === 'fuse' ? '#273d52' : '#523426');
+  var bdCol = kind === 'team' ? '#8ce0a8' : (kind === 'fuse' ? '#7ec8f5' : '#f2b84b');
+  mpBox(sx, sy + 14, sw, sh - 14, wallCol, bdCol, null);
 
   if (kind === 'team'){
-    ctx.beginPath();
-    ctx.moveTo(x - 2, y + 17); ctx.lineTo(x + w / 2, y + 2); ctx.lineTo(x + w + 2, y + 17);
-    ctx.closePath();
-    ctx.fillStyle = '#3c8c5e'; ctx.fill();
-    ctx.lineWidth = 1.3; ctx.strokeStyle = '#b8ffd0'; ctx.stroke();
-    ctx.fillStyle = '#ffe99c';
-    ctx.fillRect(x + 12, y + 24, 9, 7);
-    ctx.fillRect(x + w - 21, y + 24, 9, 7);
-  } else if (kind === 'fuse'){
-    ctx.fillStyle = '#3b668c';
-    rr(x + 2, y + 6, w - 4, 13, 4); ctx.fill();
-    ctx.strokeStyle = '#9cd8ff'; ctx.lineWidth = 1.2; ctx.stroke();
-    ctx.fillStyle = '#5c7c99'; ctx.fillRect(x + w - 18, y + 1, 8, 8);
-    ctx.strokeStyle = '#ffd98a'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.arc(x + w / 2, y + 28, 5.5, 0, Math.PI * 2); ctx.stroke();
-  } else {
-    var stripes = 6, sw = (w - 4) / stripes;
-    for (var si = 0; si < stripes; si++){
-      ctx.fillStyle = (si % 2 === 0) ? '#d96348' : '#ffe8be';
-      ctx.fillRect(Math.round(x + 2 + si * sw), y + 7, Math.ceil(sw), 11);
+    for (var rStep = 0; rStep < 6; rStep++){
+      var inset = rStep * 6;
+      var rw2 = Math.max(12, sw + 4 - inset * 2);
+      var rx2 = mpSnap(sx + sw / 2 - rw2 / 2);
+      var ry2 = sy + 14 - rStep * 2;
+      mpRect(rx2 - 2, ry2, rw2 + 4, 4, '#120c1c');
+      mpRect(rx2, ry2, rw2, 2, (rStep % 2 === 0) ? '#3a8c5c' : '#52ad76');
     }
-    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.2;
-    ctx.strokeRect(x + 2, y + 7, w - 4, 11);
-    ctx.fillStyle = '#ffd166';
-    ctx.beginPath(); ctx.arc(x + w / 2, y + 28, 6, 0, Math.PI * 2); ctx.fill();
-    txt('$', x + w / 2, y + 31, 8, '#331b12', 'center', true);
+    for (var wi = 0; wi < 2; wi++){
+      var wx2 = wi === 0 ? (sx + 10) : (sx + sw - 22);
+      var wy2 = sy + 24;
+      mpRect(wx2, wy2, 12, 10, '#120c1c');
+      mpRect(wx2 + 2, wy2 + 2, 8, 6, '#ffe88c');
+      mpRect(wx2 + 5, wy2 + 2, 2, 6, '#593b2a');
+      mpRect(wx2 + 2, wy2 + 4, 8, 2, '#593b2a');
+    }
+  } else if (kind === 'fuse'){
+    mpBox(sx + 2, sy + 6, sw - 4, 12, '#3a688f', '#8fd3ff', '#c2ebff');
+    mpRect(sx + sw - 20, sy, 10, 10, '#120c1c');
+    mpRect(sx + sw - 18, sy + 2, 6, 6, '#6e8ba6');
+    var smOff = (Math.floor(performance.now() / 320) % 2) * 2;
+    mpRect(sx + sw - 16, sy - 4 - smOff, 4, 4, 'rgba(210,235,255,0.55)');
+    mpRect(sx + mpSnap(sw / 2) - 6, sy + 22, 12, 10, '#120c1c');
+    mpRect(sx + mpSnap(sw / 2) - 4, sy + 24, 8, 6, '#5ec4ff');
+    mpRect(sx + mpSnap(sw / 2) - 2, sy + 26, 4, 2, '#e6f9ff');
+  } else {
+    mpRect(sx, sy + 6, sw, 14, '#120c1c');
+    var stripes = 6, swSt = Math.max(4, mpSnap((sw - 4) / stripes));
+    for (var si = 0; si < stripes; si++){
+      var stX = sx + 2 + si * swSt;
+      var stW = (si === stripes - 1) ? Math.max(4, (sx + sw - 2) - stX) : swSt;
+      mpRect(stX, sy + 8, stW, 8, (si % 2 === 0) ? '#d9573b' : '#ffe8be');
+      mpRect(stX, sy + 16, stW, 2, (si % 2 === 0) ? '#993420' : '#d6b888');
+    }
+    mpRect(sx + mpSnap(sw / 2) - 6, sy + 22, 12, 10, '#120c1c');
+    mpRect(sx + mpSnap(sw / 2) - 4, sy + 24, 8, 6, '#ffd166');
+    mpRect(sx + mpSnap(sw / 2) - 2, sy + 24, 2, 4, '#fff7cc');
   }
 
-  var dw = 16, dh = 13, dx = Math.round(x + w / 2 - dw / 2), dy = y + h - dh;
-  ctx.fillStyle = '#1a1326'; ctx.fillRect(dx, dy, dw, dh);
-  ctx.strokeStyle = 'rgba(255,214,102,.45)'; ctx.lineWidth = 1; ctx.strokeRect(dx, dy, dw, dh);
+  var dw = 16, dh = 14, dx = mpSnap(sx + sw / 2 - dw / 2), dy = sy + sh - dh;
+  mpRect(dx - 2, dy - 2, dw + 4, dh + 2, '#120c1c');
+  mpRect(dx, dy, dw, dh, '#261a36');
+  mpRect(dx + 2, dy + 2, dw - 4, dh - 2, '#473026');
+  mpRect(dx + dw - 6, dy + 6, 2, 2, '#ffd166');
 
-  txt(title, x + w / 2, y + 48, 10.5, '#fff5e0', 'center', true);
-  txt(sub, x + w / 2, y + 61, 8.2, '#cfc5e8', 'center');
+  txt(title, sx + sw / 2, sy + 46, 10.5, '#fff5e0', 'center', true);
+  txt(sub, sx + sw / 2, sy + 59, 8.0, '#cfc5e8', 'center');
 
   if (alertText){
     var ap = 0.55 + 0.45 * Math.sin(performance.now() * 0.011);
-    var aw = 50, ah = 15, ax = Math.round(x + (w - aw) / 2), ay = y - 8;
+    var aw = 50, ah = 16, ax = mpSnap(sx + (sw - aw) / 2), ay = sy - 8;
     ctx.globalAlpha = 0.72 + 0.28 * ap;
-    pxPanel(ax, ay, aw, ah, '#ffd166', '#331b12', 1.2);
-    txt(alertText, ax + aw / 2, ay + 10.5, 8, '#24150e', 'center', true);
+    mpBox(ax, ay, aw, ah, '#ffd166', '#331b12', '#fff7cc');
+    txt(alertText, ax + aw / 2, ay + 11, 8, '#24150e', 'center', true);
   }
   ctx.restore();
-  shopHit(x, y, w, h, onTap);
+  shopHit(sx, sy, sw, sh, onTap);
 }
 
 function drawMapPage(){
@@ -12747,22 +12887,35 @@ function drawMapPage(){
   ctx.rect(0, vpTop, W, vpH);
   ctx.clip();
 
-  /* 工厂左右承重混凝土墙体 */
-  ctx.fillStyle = '#1b1529';
-  ctx.fillRect(pad, syOff, W - pad * 2, worldH);
-  ctx.strokeStyle = '#473c63'; ctx.lineWidth = 2;
-  ctx.strokeRect(pad, syOff, W - pad * 2, worldH);
+  /* 工厂左右承重像素混凝土墙体（带铆钉与暗描边） */
+  mpRect(pad, syOff, W - pad * 2, worldH, '#120c1c');
+  mpRect(pad + 2, syOff + 2, W - pad * 2 - 4, worldH - 4, '#241c36');
+  for (var rvY = syOff + 14; rvY < syOff + worldH - 10; rvY += 28){
+    mpRect(pad + 2, rvY, 2, 2, '#5e527d');
+    mpRect(W - pad - 4, rvY, 2, 2, '#5e527d');
+  }
 
-  /* --- B0：顶部「仓鼠大本营」大厅 --- */
-  var campY = syOff + 6;
-  ctx.fillStyle = '#2b223d';
-  ctx.fillRect(innerX, campY, innerW, campH - 8);
-  /* 大厅地板 */
-  ctx.fillStyle = '#4c3a5e';
-  ctx.fillRect(innerX, syOff + campFloorY, innerW, 18);
-  ctx.fillStyle = '#a892c9';
-  ctx.fillRect(innerX, syOff + campFloorY, innerW, 2.5);
-  txt('B0 · 仓鼠大本营（点击建筑进入）', innerX + 8, campY + 14, 9, '#e4dcff', 'left', true);
+  /* --- B0：顶部「仓鼠大本营」像素大厅 --- */
+  var campY = mpSnap(syOff + 6);
+  mpRect(innerX, campY, innerW, campH - 8, '#281f3b');
+  /* 大厅像素石砖背景纹理 */
+  for (var cby = campY + 18; cby < syOff + campFloorY - 4; cby += 12){
+    var cbo = (((cby - campY) / 12) % 2 === 0) ? 0 : 12;
+    for (var cbx = innerX + 4 + cbo; cbx < innerX + innerW - 20; cbx += 26){
+      mpRect(cbx, cby, 22, 8, '#32274a');
+      mpRect(cbx, cby, 22, 2, '#3d3059');
+    }
+  }
+  /* 大厅像素地板（暗顶线 + 亮高光 + 地砖接缝） */
+  mpRect(innerX, syOff + campFloorY - 2, innerW, 2, '#120c1c');
+  mpRect(innerX, syOff + campFloorY, innerW, 18, '#4c3a5e');
+  mpRect(innerX, syOff + campFloorY, innerW, 4, '#927bb5');
+  mpRect(innerX, syOff + campFloorY, innerW, 2, '#d5c6f0');
+  for (var ftx = innerX + 24; ftx < innerX + innerW; ftx += 32){
+    mpRect(ftx, syOff + campFloorY + 4, 2, 14, 'rgba(12,8,20,0.42)');
+  }
+  mpBox(innerX + 6, campY + 2, 172, 18, '#171126', '#927bb5', '#d5c6f0');
+  txt('B0 · 仓鼠大本营（点建筑进入）', innerX + 92, campY + 14, 8.5, '#f0e8ff', 'center', true);
 
   var bGap = 8, bW = Math.floor((innerW - 16 - bGap * 2) / 3), bH = 68, bY = campY + 22;
   var bX0 = innerX + 8, bX1 = bX0 + bW + bGap, bX2 = bX1 + bW + bGap;
@@ -12821,41 +12974,36 @@ function drawMapPage(){
     drawPixelStaircase(st.topX, st.topY + syOff, st.botX, st.botY + syOff, maxLv >= (si2 + 1) * 3 + 1);
   }
 
-  /* --- 车间铭牌（绘制在楼梯上层且水平居中，绝不被左右楼梯遮挡） --- */
+  /* --- 车间像素铭牌（绘制在楼梯上层且水平居中，绝不被左右楼梯遮挡） --- */
   for (var ciLbl = 0; ciLbl < 4; ciLbl++){
     var chL = MAP_CHAPTERS[ciLbl] || MAP_CHAPTERS[0];
     var fyL = floorY[ciLbl].top + syOff;
     var unL = maxLv >= ciLbl * 3 + 1;
     var lblTxt = chL.floor + ' · ' + chL.name + (unL ? '' : '（未解锁）');
-    var signW = unL ? 108 : 148, signH = 18;
-    var signX = Math.round(innerX + innerW / 2 - signW / 2);
-    var signY = Math.round(fyL + 5);
-    rr(signX, signY, signW, signH, 4);
-    ctx.fillStyle = 'rgba(14,10,24,0.88)'; ctx.fill();
-    ctx.strokeStyle = unL ? chL.accent : '#554d6e'; ctx.lineWidth = 1; ctx.stroke();
-    txt(lblTxt, signX + signW / 2, signY + 12.5, 9, unL ? chL.accent : '#8b82a6', 'center', true);
+    var signW = unL ? 112 : 152, signH = 20;
+    var signX = mpSnap(innerX + innerW / 2 - signW / 2);
+    var signY = mpSnap(fyL + 4);
+    mpBox(signX, signY, signW, signH, '#161024', unL ? chL.accent : '#554d6e', unL ? '#fff3cc' : null);
+    txt(lblTxt, signX + signW / 2, signY + 13.5, 9, unL ? chL.accent : '#8b82a6', 'center', true);
   }
 
-  /* --- 同层地板路线虚线 + 12 个地面站台节点（真实地图站点，非方框 UI 卡） --- */
+  /* --- 同层地板像素虚线 + 12 个纯像素立体站台节点 --- */
   var lvTable = (RULES && RULES.rpg && RULES.rpg.levels) || [];
   var slotUnlockHint = { 2: '3人位', 4: '4人位', 6: '5人位' };
-  ctx.save();
-  ctx.setLineDash([5, 5]);
-  ctx.lineWidth = 2;
   for (var ci3 = 0; ci3 < 4; ci3++){
     var lvA = ci3 * 3 + 1, lvC = ci3 * 3 + 3;
     var pA = nodeWPos[lvA], pC = nodeWPos[lvC];
-    ctx.strokeStyle = (maxLv > lvA) ? 'rgba(255,217,138,0.52)' : 'rgba(130,120,160,0.24)';
-    ctx.beginPath();
-    ctx.moveTo(pA.x, pA.y + syOff + 6);
-    ctx.lineTo(pC.x, pC.y + syOff + 6);
-    ctx.stroke();
+    var minX = mpSnap(Math.min(pA.x, pC.x)), maxX = mpSnap(Math.max(pA.x, pC.x));
+    var dashY = mpSnap(pA.y + syOff + 6);
+    var dashCol = (maxLv > lvA) ? '#ffd98a' : '#4a4361';
+    for (var dxP = minX; dxP < maxX; dxP += 10){
+      mpRect(dxP, dashY, 6, 2, dashCol);
+    }
   }
-  ctx.restore();
 
   for (var lv2 = 1; lv2 <= 12; lv2++){
     var np = nodeWPos[lv2];
-    var sx = np.x, sy = np.y + syOff;
+    var sx = mpSnap(np.x), sy = mpSnap(np.y + syOff);
     var cfg = lvTable[lv2 - 1] || {};
     var isBoss = (lv2 % 3 === 0);
     var isCleared = lv2 < maxLv;
@@ -12867,40 +13015,35 @@ function drawMapPage(){
     if (nm.length > 5) nm = nm.slice(0, 5);
 
     ctx.save();
-    /* 地面金属站台圆盘 */
+    /* 像素发光外环（当前选中或最新可打关卡，2 帧离散闪烁） */
     if (isFrontier || isSel){
-      var gp = 0.45 + 0.45 * Math.sin(now * 0.008);
-      ctx.fillStyle = 'rgba(255,209,102,' + (0.16 + 0.14 * gp).toFixed(2) + ')';
-      ctx.beginPath(); ctx.ellipse(sx, sy + 5, 32, 11, 0, 0, Math.PI * 2); ctx.fill();
+      var pulseOn = (Math.floor(now / 260) % 2) === 0;
+      mpOvalPad(sx, sy + 4, pulseOn ? 32 : 28, pulseOn ? 10 : 8,
+        pulseOn ? 'rgba(255,209,102,0.34)' : 'rgba(255,209,102,0.20)', null, null, 'rgba(255,209,102,0.12)');
     }
-    ctx.fillStyle = isLocked ? '#241e33' : (isSel ? '#ffd166' : (isCleared ? '#4ca86c' : (isBoss ? '#c93b4b' : '#6c5a99')));
-    ctx.beginPath(); ctx.ellipse(sx, sy + 5, 24, 8, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.lineWidth = isSel ? 2 : 1.2;
-    ctx.strokeStyle = isLocked ? '#463e5c' : (isSel ? '#fff5cc' : '#24150e');
-    ctx.stroke();
+    /* 纯像素阶梯金属站台圆盘（3D 立体厚边 + 暗外框 + 左上像素高光） */
+    var padFill = isLocked ? '#29223b' : (isSel ? '#ffd166' : (isCleared ? '#4ca86c' : (isBoss ? '#c93b4b' : '#6c5a99')));
+    var padHi = isLocked ? '#3e3554' : (isSel ? '#fff7cc' : (isCleared ? '#9ef0b8' : (isBoss ? '#ff8f8f' : '#a896d6')));
+    var padRim = isLocked ? '#1b1629' : (isSel ? '#b87d24' : (isCleared ? '#2b6b42' : (isBoss ? '#7a1c28' : '#3f335e')));
+    mpOvalPad(sx, sy + 4, 24, 8, padFill, padHi, padRim, '#120c1c');
 
-    /* 站台上方 Boss / 里程碑小旗帜 */
+    /* 站台上方像素 Boss / 里程碑旗帜 */
     if (isBoss){
-      rr(sx - 18, sy - 42, 36, 13, 4);
-      ctx.fillStyle = isLocked ? '#38222a' : '#8a1e2c'; ctx.fill();
-      ctx.strokeStyle = isLocked ? '#66404a' : '#ff8c78'; ctx.lineWidth = 1; ctx.stroke();
-      txt('BOSS', sx, sy - 32.5, 7.5, isLocked ? '#8c6a74' : '#ffe0a8', 'center', true);
+      mpBox(sx - 20, sy - 44, 40, 16, isLocked ? '#38222a' : '#8a1e2c', isLocked ? '#66404a' : '#ff8c78', isLocked ? null : '#ffd1b3');
+      txt('BOSS', sx, sy - 33, 7.5, isLocked ? '#8c6a74' : '#ffe6b3', 'center', true);
     } else if (slotUnlockHint[lv2]){
-      rr(sx - 18, sy - 42, 36, 13, 4);
-      ctx.fillStyle = isCleared ? '#1e4d32' : '#3a2f16'; ctx.fill();
-      ctx.strokeStyle = isCleared ? '#7be098' : '#ffd166'; ctx.lineWidth = 1; ctx.stroke();
-      txt(slotUnlockHint[lv2], sx, sy - 32.5, 7.5, isCleared ? '#b8ffd0' : '#ffe699', 'center', true);
+      mpBox(sx - 20, sy - 44, 40, 16, isCleared ? '#1e4d32' : '#3a2f16', isCleared ? '#7be098' : '#ffd166', isCleared ? '#c7ffd9' : '#fff3b8');
+      txt(slotUnlockHint[lv2], sx, sy - 33, 7.5, isCleared ? '#b8ffd0' : '#ffe699', 'center', true);
     }
 
-    /* 地板上的站点铭牌（紧贴站台下方楼板处，绝不挡小仓鼠） */
-    var tagW = 86, tagH = 16;
-    rr(sx - tagW / 2, sy + 12, tagW, tagH, 5);
-    ctx.fillStyle = isSel ? 'rgba(54,40,18,0.94)' : 'rgba(16,12,26,0.84)'; ctx.fill();
-    ctx.lineWidth = isSel ? 1.3 : 0.9;
-    ctx.strokeStyle = isSel ? '#ffd166' : (isCleared ? 'rgba(121,201,138,0.55)' : 'rgba(140,130,170,0.3)');
-    ctx.stroke();
+    /* 地板上的像素站点铭牌 */
+    var tagW = 88, tagH = 18;
+    mpBox(sx - tagW / 2, sy + 12, tagW, tagH,
+      isSel ? '#3b2b12' : '#161024',
+      isSel ? '#ffd166' : (isCleared ? '#5ea675' : '#4a4361'),
+      isSel ? '#fff3b8' : null);
     var mark = isCleared ? '✓ ' : (isLocked ? '锁 ' : '');
-    txt(mark + code + ' ' + nm, sx, sy + 23, 8.2,
+    txt(mark + code + ' ' + nm, sx, sy + 24, 8.2,
         isLocked ? '#6c6482' : (isSel ? '#ffe699' : (isCleared ? '#b8ffd0' : '#e6defa')), 'center', isSel);
     ctx.restore();
 
@@ -12919,53 +13062,51 @@ function drawMapPage(){
     }
   }
 
-  /* 12 关全通后：B4 底部无尽夜班传送门 */
+  /* 12 关全通后：B4 底部无尽夜班像素传送门 */
   if (maxLv > 12){
-    var exY = floorY[3].top + floorH + 6 + syOff;
-    rr(innerX + 14, exY, innerW - 28, 24, 8);
-    ctx.fillStyle = MAP.selLv > 12 ? 'rgba(92,56,22,.92)' : 'rgba(42,32,62,.9)'; ctx.fill();
-    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.2; ctx.stroke();
+    var exY = mpSnap(floorY[3].top + floorH + 6 + syOff);
+    mpBox(innerX + 14, exY, innerW - 28, 24, MAP.selLv > 12 ? '#5c3816' : '#2a203e', '#ffd166', '#fff0b3');
     txt('★ 地下深层无尽夜班 · 第 ' + maxLv + ' 关（点此挑战）', W / 2, exY + 15.5, 9.5, '#ffd98a', 'center', true);
     if (exY > vpTop && exY < vpBot){
       shopHit(innerX + 14, exY, innerW - 28, 24, function(){ MAP.selLv = maxLv; sfx('tap'); });
     }
   }
 
-  /* --- 尘土粒子 + 走路/下楼梯的小仓鼠 --- */
+  /* --- 像素方块尘土粒子 + 走路/下楼梯的小仓鼠 --- */
   for (var di = MAP.dust.length - 1; di >= 0; di--){
     var d0 = MAP.dust[di];
     var ageD = (now - d0.t0) / 360;
     if (ageD >= 1){ MAP.dust.splice(di, 1); continue; }
+    var dSz = ageD < 0.5 ? 4 : 2;
     ctx.save();
-    ctx.globalAlpha = (1 - ageD) * 0.65;
-    ctx.fillStyle = '#ffe8be';
-    ctx.beginPath(); ctx.arc(d0.x, d0.y + syOff + 2 - ageD * 6, 2.4 + ageD * 2, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = (1 - ageD) * 0.8;
+    mpRect(d0.x - dSz / 2, d0.y + syOff + 2 - ageD * 6, dSz, dSz, '#ffe8be');
     ctx.restore();
   }
 
   var leadRat = (SHOP.rats && SHOP.rats[SHOP.squad[0] >= 0 ? SHOP.squad[0] : 0]) || { line: 'none', tier: 1 };
   var hImg = (typeof ratArt64 === 'function') ? ratArt64(leadRat) : null;
-  var hsX = Math.round(hxW), hsY = Math.round(hyW + syOff);
+  var hsX = mpSnap(hxW), hsY = mpSnap(hyW + syOff);
   ctx.save();
-  ctx.fillStyle = 'rgba(0,0,0,.45)';
-  ctx.beginPath(); ctx.ellipse(hsX, hsY + 4, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
+  /* 像素化脚底阴影 */
+  mpOvalPad(hsX, hsY + 4, 12, 4, 'rgba(10,6,18,0.55)', null, null, 'rgba(10,6,18,0.25)');
   ctx.translate(hsX, hsY - 14);
   if (facingLeft) ctx.scale(-1, 1);
   if (hImg){
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(hImg, -20, -20, 40, 40);
   } else {
-    ctx.fillStyle = '#f0b86e';
-    ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
+    mpRect(-10, -10, 20, 20, '#f0b86e');
   }
   ctx.restore();
 
-  /* 右侧细长电梯井滚动条指示器 */
+  /* 右侧像素电梯井滚动条指示器 */
   if (MAP.maxScroll > 10){
-    var sbH = Math.max(28, Math.round(vpH * (vpH / worldH)));
-    var sbY = vpTop + Math.round((vpH - sbH) * (MAP.scrollY / MAP.maxScroll));
-    rr(W - pad + 1, sbY, 4, sbH, 2);
-    ctx.fillStyle = 'rgba(255,214,102,0.45)'; ctx.fill();
+    var sbH = Math.max(28, mpSnap(vpH * (vpH / worldH)));
+    var sbY = mpSnap(vpTop + (vpH - sbH) * (MAP.scrollY / MAP.maxScroll));
+    mpRect(W - pad, vpTop + 4, 4, vpH - 8, '#140e1f');
+    mpRect(W - pad, sbY, 4, sbH, '#d9a441');
+    mpRect(W - pad, sbY, 2, sbH, '#fff0b3');
   }
   ctx.restore(); /* 结束裁剪视口 */
 
