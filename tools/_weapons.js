@@ -5,7 +5,7 @@
 var CLASS_LINES = ['tank', 'blade', 'shot', 'hex', 'care'];
 
 var CLASS_NAME = {
-  none: '白板', tank: '肉盾', blade: '近战', shot: '远程', hex: '魔法', care: '增益'
+  none: '工鼠', tank: '肉盾', blade: '近战', shot: '远程', hex: '魔法', care: '增益'
 };
 
 /* 每阶武器名（用于卡面/战报文案，也方便以后接美术按名字找图） */

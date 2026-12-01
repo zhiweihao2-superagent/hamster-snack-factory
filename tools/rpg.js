@@ -7577,7 +7577,7 @@ window.__artDiag = function(){
   return { keys: keys.length, loaded: loaded.length, draws: ART_DIAG.draws, misses: ART_DIAG.misses, sample: loaded.slice(0, 4) };
 };
 window.__forms = function(){
-  var out = [{ id: 'worker', name: '白板鼠', cls: 'none', tier: 1, hp: ROSTER.worker.hp,
+  var out = [{ id: 'worker', name: '工鼠', cls: 'none', tier: 1, hp: ROSTER.worker.hp,
                atkMs: ROSTER.worker.atkMs, base: ROSTER.worker.baseDmg, act: ROSTER.worker.act }];
   for (var i = 0; i < CLASS_LINES.length; i++){
     var line = CLASS_LINES[i];
