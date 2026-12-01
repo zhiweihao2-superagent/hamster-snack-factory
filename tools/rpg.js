@@ -54,7 +54,7 @@ var CFG_YIELD = CFG.yieldPer || { energy: 4, armor: 2, parts: 1 };
    自动战斗：每个单位有自己的出手间隔 atkMs 与基础伤害 baseDmg。
    资源不再是"能不能动"的门票，而是"强化弹"——私有槽满了，下一次出手就用 act 的强化值。 */
 var ROSTER = {
-  worker:   { name: '工鼠',     line: 'none', eats: null,     hp: 60,  eff: 1.1, atkMs: 3200, baseDmg: 3, act: { kind: 'hit', dmg: 8 } },
+  worker:   { name: '工鼠',     line: 'none', eats: null,     hp: 60,  eff: 1.1, atkMs: 2200, baseDmg: 4, range: 'melee', act: { kind: 'hit', dmg: 8 } },
   tin:      { name: '铁皮鼠',   line: 'wrench', eats: null,   hp: 90,  tank: 1, atkMs: 0, baseDmg: 0 },
   hydra:    { name: '液压鼠',   line: 'wrench', eats: null,   hp: 120, tank: 1, thorns: 4, atkMs: 0, baseDmg: 0 },
   cannon:   { name: '炮筒鼠',   line: 'driver', eats: 'parts',  hp: 55, need: 6, atkMs: 2600, baseDmg: 4, act: { kind: 'hit', dmg: 12 } },
@@ -455,7 +455,8 @@ function releaseUnit(u){
       if (wasEmpowered) floatText('强化', stageXOf(u, false), stageYOf(u, false) - 14, C.amber);
       sfx(wasEmpowered ? 'combo' : 'pop', { round: 1 });
     }
-    u.actFlash = performance.now() + 220;
+    u.animStrike = performance.now();
+    u.actFlash = u.animStrike + 220;
     u.timerMs = STAGE.windupMs;
     return;
   }
@@ -6701,10 +6702,53 @@ function drawUnitSprite(o, isFoe, now){
      没贴图（或还没加载完）就退回代码绘制的像素化矢量 —— 两条路视觉上都还是像素风。 */
   var lift = hopLift(o, now);
   var gyDraw = gy - lift;
-  var art = unitArtImg(unitArtKey(o), isFoe, o, now);
+  var artKey = unitArtKey(o);
+  var art = unitArtImg(artKey, isFoe, o, now);
   if (art) ART_DIAG.draws++; else ART_DIAG.misses++;
-  if (art) drawArtImage(art, x, gyDraw, s, dead);
-  else drawSpriteArt(o, isFoe, now, x, gyDraw, s, dead);
+  if (art){
+    var hasFrames = !!(window.UNIT_FRAMES && window.UNIT_FRAMES[artKey]);
+    if (!hasFrames && !dead){
+      /* 无多帧动画的单位（如工鼠 none-1）：补全待机呼吸 + 蓄力后仰 + 出手猛撞扑击与像素拳风 */
+      var dirA = isFoe ? -1 : 1;
+      var sxA = 1, syA = 1, rotA = 0, pushY = 0;
+      var saA = o.animStrike ? (now - o.animStrike) : -1;
+      if (saA >= 0 && saA < 200){
+        var sp = Math.sin((1 - saA / 200) * Math.PI);
+        sxA = 1 + 0.16 * sp; syA = 1 - 0.12 * sp;
+        rotA = 0.28 * dirA * sp;
+        pushY = -3 * sp;
+      } else if (o.windup > 0){
+        var wp = 1 - o.windup / STAGE.windupMs;
+        sxA = 1 + 0.08 * wp; syA = 1 - 0.10 * wp;
+        rotA = -0.20 * dirA * wp;
+      } else {
+        var br = Math.sin(now / 260 + (o.slot || 0) * 1.3);
+        sxA = 1 - 0.03 * br; syA = 1 + 0.04 * br;
+      }
+      ctx.save();
+      ctx.translate(Math.round(x), Math.round(gyDraw + pushY));
+      ctx.rotate(rotA);
+      ctx.scale(sxA, syA);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(art, Math.round(-s / 2), Math.round(-s), s, s);
+      ctx.restore();
+      if (saA >= 0 && saA < 150){
+        var aFx = 1 - saA / 150;
+        ctx.save();
+        ctx.globalAlpha = aFx * 0.9;
+        ctx.strokeStyle = '#ffe89e';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x + dirA * s * 0.34, gyDraw - s * 0.48, s * 0.24, dirA > 0 ? -0.9 : Math.PI - 0.9, dirA > 0 ? 0.9 : Math.PI + 0.9);
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else {
+      drawArtImage(art, x, gyDraw, s, dead);
+    }
+  } else {
+    drawSpriteArt(o, isFoe, now, x, gyDraw, s, dead);
+  }
   /* 纸箱鼠还没被破箱时，头上顶个纸箱（贴图统一后靠这几笔保住识别度） */
   /* 纸箱鼠的 64px 贴图已经自带纸箱：只有退回矢量绘制时才补，避免头顶叠两个箱 */
   if (isFoe && o.type === 'crate' && o.box > 0 && !dead && !art) drawCrateTag(x, gy, s);
