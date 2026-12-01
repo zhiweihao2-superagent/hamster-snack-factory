@@ -5838,6 +5838,7 @@ function detonateBlastFoe(f, now, onDeath){
   pushLog('引信鼠倒计时结束，发生自爆！');
   sfx('ult');
   juice('crit');
+  promoteFromQueue();
   checkBattleEnd();
 }
 
