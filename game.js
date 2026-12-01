@@ -7255,8 +7255,11 @@ var TUT_RES = [
     desc: '消掉饼干优先给该列仓鼠套护盾（+盾），溢出的护盾会自动分给队友抗伤。',
     hint: '棋盘上亮着的饼干就是护盾来源' },
   { type: 2, name: '攻击加成 (+攻)', from: '瓜子', col: '#79c98a',
-    desc: '消掉瓜子让该列仓鼠 4.5 秒攻击 +25%（亮绿框「攻↑」）；单次移动触发 2 连消即可划手势放职业合击！',
-    hint: '棋盘上亮着的绿瓜子就是增伤来源，连消越多合击越强' }
+    desc: '消掉瓜子让该列仓鼠 4.5 秒攻击 +25%（头像亮绿框「攻↑」），输出瞬间拉满。',
+    hint: '棋盘上亮着的绿瓜子就是增伤来源' },
+  { type: 'combo', name: '职业合击 (连消)', from: '2连消+手势', col: '#ffbe55',
+    desc: '单次移动触发 2 连消（掉落连锁）命中 ≥2 只仓鼠时，舞台慢动作亮起手势轨道，一笔划出即放合击！',
+    hint: '不同职业搭配触发不同合击（盾+射=盾墙狙击、刃+法=炎刃龙卷），4连消直接全队参战' }
 ];
 
 function tutResIndex(){ return clamp(R.tutRes | 0, 0, TUT_RES.length - 1); }
@@ -7316,6 +7319,33 @@ function drawTutorialResourcePage(now){
       ctx.lineWidth = 2.4;
       rr(L.boardX - 2, L.colBarY - 3, L.boardW + 4, L.colBarH + 3, 9);
       ctx.stroke();
+    }
+  } else if (cur.type === 'combo'){
+    /* 第 5 页：点亮场上存活仓鼠头像并连起金色合击光弧 */
+    var pulseC = 0.55 + 0.45 * Math.sin(now / 210);
+    if (L.colBarY !== undefined && L.colBarH){
+      var aliveCols = [];
+      for (var ui1 = 0; ui1 < (R.units || []).length; ui1++){
+        if (R.units[ui1] && R.units[ui1].alive){
+          aliveCols.push(ui1);
+          var cx1 = L.boardX + ui1 * L.cs;
+          ctx.strokeStyle = 'rgba(255,190,85,' + (0.65 + 0.35 * pulseC) + ')';
+          ctx.lineWidth = 2.6;
+          rr(cx1 + 1, L.colBarY - 1, L.cs - 2, L.colBarH, 8);
+          ctx.stroke();
+        }
+      }
+      if (aliveCols.length >= 2){
+        var xA = L.boardX + aliveCols[0] * L.cs + L.cs * 0.5;
+        var xB = L.boardX + aliveCols[aliveCols.length - 1] * L.cs + L.cs * 0.5;
+        var yMid = L.colBarY - 6;
+        ctx.strokeStyle = 'rgba(255,214,102,' + (0.65 + 0.35 * pulseC) + ')';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(xA, yMid);
+        ctx.quadraticCurveTo((xA + xB) * 0.5, yMid - 18, xB, yMid);
+        ctx.stroke();
+      }
     }
   } else {
     for (var r = 0; r < N; r++){
@@ -10795,7 +10825,7 @@ function shopLoad(){
     if (typeof o.tier2Pity === 'number') SHOP.tier2Pity = Math.max(0, o.tier2Pity | 0);
     if (typeof o.nextBuff === 'string' && o.nextBuff) SHOP.nextBuff = o.nextBuff;
     if (o.tutDone && typeof o.tutDone === 'object'){
-      SHOP.tutDone = { step1: !!o.tutDone.step1, step2: !!o.tutDone.step2, step3: !!o.tutDone.step3 };
+      SHOP.tutDone = { step1: !!o.tutDone.step1, step2: !!o.tutDone.step2, step3: !!o.tutDone.step3, combo: !!o.tutDone.combo };
     }
     if (Array.isArray(o.squad)) SHOP.squad = o.squad.slice();
     squadNormalize();
@@ -11326,8 +11356,8 @@ function hasAnyItemInBag(){
 }
 
 function activeShopTut(){
-  if (S.phase !== 'shop' || SHOP.codex || SHOP.event) return null;
-  if (!SHOP.tutDone) SHOP.tutDone = { step1: false, step2: false, step3: false };
+  if (S.phase !== 'shop' || SHOP.codex || SHOP.event || SHOP.comboGuide) return null;
+  if (!SHOP.tutDone) SHOP.tutDone = { step1: false, step2: false, step3: false, combo: false };
   var isPrepCur = !!SHOP.fromTitle || SHOP.advance === false;
   var nextLv = isPrepCur ? (SHOP.level || 1) : ((SHOP.level || 1) + 1);
   if (nextLv === 2 && !SHOP.tutDone.step1){
@@ -11344,6 +11374,14 @@ function activeShopTut(){
       title: '新手课 1/3 · 派仓鼠上场',
       msg: '切回「队伍」，双击未上场的仓鼠（或点详情→上场）',
       pulse: 'team'
+    };
+  }
+  if (nextLv === 2 && SHOP.tutDone.step1 && !SHOP.tutDone.combo){
+    return {
+      key: 'combo',
+      title: '合击小贴士 · 职业搭配',
+      msg: '点下方「可触发合击」，看2连消触发合击与职业搭配！',
+      pulse: 'combo'
     };
   }
   if (nextLv === 3 && !SHOP.tutDone.step2){
@@ -11473,7 +11511,7 @@ function drawShopTutBar(){
   /* 放在底部合击条上方，绝不遮挡底部出战/确认按钮 */
   var barH = tut ? 50 : 34;
   var barY = (SHOP.page === '' || !SHOP.page) && SHOP.mainTab !== 'shop'
-    ? (by - 36 - barH - 6)
+    ? (by - 36 - barH - (tut && tut.key === 'combo' ? 42 : 6))
     : (H - barH - 96);
 
   ctx.save();
@@ -11511,6 +11549,95 @@ function drawShopTutBar(){
   ctx.restore();
 }
 
+/* ---------- 职业合击与触发说明弹窗（随时点击「可触发合击」打开） ---------- */
+var COMBO_GUIDE_ROWS = [
+  { name: '盾墙狙击', req: '盾 + 射', eff: '全队+16厚盾 · 贯穿破甲激光', check: function(c){ return c.tank && c.shot; } },
+  { name: '十字裂空斩', req: '盾/刃 ≥2', eff: '对角破甲重创 · 双鼠+14盾', check: function(c){ return (c.tank + c.blade) >= 2; } },
+  { name: '熔岩震地', req: '盾 + 法', eff: '全屏灼烧 · 震退减速敌群', check: function(c){ return c.tank && c.hex; } },
+  { name: '弹幕追击斩', req: '刃 + 射', eff: '弹雨压制 · Z字疾风连斩', check: function(c){ return c.blade && c.shot; } },
+  { name: '炎刃龙卷', req: '刃 + 法', eff: '烈焰横扫灼烧 · 全队攻+30%', check: function(c){ return c.blade && c.hex; } },
+  { name: '星火陨弹', req: '射 + 法', eff: '裂隙星弹轰炸全屏', check: function(c){ return c.shot && c.hex; } },
+  { name: '圣光加护', req: '奶 + 任意', eff: '全队回血+12盾 · 净化冲击', check: function(c, n){ return c.care && n >= 2; } },
+  { name: '圣盾三角阵', req: '盾+奶+输出', eff: '攻防奶全能 · 回血+盾+技', check: function(c){ return c.tank && c.care && (c.blade + c.shot + c.hex) > 0; } },
+  { name: '乱舞火雨阵', req: '3输出(刃射法)', eff: '天降流星清场 · 全队攻+25%', check: function(c){ return (c.blade + c.shot + c.hex) >= 3; } },
+  { name: '全军总攻/五芒星', req: '5人满编', eff: '五鼠齐射 · 全队狂热加速', check: function(c, n){ return n >= 5; } }
+];
+
+function drawComboGuideModal(){
+  HITS = [];
+  ctx.save();
+  ctx.fillStyle = 'rgba(10,7,18,0.82)';
+  ctx.fillRect(0, 0, W, H);
+
+  var pad = L.pad;
+  var mw = W - pad * 2;
+  var mh = Math.min(H - 64, 598);
+  var mx = pad, my = Math.round((H - mh) / 2);
+  pxPanel(mx, my, mw, mh, '#211933', '#ffd166', 2);
+
+  /* 顶部标题 */
+  txt('合击触发与职业搭配', mx + mw / 2, my + 26, 13.5, '#ffe5a3', 'center', true);
+
+  /* 1. 怎么触发合击（醒目摘要盒） */
+  var bx = mx + 12, bw = mw - 24, by0 = my + 38, bh0 = 76;
+  pxPanel(bx, by0, bw, bh0, 'rgba(38,29,60,.94)', 'rgba(255,212,102,.52)', 1);
+  txt('一、合击怎么触发？', bx + 10, by0 + 18, 10, '#ffd166', 'left', true);
+  txt('1. 单次消除触发 2连消（掉落连锁），且命中 ≥2 只仓鼠', bx + 10, by0 + 36, 9, '#f0e9ff', 'left', false);
+  txt('2. 舞台慢动作亮起手势轨道，限时一笔划出即释放！', bx + 10, by0 + 52, 9, '#f0e9ff', 'left', false);
+  txt('小技巧：4连消直接号召全队参战；不同职业搭配不同招式', bx + 10, by0 + 68, 8.5, '#9ce8b2', 'left', false);
+
+  /* 2. 统计当前上场职业，实时点亮已激活合击 */
+  var onCls = { tank: 0, blade: 0, shot: 0, hex: 0, care: 0 };
+  var onTotal = 0;
+  for (var qi = 0; qi < (SHOP.squad || []).length; qi++){
+    var rIdx = SHOP.squad[qi];
+    var ur = (typeof rIdx === 'number' && rIdx >= 0) ? SHOP.rats[rIdx] : null;
+    if (!ur) continue;
+    onTotal++;
+    if (onCls[ur.line] !== undefined) onCls[ur.line]++;
+  }
+
+  var ly0 = by0 + bh0 + 18;
+  txt('二、职业搭配决定合击效果', bx, ly0, 10, '#ffd166', 'left', true);
+  txt('亮金 = 当前阵容可触发', bx + bw, ly0, 8.5, '#9ce8b2', 'right', false);
+
+  var rowY = ly0 + 10;
+  var rowH = Math.floor((mh - (rowY - my) - 62) / COMBO_GUIDE_ROWS.length);
+  rowH = Math.max(32, Math.min(40, rowH));
+  for (var i = 0; i < COMBO_GUIDE_ROWS.length; i++){
+    var row = COMBO_GUIDE_ROWS[i];
+    var ry = rowY + i * rowH;
+    var active = !!row.check(onCls, onTotal);
+    rr(bx, ry, bw, rowH - 4, 6);
+    ctx.fillStyle = active ? 'rgba(66,50,28,.92)' : 'rgba(28,22,42,.84)';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = active ? 'rgba(255,212,102,.72)' : 'rgba(255,255,255,.10)';
+    ctx.stroke();
+
+    txt(row.name, bx + 8, ry + 13.5, 9.5, active ? '#ffe299' : '#c6bddb', 'left', true);
+    /* 职业需求小标签 */
+    txt(row.req, bx + bw - (active ? 44 : 8), ry + 13.5, 8.5, active ? '#9ce8b2' : '#958aad', 'right', true);
+    if (active){
+      rr(bx + bw - 38, ry + 3.5, 32, 13, 6);
+      ctx.fillStyle = 'rgba(121,201,138,.28)'; ctx.fill();
+      txt('可用', bx + bw - 22, ry + 12.5, 7.5, '#a8f5be', 'center', true);
+    }
+    txt(row.eff, bx + 8, ry + rowH - 9, 8.3, active ? '#ede5ff' : '#8b80a0', 'left', false);
+  }
+
+  /* 底部关闭按钮 */
+  var cW = Math.min(180, mw - 40), cH = 38;
+  var cX = mx + Math.round((mw - cW) / 2), cY = my + mh - cH - 12;
+  pxBtn(cX, cY, cW, cH, C.amber, '#9c5f18', '#ffe3a8', true);
+  txt('我知道了', cX + cW / 2, cY + 23, 11.5, '#24150e', 'center', true);
+  shopHit(cX, cY, cW, cH, function(){ SHOP.comboGuide = false; sfx('tap'); });
+  /* 点遮罩外部也可关闭 */
+  shopHit(0, 0, W, my, function(){ SHOP.comboGuide = false; sfx('tap'); });
+  shopHit(0, my + mh, W, H - (my + mh), function(){ SHOP.comboGuide = false; sfx('tap'); });
+  ctx.restore();
+}
+
 draw = function(){
   if (S.phase !== 'shop'){ _shopDraw(); return; }
   TUT_TARGET = null;
@@ -11532,11 +11659,13 @@ draw = function(){
       ctx.translate(0, SAFE_TOP);
       scene();
       if (SHOP.event) drawFactoryEvent();
+      else if (SHOP.comboGuide) drawComboGuideModal();
       else drawShopTutBar();
       ctx.restore();
     } else {
       scene();
       if (SHOP.event) drawFactoryEvent();
+      else if (SHOP.comboGuide) drawComboGuideModal();
       else drawShopTutBar();
     }
   } catch (e) {
@@ -13945,12 +14074,28 @@ function drawShop(){
   if (onCls.care && onTotal >= 2) combos.push('圣光加护');
 
   rr(cardX, synY, cardW, 28, 8);
-  ctx.fillStyle = 'rgba(30,24,46,.88)'; ctx.fill();
-  ctx.lineWidth = 1; ctx.strokeStyle = combos.length ? 'rgba(255,212,102,.32)' : 'rgba(255,255,255,.10)'; ctx.stroke();
+  ctx.fillStyle = 'rgba(30,24,46,.90)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = combos.length ? 'rgba(255,212,102,.42)' : 'rgba(255,255,255,.14)'; ctx.stroke();
   txt('可触发合击', cardX + 9, synY + 17.5, 9, '#ffd98a', 'left', true);
+  /* 轻量「说明」小胶囊，提示可点开查看触发条件与职业搭配 */
+  var qx = cardX + 62, qw = 30, qh = 15, qy = synY + 6.5;
+  rr(qx, qy, qw, qh, 7);
+  ctx.fillStyle = 'rgba(199,182,255,.20)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(199,182,255,.55)'; ctx.stroke();
+  txt('说明', qx + qw / 2, qy + 11, 7.8, '#e6dcff', 'center', true);
+
   var synTxt = combos.length ? combos.slice(0, 3).join(' · ') + (combos.length > 3 ? (' +' + (combos.length - 3)) : '')
                              : '需至少 2 只仓鼠上阵才可连消合击';
   txt(synTxt, cardX + cardW - 9, synY + 17.5, 9, combos.length ? '#dfe8ff' : '#8b80a0', 'right', combos.length > 0);
+  shopHit(cardX, synY, cardW, 28, function(){
+    SHOP.comboGuide = true;
+    markTutDone('combo');
+    sfx('tap');
+  });
+  var _tutSyn = activeShopTut();
+  if (_tutSyn && _tutSyn.key === 'combo'){
+    setTutTarget(cardX, synY, cardW, 28, '点看合击触发与搭配');
+  }
 
   /* 底部左侧：下一关预告卡（关卡名 + 特殊词条 + 奇遇祝福徽章） */
   var isFromTitle = !!SHOP.fromTitle;
@@ -14947,8 +15092,8 @@ function resetSaveAndStart(){
   ];
   SHOP.squad = [0, 1, -1, -1, -1];
   SHOP.box = []; SHOP.gears = {}; SHOP.books = {};
-  SHOP.nextBuff = null; SHOP.event = null; SHOP.unlockMsg = null;
-  SHOP.tutDone = { step1: false, step2: false, step3: false };
+  SHOP.nextBuff = null; SHOP.event = null; SHOP.unlockMsg = null; SHOP.comboGuide = false;
+  SHOP.tutDone = { step1: false, step2: false, step3: false, combo: false };
   SHOP.fromTitle = false; SHOP.resetConfirm = false;
   SHOP.sel = 0;
   shopSave();

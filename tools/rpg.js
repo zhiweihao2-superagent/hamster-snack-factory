@@ -4577,8 +4577,11 @@ var TUT_RES = [
     desc: '消掉饼干优先给该列仓鼠套护盾（+盾），溢出的护盾会自动分给队友抗伤。',
     hint: '棋盘上亮着的饼干就是护盾来源' },
   { type: 2, name: '攻击加成 (+攻)', from: '瓜子', col: '#79c98a',
-    desc: '消掉瓜子让该列仓鼠 4.5 秒攻击 +25%（亮绿框「攻↑」）；单次移动触发 2 连消即可划手势放职业合击！',
-    hint: '棋盘上亮着的绿瓜子就是增伤来源，连消越多合击越强' }
+    desc: '消掉瓜子让该列仓鼠 4.5 秒攻击 +25%（头像亮绿框「攻↑」），输出瞬间拉满。',
+    hint: '棋盘上亮着的绿瓜子就是增伤来源' },
+  { type: 'combo', name: '职业合击 (连消)', from: '2连消+手势', col: '#ffbe55',
+    desc: '单次移动触发 2 连消（掉落连锁）命中 ≥2 只仓鼠时，舞台慢动作亮起手势轨道，一笔划出即放合击！',
+    hint: '不同职业搭配触发不同合击（盾+射=盾墙狙击、刃+法=炎刃龙卷），4连消直接全队参战' }
 ];
 
 function tutResIndex(){ return clamp(R.tutRes | 0, 0, TUT_RES.length - 1); }
@@ -4638,6 +4641,33 @@ function drawTutorialResourcePage(now){
       ctx.lineWidth = 2.4;
       rr(L.boardX - 2, L.colBarY - 3, L.boardW + 4, L.colBarH + 3, 9);
       ctx.stroke();
+    }
+  } else if (cur.type === 'combo'){
+    /* 第 5 页：点亮场上存活仓鼠头像并连起金色合击光弧 */
+    var pulseC = 0.55 + 0.45 * Math.sin(now / 210);
+    if (L.colBarY !== undefined && L.colBarH){
+      var aliveCols = [];
+      for (var ui1 = 0; ui1 < (R.units || []).length; ui1++){
+        if (R.units[ui1] && R.units[ui1].alive){
+          aliveCols.push(ui1);
+          var cx1 = L.boardX + ui1 * L.cs;
+          ctx.strokeStyle = 'rgba(255,190,85,' + (0.65 + 0.35 * pulseC) + ')';
+          ctx.lineWidth = 2.6;
+          rr(cx1 + 1, L.colBarY - 1, L.cs - 2, L.colBarH, 8);
+          ctx.stroke();
+        }
+      }
+      if (aliveCols.length >= 2){
+        var xA = L.boardX + aliveCols[0] * L.cs + L.cs * 0.5;
+        var xB = L.boardX + aliveCols[aliveCols.length - 1] * L.cs + L.cs * 0.5;
+        var yMid = L.colBarY - 6;
+        ctx.strokeStyle = 'rgba(255,214,102,' + (0.65 + 0.35 * pulseC) + ')';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(xA, yMid);
+        ctx.quadraticCurveTo((xA + xB) * 0.5, yMid - 18, xB, yMid);
+        ctx.stroke();
+      }
     }
   } else {
     for (var r = 0; r < N; r++){
