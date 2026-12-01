@@ -689,6 +689,7 @@ function spawnWave(idx){
   var eliteWave = !(S.level <= 1 && idx === 0) && Math.random() < eliteP;
   var eliteTaken = false;
 
+  R.bossCells = {};
   var bossName = '';
   for (var i = 0; i < list.length; i++){
     var wantElite = eliteWave && !eliteTaken && i === list.length - 1;
@@ -1038,6 +1039,7 @@ function executeComboRecipe(qte){
   var aliveAll = aliveUnits();
   if (aliveAll.length < 2) return;
   var now = performance.now();
+  tryInterruptBossWeak(now);
   var recipe = qte.recipe;
   var castUnits = (qte.castUnits || []).filter(function(u){ return u && u.alive; });
   if (castUnits.length < 2) castUnits = aliveAll.slice(0, Math.min(5, qte.n || 2));
@@ -1315,6 +1317,37 @@ commitClear = function(cells, round, log, rec, label){
         }
       }
       if (L) floatText('金饼干 +技盾!', W * 0.5, L.boardY - 8, '#ffd466', false);
+    }
+    /* 章节关底 Boss 特色格结算：纸箱格（命中/邻格震碎反伤+3金）、冰冻格（破冰全队+12盾+10技） */
+    if (R.bossCells && cells && cells.length){
+      var dirsB = [[0,0],[1,0],[-1,0],[0,1],[0,-1]];
+      for (var ciB = 0; ciB < cells.length; ciB++){
+        var crB = cells[ciB][0], ccB = cells[ciB][1];
+        var kSelf = crB + ',' + ccB;
+        if (R.bossCells[kSelf] === 'ice'){
+          delete R.bossCells[kSelf];
+          var alI = aliveUnits();
+          for (var aiI = 0; aiI < alI.length; aiI++) shieldGive(alI[aiI], 12);
+          var cuI = colTargetUnit(ccB) || alI[0];
+          if (cuI) skillEngGive(cuI, 10);
+          if (L) floatText('破冰! 全队+12盾', L.boardX + (ccB + 0.5) * L.cs, L.boardY + (crB + 0.3) * L.cs, '#9cf0ff', true);
+        }
+        for (var diB = 0; diB < dirsB.length; diB++){
+          var nrB = crB + dirsB[diB][0], ncB = ccB + dirsB[diB][1];
+          var kAdj = nrB + ',' + ncB;
+          if (R.bossCells[kAdj] === 'crate'){
+            delete R.bossCells[kAdj];
+            var bTgt = null;
+            for (var fiB = 0; fiB < (R.enemies || []).length; fiB++){
+              if (R.enemies[fiB] && R.enemies[fiB].alive && R.enemies[fiB].boss){ bTgt = R.enemies[fiB]; break; }
+            }
+            if (!bTgt) bTgt = (R.enemies || []).find(function(e){ return e && e.alive; });
+            if (bTgt) hitEnemy(bTgt, 28, true);
+            if (typeof addCoins === 'function') addCoins(3);
+            if (L) floatText('破箱反伤 -28! +3金', L.boardX + (ncB + 0.5) * L.cs, L.boardY + (nrB + 0.3) * L.cs, '#ffd466', true);
+          }
+        }
+      }
     }
     if (typeof spawnStarGuides === 'function' && starCells.length) spawnStarGuides(starCells);
     /* 累计本次移动的连消段数与各列消除量，在 trySwap 结束时统一判定合击 */
@@ -1966,6 +1999,7 @@ function castSkill(u, sk){
   var base = Math.round(power * mul);
   var pierce = (sk.id === 'chuanjia');
   var now2 = performance.now();
+  tryInterruptBossWeak(now2);
   var jumpMul = 1;
   for (var i = 0; i < targets.length; i++){
     var foe = targets[i];
@@ -2718,8 +2752,32 @@ function thiefSteal(foe){
   floatText('−' + n + '金币', stageXOf(foe, true), stageYOf(foe, true) - 10, '#ffd166', true);
 }
 
-/* 质检机：血量 ≤50% 进入"超载"（出手更快，但物抗掉 10%） */
+function bossDropCells(kind, count){
+  R.bossCells = R.bossCells || {};
+  var active = 0;
+  for (var k0 in R.bossCells) if (R.bossCells[k0]) active++;
+  var limit = Math.max(0, 3 - active);
+  var need = Math.min(count, limit);
+  if (need <= 0) return 0;
+  var cand = [];
+  for (var r = 0; r < N; r++){
+    for (var c = 0; c < N; c++){
+      var key = r + ',' + c;
+      if (!R.bossCells[key]) cand.push(key);
+    }
+  }
+  var dropped = 0;
+  for (var i = 0; i < need && cand.length; i++){
+    var pick = Math.floor(Math.random() * cand.length);
+    R.bossCells[cand.splice(pick, 1)[0]] = kind;
+    dropped++;
+  }
+  return dropped;
+}
+
+/* 质检机：血量 ≤50% 进入"超载" + 章节关底 Boss 招牌交互机制（第3/6/9/12关） */
 function bossOverload(){
+  var lv = (typeof S !== 'undefined' && S && S.level) || 1;
   for (var i = 0; i < R.enemies.length; i++){
     var f = R.enemies[i];
     if (!f || !f.alive || f.type !== 'boss' || f.overload) continue;
@@ -2727,11 +2785,82 @@ function bossOverload(){
       f.overload = 1;
       f.chargeMs = Math.round(f.chargeMs * 0.77);
       f.resPDelta = -0.10;
-      pushLog('质检机 超载！');
-      R.banner = { text: '质检机 超载！', t0: performance.now(), holdMs: 1600 };
+      if (lv === 3){
+        bossDropCells('crate', 2);
+        pushLog('包装主管丢出 2 个纸箱！消除震碎反伤 Boss');
+        R.banner = { text: '包装主管丢出纸箱！消除震碎反伤！', t0: performance.now(), holdMs: 2100, boss: true };
+      } else if (lv === 6){
+        bossDropCells('ice', 2);
+        pushLog('冷链督察冻结 2 格零食！消除破冰全队加盾');
+        R.banner = { text: '冷链督察冻结零食！破冰全队+12盾！', t0: performance.now(), holdMs: 2100, boss: true };
+      } else {
+        pushLog('质检机 超载！');
+        R.banner = { text: '质检机 超载！', t0: performance.now(), holdMs: 1600 };
+      }
       sfx('elite');
     }
   }
+}
+
+/* 第 6 关冷链督察定时冰冻 + 第 9/12 关质检总机弱点蓄力（放技/合击打断晕眩） */
+function bossMechTick(now){
+  var lv = (typeof S !== 'undefined' && S && S.level) || 1;
+  if (lv !== 6 && !(lv >= 9 && lv % 3 === 0)) return;
+  for (var i = 0; i < R.enemies.length; i++){
+    var f = R.enemies[i];
+    if (!f || !f.alive || !f.boss) continue;
+    if (f.stunUntil && now < f.stunUntil) continue;
+    if (lv === 6){
+      if (!f.iceAt) f.iceAt = now + 9000;
+      if (now >= f.iceAt){
+        f.iceAt = now + 11000;
+        if (bossDropCells('ice', 2) > 0){
+          pushLog('冷链督察冻结零食！消除破冰全队加盾');
+          if (L) floatText('冷链冻结!', stageXOf(f, true), stageYOf(f, true) - 24, '#8ee8ff', true);
+        }
+      }
+    } else if (lv >= 9 && lv % 3 === 0){
+      if (f.weakUntil){
+        if (now >= f.weakUntil){
+          f.weakUntil = 0;
+          f.weakAt = now + 10000;
+          /* 蓄力未被及时打断：释放全场冲击波 */
+          var al = aliveUnits();
+          for (var ai = 0; ai < al.length; ai++){
+            damageUnit(al[ai], 14, true);
+          }
+          if (L) floatText('总机震荡波!', stageXOf(f, true), stageYOf(f, true) - 22, '#ff7a59', true);
+          sfx('hit');
+        }
+      } else {
+        if (!f.weakAt) f.weakAt = now + 7500;
+        if (now >= f.weakAt){
+          f.weakUntil = now + 3500;
+          pushLog('Boss 露出弱点！3.5秒内放技能或合击即可打断并晕眩');
+          R.banner = { text: 'Boss 弱点蓄力！放技能/合击打断！', t0: now, holdMs: 2000, boss: true };
+          sfx('elite');
+        }
+      }
+    }
+  }
+}
+
+function tryInterruptBossWeak(now){
+  var broke = false;
+  for (var i = 0; i < (R.enemies || []).length; i++){
+    var f = R.enemies[i];
+    if (!f || !f.alive || !f.boss || !(f.weakUntil && now < f.weakUntil)) continue;
+    f.weakUntil = 0;
+    f.weakAt = now + 10500;
+    f.stunUntil = now + 2500;
+    f.windup = 0;
+    hitEnemy(f, 45, true);
+    if (L) floatText('打断破防! -45 晕眩!', stageXOf(f, true), stageYOf(f, true) - 28, '#ffd466', true);
+    pushLog('成功打断 Boss 蓄力！造成 45 破防伤害并晕眩 2.5 秒');
+    sfx('elite');
+    broke = true;
+  }
+  return broke;
 }
 
 /* 喷胶鼠：命中让我方出手变慢 15%（3 秒）；每 12 秒给血最少的同伴回 10% */
@@ -2868,13 +2997,16 @@ function realtimeTick(dtMs){
   talentTick(performance.now());
   thiefTick(performance.now());
   bossOverload();
+  bossMechTick(performance.now());
   glueTick(performance.now());
   blastTick(performance.now());
   /* 我方被胶住的减速在这里过期 */
   if (CFG.realtime){
+    var _nowStun = performance.now();
     for (var i = 0; i < R.enemies.length; i++){
       var foe = R.enemies[i];
       if (!foe || !foe.alive) continue;
+      if (foe.stunUntil && _nowStun < foe.stunUntil) continue;
       if (foe.windup > 0){
         /* 抬手可以被肉盾盾击打断（后续接），现在先把阶段留出来 */
         foe.windup -= dtMs;
@@ -5046,6 +5178,79 @@ function drawBoardLinkOverlay(now){
     ctx.lineWidth = 1.2; ctx.strokeStyle = '#7de0ff'; ctx.stroke();
     txt('×2', bX + bW / 2, bY + 10.5, 9, '#a8ecff', 'center', true);
     ctx.restore();
+  }
+
+  /* ---------- 章节关底 Boss 招牌机制视觉（纸箱格 / 冰冻格 / 弱点打断） ---------- */
+  if (R.bossCells){
+    var bPulse = 0.55 + 0.45 * Math.sin(now / 150);
+    ctx.save();
+    for (var bk in R.bossCells){
+      var kind = R.bossCells[bk];
+      if (!kind) continue;
+      var parts = bk.split(',');
+      var br = parseInt(parts[0], 10), bc = parseInt(parts[1], 10);
+      if (isNaN(br) || isNaN(bc) || br < 0 || br >= N || bc < 0 || bc >= N) continue;
+      var bx = L.boardX + bc * L.cs + 3;
+      var by = L.boardY + br * L.cs + 3;
+      var bs = L.cs - 6;
+      if (kind === 'crate'){
+        rr(bx, by, bs, bs, 7);
+        ctx.fillStyle = 'rgba(180,126,64,0.42)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,204,112,' + (0.65 + 0.3 * bPulse).toFixed(2) + ')';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(110,68,28,0.78)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(bx + 6, by + 6); ctx.lineTo(bx + bs - 6, by + bs - 6);
+        ctx.moveTo(bx + bs - 6, by + 6); ctx.lineTo(bx + 6, by + bs - 6);
+        ctx.stroke();
+        rr(bx + bs - 20, by + 3, 17, 13, 4);
+        ctx.fillStyle = '#4a2c12'; ctx.fill();
+        txt('箱', bx + bs - 11.5, by + 12.5, 8.5, '#ffe299', 'center', true);
+      } else if (kind === 'ice'){
+        rr(bx, by, bs, bs, 7);
+        ctx.fillStyle = 'rgba(110,210,255,0.34)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(170,240,255,' + (0.65 + 0.35 * bPulse).toFixed(2) + ')';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(235,252,255,0.85)';
+        ctx.fillRect(bx + 5, by + 5, 6, 2); ctx.fillRect(bx + 5, by + 5, 2, 6);
+        rr(bx + bs - 20, by + 3, 17, 13, 4);
+        ctx.fillStyle = '#153a54'; ctx.fill();
+        txt('冰', bx + bs - 11.5, by + 12.5, 8.5, '#c6f4ff', 'center', true);
+      }
+    }
+    ctx.restore();
+  }
+
+  /* 第 9/12 关 Boss 弱点蓄力 / 晕眩头顶提示 */
+  for (var bi = 0; bi < (R.enemies || []).length; bi++){
+    var bf = R.enemies[bi];
+    if (!bf || !bf.alive || !bf.boss) continue;
+    var fx = stageXOf(bf, true), fy = stageYOf(bf, true) - 42;
+    if (bf.weakUntil && now < bf.weakUntil){
+      var wPct = clamp((bf.weakUntil - now) / 3500, 0, 1);
+      var wp = 0.55 + 0.45 * Math.sin(now / 110);
+      ctx.save();
+      rr(fx - 46, fy - 14, 92, 22, 6);
+      ctx.fillStyle = 'rgba(54,18,24,0.92)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,112,92,' + (0.65 + 0.35 * wp).toFixed(2) + ')';
+      ctx.lineWidth = 1.8; ctx.stroke();
+      txt('弱点·放技打断!', fx, fy - 1, 8.5, '#ffe082', 'center', true);
+      ctx.fillStyle = '#ff6b57';
+      ctx.fillRect(fx - 40, fy + 4, Math.max(2, Math.round(80 * wPct)), 2.5);
+      ctx.restore();
+    } else if (bf.stunUntil && now < bf.stunUntil){
+      ctx.save();
+      rr(fx - 26, fy - 10, 52, 16, 6);
+      ctx.fillStyle = 'rgba(42,32,74,0.92)'; ctx.fill();
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.4; ctx.stroke();
+      txt('晕眩中!', fx, fy + 1.5, 8.5, '#ffe699', 'center', true);
+      ctx.restore();
+    }
   }
 }
 

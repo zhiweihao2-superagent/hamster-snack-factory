@@ -635,6 +635,37 @@ function migrateRats(rats){
   return gained;
 }
 
+/* ---------- 可转职闪烁提醒状态：进过该鼠详情页（无论用不用）即清除闪烁 ---------- */
+function ratUsableGearSig(rat){
+  if (!rat) return '';
+  var g = SHOP.gears || {};
+  var curT = rat.tier || 1, curL = rat.line || 'none';
+  var hits = [];
+  for (var k in g){
+    var n = g[k] | 0;
+    if (n <= 0) continue;
+    var p = k.split('-'), gl = p[0], gt = parseInt(p[1], 10);
+    if (gt !== curT + 1) continue;
+    if (curL !== 'none' && curL !== gl) continue;
+    hits.push(k + ':' + n);
+  }
+  hits.sort();
+  return hits.join(',');
+}
+function ratHasUnseenGear(idx){
+  var r = SHOP.rats && SHOP.rats[idx];
+  var sig = ratUsableGearSig(r);
+  if (!sig) return false;
+  return !SHOP.seenGearSig || SHOP.seenGearSig[idx] !== sig;
+}
+function markRatGearSeen(idx){
+  var r = SHOP.rats && SHOP.rats[idx];
+  if (!r) return;
+  SHOP.seenGearSig = SHOP.seenGearSig || {};
+  SHOP.seenGearSig[idx] = ratUsableGearSig(r);
+  shopSave();
+}
+
 function shopSave(){
   try {
     localStorage.setItem(SHOP_KEY, JSON.stringify({
@@ -643,7 +674,8 @@ function shopSave(){
       rats: SHOP.rats, squad: SHOP.squad, box: SHOP.box || [], gears: SHOP.gears || {},
       shard: SHOP.shard | 0, gachaPity: SHOP.gachaPity | 0, tier2Pity: SHOP.tier2Pity | 0,
       nextBuff: SHOP.nextBuff || null,
-      tutDone: SHOP.tutDone || { step1: false, step2: false, step3: false }
+      seenGearSig: SHOP.seenGearSig || {},
+      tutDone: SHOP.tutDone || { step1: false, step2: false, step3: false, combo: false }
     }));
   } catch (e) {}
 }
@@ -688,6 +720,7 @@ function shopLoad(){
     }
     if (typeof o.tier2Pity === 'number') SHOP.tier2Pity = Math.max(0, o.tier2Pity | 0);
     if (typeof o.nextBuff === 'string' && o.nextBuff) SHOP.nextBuff = o.nextBuff;
+    if (o.seenGearSig && typeof o.seenGearSig === 'object') SHOP.seenGearSig = o.seenGearSig;
     if (o.tutDone && typeof o.tutDone === 'object'){
       SHOP.tutDone = { step1: !!o.tutDone.step1, step2: !!o.tutDone.step2, step3: !!o.tutDone.step3, combo: !!o.tutDone.combo };
     }
@@ -853,7 +886,7 @@ function rollOffers(){
 }
 
 function offerTitle(o){
-  if (o.kind === 'gear') return (LINE_NAME[o.line] || '') + (TIER_LABEL[o.tier] || '') + '证';
+  if (o.kind === 'gear') return (LINE_NAME[o.line] || '') + (TIER_LABEL[o.tier] || '') + '转职证';
   if (o.kind === 'shard') return '碎片包 ×' + (o.amount || 2);
   if (o.kind === 'book') return '《' + skillName(o.skill) + '》技能书';
   return '新仓鼠（白板）';
@@ -866,9 +899,9 @@ function offerDesc(o){
     if (o.tier >= 3) return '升到四级前必须逐阶转（' + nm + '）';
     return '转职为 ' + nm;
   }
-  if (o.kind === 'shard') return '拆零件拆出来的碎片，攒着能换抽卡';
+  if (o.kind === 'shard') return '分解仓鼠或购买得到的碎片，攒着能换抽卡';
   if (o.kind === 'book') return (LINE_NAME[o.line] || '') + '专属 · 只能给本职业学';
-  return '白板仓鼠，可再买证转职';
+  return '白板仓鼠，可再买转职证转职';
 }
 
 /* ---------- 7. 结算与进店 ---------- */
@@ -918,12 +951,12 @@ var FACTORY_EVENTS = [
       }
     },
     optB: {
-      label: '送它一袋瓜子', sub: '免费 · 获得 +6 零件碎片',
+      label: '送它一袋瓜子', sub: '免费 · 获得 +6 碎片',
       cost: 0,
       run: function(){
         addShard(6);
         shopSave();
-        return '它感激地留下 6 枚零件碎片，挥手跑远了。';
+        return '它感激地留下 6 枚碎片，挥手跑远了。';
       }
     }
   },
@@ -962,21 +995,21 @@ var FACTORY_EVENTS = [
       }
     },
     optB: {
-      label: '收下它的备件箱', sub: '立即获得 +25 金币 + 3 零件碎片',
+      label: '收下它的补给箱', sub: '立即获得 +25 金币 + 3 碎片',
       cost: 0,
       run: function(){
         SHOP.coins += 25;
         addShard(3);
         shopSave();
-        return '打开备件箱：收获 +25 金币与 +3 碎片！';
+        return '打开补给箱：收获 +25 金币与 +3 碎片！';
       }
     }
   },
   {
-    id: 'black_market', tag: '奇遇 · 工厂后巷', title: '黑市改装台', accent: '#c7b6ff',
-    lines: ['后巷的改装鼠摆出一台吱呀作响的旧机床，', '神秘兮兮地掀开盖着蓝布的零件箱。'],
+    id: 'black_market', tag: '奇遇 · 工厂后巷', title: '黑市转职摊', accent: '#c7b6ff',
+    lines: ['后巷的神秘仓鼠摆出一张旧工作台，', '神秘兮兮地掀开盖着蓝布的转职证盒。'],
     optA: {
-      label: '花 15 金币抽改装件', sub: '随机 1 件 2 阶职业零件 + 4 碎片',
+      label: '花 15 金币淘转职证', sub: '随机 1 张二级转职证 + 4 碎片',
       cost: 15,
       run: function(){
         SHOP.coins -= 15;
@@ -984,7 +1017,7 @@ var FACTORY_EVENTS = [
         gearAdd(ln, 2, 1);
         addShard(4);
         shopSave();
-        return '改装出货！获得「' + (CLASS_NAME[ln] || ln) + ' · 2阶零件」+ 4 碎片。';
+        return '淘到好货！获得「' + (CLASS_NAME[ln] || ln) + ' · 二级转职证」+ 4 碎片。';
       }
     },
     optB: {
@@ -1260,7 +1293,7 @@ function activeShopTut(){
     return {
       key: 'step2',
       title: '新手课 2/3 · 给仓鼠用道具',
-      msg: '点「详情」或「背包」，把刚买的道具用到仓鼠身上！',
+      msg: '点「详情」进技能/转职证页，把刚买的道具用到仓鼠身上！',
       pulse: 'detail'
     };
   }
@@ -1509,12 +1542,12 @@ draw = function(){
     : (SHOP.page === 'gacha' ? 'gacha'
     : (SHOP.page === 'fuse' ? 'fuse'
     : (SHOP.page === 'rat' ? 'rat'
-    : (SHOP.page === 'box' ? 'box' : (SHOP.page === 'bag' ? 'bag' : 'team')))));
+    : (SHOP.page === 'box' ? 'box' : 'team'))));
   var scene = where === "codex" ? drawCodex
     : (where === 'gacha' ? drawGacha
     : (where === 'fuse' ? drawFuse
     : (where === 'rat' ? drawRatDetail
-    : (where === 'box' ? drawBoxPage : (where === 'bag' ? drawBagPage : drawShop)))));
+    : (where === 'box' ? drawBoxPage : drawShop))));
   try {
     if (SAFE_TOP || SAFE_BOT){
       ctx.save();
@@ -1734,9 +1767,9 @@ function drawCodex(){
   /* 底部一行精简提示 */
   var noteY = top + rows.length * (chh + gapY) + 4;
   if (noteY + 26 < H){
-    txt('加点：肉盾/近战/远程攒零件 · 魔法/增益攒能量',
+    txt('列位直连：消哪一列零食，就优先喂给正上方仓鼠',
         pad, noteY, Math.max(9, Math.round(W * 0.025)), '#a89ec0', 'left');
-    txt('战斗里：花生→能量 · 饼干→护甲 · 瓜子→零件',
+    txt('战斗里：花生→技能充能 · 饼干→个人护盾 · 瓜子→攻击+25%',
         pad, noteY + 16, Math.max(9, Math.round(W * 0.025)), '#a89ec0', 'left');
   }
 }
@@ -1930,11 +1963,11 @@ function drawGearBag(x, y, w, rat, idx){
   ctx.fillStyle = 'rgba(255,255,255,.03)'; ctx.fill();
   ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.stroke();
   txt('可用转职证', x + 12, y + 18, Math.max(9, Math.round(W * 0.026)), C.amber, 'left', true);
-  txt('背包共 ' + gearCountAll() + ' 张', x + w - 12, y + 18,
+  txt('已有 ' + gearCountAll() + ' 张', x + w - 12, y + 18,
       Math.max(8, Math.round(W * 0.023)), C.muted, 'right');
 
   if (!opts.length){
-    txt(rat.tier >= 4 ? '已经满阶，用不上了' : '没有能用的证 —— 抽奖页道具池 / 补给站可获得',
+    txt(rat.tier >= 4 ? '已经满阶，用不上了' : '没有能用的转职证 —— 商店 / 道具池可获得',
         x + 12, y + 44, Math.max(9, Math.round(W * 0.024)), C.muted, 'left');
     return;
   }
@@ -2021,7 +2054,7 @@ function drawRatDetail(){
   gachaBackBtn(pad);
 
   if (!rat){
-    txt("这只仓鼠不在了（可能被分解 / 合成了）", W / 2, H * 0.4,
+    txt("这只仓鼠不在了（可能被分解 / 组装了）", W / 2, H * 0.4,
         Math.max(11, Math.round(W * 0.032)), C.muted, "center");
     return;
   }
@@ -2068,6 +2101,13 @@ function drawRatDetail(){
   var tabY = cardY + cardH + 10, tabH = 38;
   var tw = Math.floor((W - pad * 2 - 3 * 6) / 4);
   SHOP.detailTab = Math.max(0, Math.min(3, SHOP.detailTab | 0));
+  var _tutDTab = activeShopTut();
+  var _wantDTab = -1;
+  if (_tutDTab && _tutDTab.key === 'step2' && hasAnyItemInBag()){
+    var hasBk = false;
+    for (var _bk in (SHOP.books || {})) if ((SHOP.books[_bk] | 0) > 0) hasBk = true;
+    _wantDTab = hasBk ? 1 : 2;
+  }
   for (var i = 0; i < tabs.length; i++){
     var bx = pad + i * (tw + 6);
     var on = (SHOP.detailTab | 0) === i;
@@ -2076,6 +2116,9 @@ function drawRatDetail(){
     ctx.lineWidth = 1; ctx.strokeStyle = on ? C.amber : 'rgba(199,182,255,.42)'; ctx.stroke();
     txt(tabs[i], bx + tw / 2, tabY + 24, Math.max(11, Math.round(W * 0.029)),
         on ? "#241d2e" : C.ink, "center", true);
+    if (i === _wantDTab && !on){
+      setTutTarget(bx, tabY, tw, tabH, i === 1 ? '点进技能页学习' : '点进转职证页使用');
+    }
     (function(k){
       shopHit(bx, tabY, tw, tabH, function(){ SHOP.detailTab = k; sfx("tap"); });
     })(i);
@@ -2146,7 +2189,7 @@ function drawRatDetail(){
 
     var bookCount = 0;
     for (var bk in books) bookCount += (books[bk] | 0);
-    txt("已学 " + known.length + " · 可学 " + learnOk.length + " · 背包书 " + bookCount + " 本",
+    txt("已学 " + known.length + " · 可学 " + learnOk.length + " · 已有技能书 " + bookCount + " 本",
         pad, cy0 + 4, Math.max(10, Math.round(W * 0.025)), '#b5acc9', "left");
 
     var yy1 = cy0 + 24;
@@ -2173,6 +2216,10 @@ function drawRatDetail(){
         if (!rightOn){ ctx.lineWidth = 1; ctx.strokeStyle = "#3c3352"; ctx.stroke(); }
         txt(rightLabel, bx0 + bw0 / 2, yAt + 28, Math.max(10, Math.round(W * 0.025)),
             rightOn ? "#241d2e" : "#8f86a6", "center", true);
+        if (rightOn){
+          var _tutSk = activeShopTut();
+          if (_tutSk && _tutSk.key === 'step2') setTutTarget(bx0, yAt + 11, bw0, 26, '点这里学习技能');
+        }
         if (onTap) shopHit(bx0, yAt + 11, bw0, 26, onTap);
       }
     }
@@ -2205,7 +2252,7 @@ function drawRatDetail(){
           Math.max(10, Math.round(W * 0.024)), "#ffd98a", "left");
       yy1 += 44;
     } else if (learnOk.length){
-      secTitle("可学习（背包里有书）", "#ffd98a", yy1 + 14);
+      secTitle("可学习（已有本职业技能书）", "#ffd98a", yy1 + 14);
       yy1 += 24;
       for (var lo = 0; lo < learnOk.length && yy1 < H - 200; lo++){
         var sid1 = learnOk[lo];
@@ -2232,9 +2279,9 @@ function drawRatDetail(){
     if (!learnOk.length && yy1 < H - 170){
       var gy0 = Math.min(yy1 + 6, H - 196);
       pxBtn(pad, gy0, W - pad * 2, 42, 'rgba(72,58,116,.92)', '#332659', 'rgba(199,182,255,.72)', true);
-      txt(bookCount > 0 ? ('背包有 ' + bookCount + ' 本技能书（非本职业） · 去背包') : '背包里没有技能书 · 去背包看看',
+      txt(bookCount > 0 ? ('已有 ' + bookCount + ' 本其它职业技能书 · 去商店逛逛') : '暂无可用技能书 · 去商店购买',
           W / 2, gy0 + 24, Math.max(10, Math.round(W * 0.026)), "#efeaff", "center", true);
-      shopHit(pad, gy0, W - pad * 2, 42, function(){ SHOP.page = 'bag'; sfx('tap'); });
+      shopHit(pad, gy0, W - pad * 2, 42, function(){ SHOP.page = ''; SHOP.mainTab = 'shop'; sfx('tap'); });
       yy1 = gy0 + 50;
     }
 
@@ -2268,7 +2315,7 @@ function drawRatDetail(){
         useless.push(item);
       }
     }
-    txt("背包证 " + gearCountAll() + " 张 · 这只鼠可用 " + usable.length + " 种",
+    txt("已有转职证 " + gearCountAll() + " 张 · 这只鼠可用 " + usable.length + " 种",
         pad, cy0 + 4, Math.max(10, Math.round(W * 0.025)), '#b5acc9', "left");
     txt("当前：" + (LINE_NAME[curLine] || "白板") + " " + (TIER_LABEL[curTier] || ""),
         W - pad, cy0 + 4, Math.max(10, Math.round(W * 0.025)), "#ffd98a", "right", true);
@@ -2285,7 +2332,7 @@ function drawRatDetail(){
         ctx.drawImage(cImg, pad + 8, yAt + 7, 28, 28);
         ctx.restore();
       }
-      txt((LINE_NAME[it.line] || it.line) + (TIER_LABEL[it.tier] || "") + "证 ×" + it.count,
+      txt((LINE_NAME[it.line] || it.line) + (TIER_LABEL[it.tier] || "") + "转职证 ×" + it.count,
           pad + (cImg ? 44 : 12), yAt + 26, Math.max(11, Math.round(W * 0.027)),
           canUse ? "#ffd98a" : "#9d93b5", "left", true);
       if (canUse){
@@ -2293,6 +2340,8 @@ function drawRatDetail(){
         rr(bx1, yAt + 8, bw1, 26, 13);
         ctx.fillStyle = C.amber; ctx.fill();
         txt("使用", bx1 + bw1 / 2, yAt + 25, Math.max(10, Math.round(W * 0.025)), "#241d2e", "center", true);
+        var _tutG = activeShopTut();
+        if (_tutG && _tutG.key === 'step2') setTutTarget(bx1, yAt + 8, bw1, 26, '点这里转职');
       } else {
         txt(it.why || "不可用", W - pad - 12, yAt + 26, Math.max(10, Math.round(W * 0.025)), "#a89ec0", "right");
       }
@@ -2301,7 +2350,7 @@ function drawRatDetail(){
     txt("可用于这只鼠", pad, cy1, Math.max(11, Math.round(W * 0.028)), "#ffd98a", "left", true);
     cy1 += 18;
     if (!usable.length){
-      txt(curTier >= 4 ? "已经满阶，用不上了" : "没有能用的证 —— 道具池 / 商店可获得",
+      txt(curTier >= 4 ? "已经满阶，用不上了" : "没有能用的转职证 —— 商店 / 道具池可获得",
           pad, cy1 + 14, Math.max(10, Math.round(W * 0.024)), "#a89ec0", "left");
       cy1 += 34;
     } else {
@@ -3571,7 +3620,7 @@ function drawFuse(){
   rr(pad, py, W - pad * 2, pvH, 14);
   ctx.fillStyle = 'rgba(34,27,48,.92)'; ctx.fill();
   ctx.strokeStyle = 'rgba(232,172,80,.38)'; ctx.lineWidth = 1; ctx.stroke();
-  txt('合成预览', pad + 14, py + 21, Math.max(11, Math.round(W * 0.03)), '#ffd98a', 'left', true);
+  txt('组装预览', pad + 14, py + 21, Math.max(11, Math.round(W * 0.03)), '#ffd98a', 'left', true);
   if (pv){
     txt('概率等级：必留 > 极高 > 较高 > 中等', W - pad - 12, py + 21, 8.5, '#a89ec0', 'right');
   }
@@ -3644,8 +3693,8 @@ function drawFuse(){
       }
     }
 
-    drawRetentionBox(leftX,  '主动技能 · 留存', '#8fd4ff', pv.skillRows, true);
-    drawRetentionBox(rightX, '天赋技能 · 留存', '#ffd98a', pv.talentRows, false);
+    drawRetentionBox(leftX,  '天赋技能 · 留存', '#ffd98a', pv.talentRows, false);
+    drawRetentionBox(rightX, '主动技能 · 留存', '#8fd4ff', pv.skillRows, true);
 
     txt('消耗 ' + pv.cost + ' 金币 · 副鼠消失 · 双方共有技能/天赋将合并升级',
         pad + 14, py + 281, Math.max(8.5, Math.round(W * 0.022)), '#a89ec0', 'left');
@@ -3841,20 +3890,16 @@ function drawShop(){
   /* 商店页整块交给 drawStorePage，队伍页不画货架 */
   if (SHOP.mainTab === 'shop'){ drawStorePage(pad); return; }
 
-  /* 队伍页内轻量资产切换栏：仓鼠栏 / 仓鼠盒 / 背包 + 右侧上场数 */
+  /* 队伍页内轻量资产切换栏：仓鼠栏 / 仓鼠盒 + 右侧上场数（转职证与技能书直接在仓鼠详情页使用） */
   var subY = barY + barH2 + 8, subH = 24;
-  var bagN = gearCountAll();
-  var bks = SHOP.books || {};
-  for (var bkk in bks) bagN += (bks[bkk] | 0);
   var subPills = [
     { label: '仓鼠栏 ' + SHOP.rats.length + '/' + rosterCap(), active: true, hot: false, onClick: null },
-    { label: boxN2 ? ('仓鼠盒 ' + boxN2) : '仓鼠盒', active: false, hot: boxN2 > 0, onClick: function(){ SHOP.page = 'box'; sfx('tap'); } },
-    { label: bagN ? ('背包 ' + bagN) : '背包', active: false, hot: bagN > 0, onClick: function(){ SHOP.page = 'bag'; sfx('tap'); } }
+    { label: boxN2 ? ('仓鼠盒 ' + boxN2) : '仓鼠盒', active: false, hot: boxN2 > 0, onClick: function(){ SHOP.page = 'box'; sfx('tap'); } }
   ];
   var sx2 = pad;
   for (var sp = 0; sp < subPills.length; sp++){
     var pill = subPills[sp];
-    var pw2 = sp === 0 ? 86 : (sp === 1 ? (boxN2 ? 68 : 54) : (bagN ? 58 : 46));
+    var pw2 = sp === 0 ? 86 : (boxN2 ? 68 : 54);
     rr(sx2, subY, pw2, subH, 12);
     ctx.fillStyle = pill.active ? 'rgba(232,172,80,.22)' : (pill.hot ? 'rgba(84,64,124,.88)' : 'rgba(34,27,48,.82)');
     ctx.fill();
@@ -3863,9 +3908,6 @@ function drawShop(){
     ctx.stroke();
     txt(pill.label, sx2 + pw2 / 2, subY + 15.5, 9.5,
         pill.active ? '#ffd98a' : (pill.hot ? '#efeaff' : '#a89ec0'), 'center', true);
-    if (sp === 2 && _tutNav && _tutNav.key === 'step2' && hasAnyItemInBag()){
-      setTutTarget(sx2, subY, pw2, subH, '点开背包使用');
-    }
     if (pill.onClick){
       shopHit(sx2, subY, pw2, subH, pill.onClick);
     }
@@ -3949,7 +3991,7 @@ function drawShop(){
   txt('说明', qx + qw / 2, qy + 11, 7.8, '#e6dcff', 'center', true);
 
   var synTxt = combos.length ? combos.slice(0, 3).join(' · ') + (combos.length > 3 ? (' +' + (combos.length - 3)) : '')
-                             : '需至少 2 只仓鼠上阵才可连消合击';
+                             : '需至少 2 只仓鼠上场才可连消合击';
   txt(synTxt, cardX + cardW - 9, synY + 17.5, 9, combos.length ? '#dfe8ff' : '#8b80a0', 'right', combos.length > 0);
   shopHit(cardX, synY, cardW, 28, function(){
     SHOP.comboGuide = true;
@@ -4193,10 +4235,10 @@ function drawRatStats(x, y, w){
     });
 
   panelBtn(btX3, '详情', true, { fill: 'rgba(199,182,255,.26)', line: 'rgba(199,182,255,.85)', text: '#efeaff' }, function(){
-    SHOP.detail = SHOP.sel; clearFresh(SHOP.sel); SHOP.page = "rat"; sfx("tap");
+    SHOP.detail = SHOP.sel; clearFresh(SHOP.sel); markRatGearSeen(SHOP.sel); SHOP.page = "rat"; sfx("tap");
   });
   var _tutDet = activeShopTut();
-  if (_tutDet && _tutDet.pulse === 'detail') drawTutPulse(btX3, btY, btW, btH);
+  if (_tutDet && _tutDet.pulse === 'detail') setTutTarget(btX3, btY, btW, btH, '点详情用道具');
 
   /* ---- 数值两列 ---- */
   var fs = Math.max(10, Math.round(W * 0.026));
@@ -4431,12 +4473,24 @@ function drawRatCard(x, y, w, h, idx){
     ctx.fillStyle = "rgba(121,201,138,.9)"; ctx.fill();
     txt("上", x + 16, y + h - 8, 8, "#12301c", "center", true);
   }
+  if (typeof ratHasUnseenGear === 'function' && ratHasUnseenGear(idx)){
+    var gp = 0.52 + 0.48 * Math.sin(performance.now() * 0.011);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,214,102,' + (0.45 + 0.5 * gp).toFixed(2) + ')';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x - 1, y - 1, w + 2, h + 2);
+    var pwG = 52, phG = 15, pxG = Math.round(x + (w - pwG) / 2), pyG = Math.round(y - 7);
+    ctx.globalAlpha = 0.72 + 0.28 * gp;
+    pxPanel(pxG, pyG, pwG, phG, '#ffd166', '#331b12', 1.4);
+    txt('可转职!', pxG + pwG / 2, pyG + 10.5, 8.2, '#24150e', 'center', true);
+    ctx.restore();
+  }
 
   shopHit(x, y, w, h, function(){
     var tapNow = performance.now();
     if (SHOP.lastTapIdx === idx && tapNow - (SHOP.lastTapAt || 0) < 350){
       SHOP.lastTapIdx = -1; SHOP.lastTapAt = 0;
-      SHOP.detail = idx; SHOP.detailScroll = 0; clearFresh(idx);
+      SHOP.detail = idx; SHOP.detailScroll = 0; clearFresh(idx); markRatGearSeen(idx);
       SHOP.page = "rat"; sfx("tap");
       return;
     }
@@ -4601,13 +4655,13 @@ function buyOffer(idx){
   if (!rat){ sfx('invalid'); return; }
 
   if (o.kind === 'gear'){
-    /* 买证只进背包，绝不自动使用（要用请去「背包」或详情页） */
+    /* 买证不自动使用（去仓鼠详情 → 转职证页使用） */
     gearAdd(o.line, o.tier, 1);
-    pushLog("买到 " + (LINE_NAME[o.line] || o.line) + (TIER_LABEL[o.tier] || "") + "证，已放进背包");
+    pushLog("买到 " + (LINE_NAME[o.line] || o.line) + (TIER_LABEL[o.tier] || "") + "转职证，去仓鼠详情使用");
   } else if (o.kind === 'book'){
     SHOP.books = SHOP.books || {};
     SHOP.books[o.skill] = (SHOP.books[o.skill] | 0) + 1;
-    pushLog("买到《" + (skillName(o.skill)) + "》技能书");
+    pushLog("买到《" + (skillName(o.skill)) + "》技能书，去仓鼠详情学习");
   } else if (o.kind === 'shard'){
     addShard(o.amount || 2);
   } else {
@@ -4629,14 +4683,9 @@ function buyOffer(idx){
   sfx('pick');
 }
 
-/* ---------- 摇奖机：花 20 金币摇一次，出货率明示 + 五连保底 ----------
-   45% 配件（随机给选中鼠）
-   30% 金币 +30
-   22% 转职证（选中鼠能升就升一阶，不能升折成 +40 金币）
-    3% 大奖（+90 金币 + 随机配件）
-   每第 5 次必出"转职证档"（能升就升，不能升给 +40 金币）。 */
+/* ---------- 摇奖机：花 20 金币摇一次，出货率明示 + 五连保底 ---------- */
 var SLOT = { price: 20, rolling: false, t0: 0, count: 0, last: '', flash: 0 };
-var SLOT_ODDS = '金币 40% · 碎片×1 30% · 转职证 25%（进背包） · 大奖 5% · 十连保底出证';
+var SLOT_ODDS = '金币 40% · 碎片×1 30% · 转职证 25%（详情页使用） · 大奖 5% · 十连保底出证';
 
 function slotReady(rat){
   if (!rat) return false;
@@ -4957,6 +5006,7 @@ function resetSaveAndStart(){
   SHOP.squad = [0, 1, -1, -1, -1];
   SHOP.box = []; SHOP.gears = {}; SHOP.books = {};
   SHOP.nextBuff = null; SHOP.event = null; SHOP.unlockMsg = null; SHOP.comboGuide = false;
+  SHOP.seenGearSig = {};
   SHOP.tutDone = { step1: false, step2: false, step3: false, combo: false };
   SHOP.fromTitle = false; SHOP.resetConfirm = false;
   SHOP.sel = 0;
