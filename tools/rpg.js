@@ -4279,7 +4279,13 @@ function drawColHamsterBar(){
         txt('退场', bx + bw / 2, cy + Math.round(ch * 0.58), 9, '#8b80a0', 'center', false);
       }
     } else {
-      txt('空位', cx + cw / 2, cy + Math.round(ch * 0.58), 9, '#6f6587', 'center', false);
+      var capNow = (typeof fieldCap === 'function') ? fieldCap() : 5;
+      if (c >= capNow){
+        var uLv = c === 2 ? 2 : (c === 3 ? 4 : 6);
+        txt(uLv + '关解锁', cx + cw / 2, cy + Math.round(ch * 0.58), 8.5, '#685e82', 'center', false);
+      } else {
+        txt('空位', cx + cw / 2, cy + Math.round(ch * 0.58), 9, '#7a7094', 'center', false);
+      }
     }
 
     /* 消除飘字标签（+盾 / +技 / +攻） */

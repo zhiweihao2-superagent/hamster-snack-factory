@@ -6957,7 +6957,13 @@ function drawColHamsterBar(){
         txt('退场', bx + bw / 2, cy + Math.round(ch * 0.58), 9, '#8b80a0', 'center', false);
       }
     } else {
-      txt('空位', cx + cw / 2, cy + Math.round(ch * 0.58), 9, '#6f6587', 'center', false);
+      var capNow = (typeof fieldCap === 'function') ? fieldCap() : 5;
+      if (c >= capNow){
+        var uLv = c === 2 ? 2 : (c === 3 ? 4 : 6);
+        txt(uLv + '关解锁', cx + cw / 2, cy + Math.round(ch * 0.58), 8.5, '#685e82', 'center', false);
+      } else {
+        txt('空位', cx + cw / 2, cy + Math.round(ch * 0.58), 9, '#7a7094', 'center', false);
+      }
     }
 
     /* 消除飘字标签（+盾 / +技 / +攻） */
@@ -10624,7 +10630,9 @@ var SHOP = {
   codex: false,
   offers: [],
   refreshLeft: 3,
-  earned: 0
+  earned: 0,
+  tutDone: { step1: false, step2: false, step3: false },
+  unlockMsg: null
 };
 
 /* 编队工具：-1 = 空位；同一条线最多 compose.maxSameLine 只 */
@@ -10702,7 +10710,8 @@ function squadIndexOf(idx){
   return -1;
 }
 function squadFirstEmpty(){
-  for (var i = 0; i < SHOP.squad.length; i++) if (!(SHOP.squad[i] >= 0)) return i;
+  var cap = Math.min(SHOP.squad.length, typeof fieldCap === 'function' ? fieldCap() : SHOP.squad.length);
+  for (var i = 0; i < cap; i++) if (!(SHOP.squad[i] >= 0)) return i;
   return -1;
 }
 function squadNormalize(){
@@ -10739,7 +10748,8 @@ function shopSave(){
       coins: SHOP.coins, level: SHOP.level, best: SHOP.best,
       rats: SHOP.rats, squad: SHOP.squad, box: SHOP.box || [], gears: SHOP.gears || {},
       shard: SHOP.shard | 0, gachaPity: SHOP.gachaPity | 0, tier2Pity: SHOP.tier2Pity | 0,
-      nextBuff: SHOP.nextBuff || null
+      nextBuff: SHOP.nextBuff || null,
+      tutDone: SHOP.tutDone || { step1: false, step2: false, step3: false }
     }));
   } catch (e) {}
 }
@@ -10784,6 +10794,9 @@ function shopLoad(){
     }
     if (typeof o.tier2Pity === 'number') SHOP.tier2Pity = Math.max(0, o.tier2Pity | 0);
     if (typeof o.nextBuff === 'string' && o.nextBuff) SHOP.nextBuff = o.nextBuff;
+    if (o.tutDone && typeof o.tutDone === 'object'){
+      SHOP.tutDone = { step1: !!o.tutDone.step1, step2: !!o.tutDone.step2, step3: !!o.tutDone.step3 };
+    }
     if (Array.isArray(o.squad)) SHOP.squad = o.squad.slice();
     squadNormalize();
     if (!squadOnCount()){ SHOP.squad[0] = 0; }
@@ -10817,10 +10830,10 @@ var _shopBuildSquad = buildSquad;
 buildSquad = function(){
   R.units = [];
   var slots = CFG.slots || 5;
-  /* 编队里放了几只就上几只（最多 slots=5）。
-     循序渐进靠"你一开始只有 2 只仓鼠 + 敌人一关比一关多"，不靠砍上场位 ——
-     玩家凑齐 5 只就该看见 5 只站在台上。 */
+  var cap = fieldCap();
+  /* 循序渐进解锁上场位：1关2只 → 2~3关3只 → 4~5关4只 → 6关起5只满编 */
   for (var s = 0; s < slots; s++){
+    if (s >= cap){ R.units.push(null); continue; }
     var idx = SHOP.squad[s];
     var rat = (typeof idx === 'number' && idx >= 0) ? SHOP.rats[idx] : null;
     if (!rat){ R.units.push(null); continue; }
@@ -10836,9 +10849,16 @@ buildSquad = function(){
   for (var j = 0; j < R.units.length; j++) if (R.units[j]) R.units[j].slot = j;
 };
 
-/* 上场上限：编队位就是上限（5）。留这个函数给商店/顶栏读，避免各处自己算 */
+/* 循序渐进上场上限：第1关 2 只 → 第2~3关 3 只 → 第4~5关 4 只 → 第6关起 5 只 */
 function fieldCap(){
-  return CFG.slots || 5;
+  var maxS = CFG.slots || 5;
+  var lv = (SHOP && SHOP.level) || 1;
+  if (typeof S !== 'undefined' && S && S.phase === 'shop'){
+    var isPrepCur = !!SHOP.fromTitle || SHOP.advance === false;
+    lv = isPrepCur ? lv : (lv + 1);
+  }
+  var cap = lv <= 1 ? 2 : (lv <= 3 ? 3 : (lv <= 5 ? 4 : maxS));
+  return Math.min(maxS, cap);
 }
 
 /* 配件在"造单位"的时候一次性烤进数值，避免战斗中反复换算 */
@@ -11100,6 +11120,13 @@ function openShop(afterWin){
   SHOP.refreshLeft = 3;
   SHOP.sel = Math.min(SHOP.sel, SHOP.rats.length - 1);
   rollOffers();
+  /* 里程碑通关解锁新上场位提示 */
+  SHOP.unlockMsg = null;
+  if (SHOP.advance){
+    if (SHOP.level === 1) SHOP.unlockMsg = '解锁第 3 个上场位！（上限 3 只）';
+    else if (SHOP.level === 3) SHOP.unlockMsg = '解锁第 4 个上场位！（上限 4 只）';
+    else if (SHOP.level === 5) SHOP.unlockMsg = '解锁第 5 个满编上场位！（全员出击）';
+  }
   /* 每过 2 关触发一次战前「工厂奇遇」二选一弹窗 */
   if (SHOP.advance && SHOP.level >= 2 && SHOP.level % 2 === 0){
     triggerFactoryEvent();
@@ -11111,6 +11138,7 @@ function openShop(afterWin){
 
 function startNextLevel(){
   SHOP.fromTitle = false;
+  SHOP.unlockMsg = null;
   SHOP.level += SHOP.advance === false ? 0 : 1;
   shopSave();
   // 正常流程里 rng 早就有了；这条只在测试/异常路径下兜底
@@ -11275,6 +11303,131 @@ function drawFactoryEvent(){
   ctx.restore();
 }
 
+/* ---------- 第一章循序渐进新手引导（3步分散到第1~3关通关后的准备页） ---------- */
+function markTutDone(key){
+  if (!SHOP.tutDone) SHOP.tutDone = { step1: false, step2: false, step3: false };
+  if (SHOP.tutDone[key]) return;
+  SHOP.tutDone[key] = true;
+  shopSave();
+}
+
+function hasAnyItemInBag(){
+  if (typeof gearCountAll === 'function' && gearCountAll() > 0) return true;
+  var bks = SHOP.books || {};
+  for (var k in bks) if ((bks[k] | 0) > 0) return true;
+  return false;
+}
+
+function activeShopTut(){
+  if (S.phase !== 'shop' || SHOP.codex || SHOP.event) return null;
+  if (!SHOP.tutDone) SHOP.tutDone = { step1: false, step2: false, step3: false };
+  var isPrepCur = !!SHOP.fromTitle || SHOP.advance === false;
+  var nextLv = isPrepCur ? (SHOP.level || 1) : ((SHOP.level || 1) + 1);
+  if (nextLv === 2 && !SHOP.tutDone.step1){
+    if (SHOP.rats.length < 3){
+      return {
+        key: 'step1',
+        title: '新手课 1/3 · 招募新仓鼠',
+        msg: '点顶部「商店」买或抽1只新鼠，准备派第3只上场！',
+        pulse: 'shop'
+      };
+    }
+    return {
+      key: 'step1',
+      title: '新手课 1/3 · 派仓鼠上场',
+      msg: '切回「队伍」，双击未上场的仓鼠（或点详情→上场）',
+      pulse: 'team'
+    };
+  }
+  if (nextLv === 3 && !SHOP.tutDone.step2){
+    if (!hasAnyItemInBag()){
+      return {
+        key: 'step2',
+        title: '新手课 2/3 · 商店买道具',
+        msg: '去「商店」买一本技能书或转职证，强化你的主力鼠！',
+        pulse: 'shop'
+      };
+    }
+    return {
+      key: 'step2',
+      title: '新手课 2/3 · 给仓鼠用道具',
+      msg: '点「详情」或「背包」，把刚买的道具用到仓鼠身上！',
+      pulse: 'detail'
+    };
+  }
+  if (nextLv === 4 && !SHOP.tutDone.step3){
+    return {
+      key: 'step3',
+      title: '新手课 3/3 · 组装合体毕业',
+      msg: '点顶部「组装」，选2只仓鼠合体继承技能，4人位已解锁！',
+      pulse: 'fuse'
+    };
+  }
+  return null;
+}
+
+function drawTutPulse(x, y, w, h){
+  var pulse = 0.52 + 0.48 * Math.sin(performance.now() * 0.008);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,214,102,' + pulse.toFixed(2) + ')';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(Math.round(x) - 2, Math.round(y) - 2, Math.round(w) + 4, Math.round(h) + 4);
+  ctx.restore();
+}
+
+function drawShopTutBar(){
+  if (SHOP.codex || SHOP.event) return;
+  if (typeof FUSE !== 'undefined' && (FUSE.anim || FUSE.confirm)) return;
+  if (typeof GACHA !== 'undefined' && GACHA && GACHA.reveal) return;
+  var tut = activeShopTut();
+  var unlock = SHOP.unlockMsg;
+  if (!tut && !unlock) return;
+
+  var pad = L.pad;
+  var bw = W - pad * 2;
+  var btnH = Math.round(Math.min(48, H * 0.058));
+  var by = H - btnH - Math.round(H * 0.030);
+  /* 放在底部合击条上方，绝不遮挡底部出战/确认按钮 */
+  var barH = tut ? 50 : 34;
+  var barY = (SHOP.page === '' || !SHOP.page) && SHOP.mainTab !== 'shop'
+    ? (by - 36 - barH - 6)
+    : (H - barH - 96);
+
+  ctx.save();
+  pxPanel(pad, barY, bw, barH, 'rgba(28,20,46,.95)', '#ffd166', 1.6);
+  /* 顶部像素金色装饰细线 */
+  ctx.fillStyle = 'rgba(255,214,102,.28)';
+  ctx.fillRect(pad + 3, barY + 2, bw - 6, 2);
+
+  if (tut){
+    txt(tut.title, pad + 10, barY + 18, 10.5, '#ffd98a', 'left', true);
+    /* 右上角「跳过」按钮 */
+    var skW = 42, skH = 20, skX = pad + bw - skW - 8, skY = barY + 6;
+    if (unlock){
+      var uW = 62, uX = skX - uW - 6;
+      pxPanel(uX, barY + 7, uW, 17, 'rgba(42,96,62,.92)', '#7be098', 1);
+      txt('+1 上场位', uX + uW / 2, barY + 18.5, 8.5, '#b8ffd0', 'center', true);
+    }
+    txt(tut.msg, pad + 10, barY + 37, 9.5, '#eee6ff', 'left', false);
+    pxPanel(skX, skY, skW, skH, 'rgba(52,40,78,.92)', 'rgba(199,182,255,.45)', 1);
+    txt('跳过', skX + skW / 2, skY + 13.5, 9, '#d8ccff', 'center', true);
+    (function(k){
+      shopHit(skX, skY, skW, skH, function(){
+        markTutDone(k);
+        SHOP.unlockMsg = null;
+        sfx('tap');
+      });
+    })(tut.key);
+  } else if (unlock){
+    txt(unlock, pad + 12, barY + 21, 10.5, '#b8ffd0', 'left', true);
+    var okW = 50, okH = 22, okX = pad + bw - okW - 8, okY = barY + 6;
+    pxPanel(okX, okY, okW, okH, 'rgba(46,96,64,.92)', '#7be098', 1);
+    txt('知道了', okX + okW / 2, okY + 14.5, 9, '#eafff0', 'center', true);
+    shopHit(okX, okY, okW, okH, function(){ SHOP.unlockMsg = null; sfx('tap'); });
+  }
+  ctx.restore();
+}
+
 draw = function(){
   if (S.phase !== 'shop'){ _shopDraw(); return; }
   var where = SHOP.codex ? "codex"
@@ -11295,10 +11448,12 @@ draw = function(){
       ctx.translate(0, SAFE_TOP);
       scene();
       if (SHOP.event) drawFactoryEvent();
+      else drawShopTutBar();
       ctx.restore();
     } else {
       scene();
       if (SHOP.event) drawFactoryEvent();
+      else drawShopTutBar();
     }
   } catch (e) {
     try { ctx.restore(); } catch (e2) {}
@@ -11987,6 +12142,10 @@ function drawRatDetail(){
               rat.skills = rat.skills || [];
               rat.skills.push({ id: sidX, lv: 1 });
               pushLog("学会了《" + skillName(sidX) + "》");
+              if (SHOP.tutDone && !SHOP.tutDone.step2){
+                markTutDone('step2');
+                if (typeof floatText === 'function') floatText('完成第2课 · 强化成功！', W / 2, Math.round(H * 0.36), '#ffd166', true);
+              }
               rebuildUnitsIfShop(); shopSave(); sfx("pick");
             }, "", descX);
         })(sid1, d1.desc || '');
@@ -12146,10 +12305,23 @@ function drawRatDetail(){
       var kk = SHOP.squad.indexOf(idx);
       if (kk >= 0) SHOP.squad[kk] = -1;
     } else {
-      if (squadOnCount() >= squadSlots()){ sfx("invalid"); return; }
+      if (squadOnCount() >= fieldCap()){
+        var capNow2 = fieldCap();
+        var nextUnlock2 = capNow2 <= 2 ? '第2关' : (capNow2 <= 3 ? '第4关' : '第6关');
+        if (typeof floatText === 'function' && capNow2 < squadSlots()){
+          floatText('当前上限 ' + capNow2 + ' 只（' + nextUnlock2 + '解锁）', W / 2, Math.round(H * 0.42), '#ffd166', true);
+        }
+        sfx("invalid"); return;
+      }
       if (squadLineCount(rat.line) >= maxSameLine(rat.line)){ sfx("invalid"); return; }
       var slot = squadFirstEmpty();
-      if (slot >= 0) SHOP.squad[slot] = idx;
+      if (slot >= 0){
+        SHOP.squad[slot] = idx;
+        if (squadOnCount() >= 3 && SHOP.tutDone && !SHOP.tutDone.step1){
+          markTutDone('step1');
+          if (typeof floatText === 'function') floatText('完成第1课 · 成功上场！', W / 2, Math.round(H * 0.36), '#ffd166', true);
+        }
+      }
     }
     rebuildUnitsIfShop(); shopSave(); sfx("tap");
   });
@@ -12728,6 +12900,7 @@ function drawFuseConfirm(){
     FUSE.confirm = null;
     var res = fuseRats(c.main, c.sub);
     if (!res) return;
+    if (SHOP.tutDone && !SHOP.tutDone.step3) markTutDone('step3');
     FUSE.result = res;
     FUSE.t0 = performance.now();
     FUSE.anim = { t0: performance.now(), main: mainRat, sub: subRat, res: res.fused,
@@ -12919,6 +13092,10 @@ function drawBagPage(){
           selRat.skills = selRat.skills || [];
           selRat.skills.push({ id: sid2, lv: 1 });
           pushLog("学会了《" + skillName(sid2) + "》");
+          if (SHOP.tutDone && !SHOP.tutDone.step2){
+            markTutDone('step2');
+            if (typeof floatText === 'function') floatText('完成第2课 · 强化成功！', W / 2, Math.round(H * 0.36), '#ffd166', true);
+          }
           rebuildUnitsIfShop(); shopSave(); sfx("pick");
         });
       })(sid, canLearn);
@@ -13533,6 +13710,7 @@ function drawShop(){
     { label: '组装', kind: 'page', page: 'fuse' },
     { label: '商店', kind: 'tab', key: 'shop' }
   ];
+  var _tutNav = activeShopTut();
   for (var bi = 0; bi < barItems.length; bi++){
     var it = barItems[bi];
     var bxx = barX + bi * (barW + barGap);
@@ -13544,6 +13722,12 @@ function drawShop(){
     }
     txt(it.label, bxx + barW / 2, barY + (active ? 21 : 22), Math.max(12, Math.round(W * 0.032)),
         active ? '#24150e' : '#dfd4ff', 'center', true);
+    var wantPulse = _tutNav && (
+      (_tutNav.pulse === 'shop' && it.key === 'shop' && !active) ||
+      (_tutNav.pulse === 'team' && it.key === 'team' && !active) ||
+      (_tutNav.pulse === 'fuse' && it.page === 'fuse')
+    );
+    if (wantPulse) drawTutPulse(bxx, barY, barW, barH2);
     (function(item){
       shopHit(bxx, barY, barW, barH2, function(){
         if (item.kind === 'tab'){
@@ -13885,6 +14069,8 @@ function drawRatStats(x, y, w){
   panelBtn(btX3, '详情', true, { fill: 'rgba(199,182,255,.26)', line: 'rgba(199,182,255,.85)', text: '#efeaff' }, function(){
     SHOP.detail = SHOP.sel; clearFresh(SHOP.sel); SHOP.page = "rat"; sfx("tap");
   });
+  var _tutDet = activeShopTut();
+  if (_tutDet && _tutDet.pulse === 'detail') drawTutPulse(btX3, btY, btW, btH);
 
   /* ---- 数值两列 ---- */
   var fs = Math.max(10, Math.round(W * 0.026));
@@ -14136,14 +14322,24 @@ function drawRatCard(x, y, w, h, idx){
     if (at >= 0){
       if (squadOnCount() > 1){ SHOP.squad[at] = -1; sfx("tap"); }
       else sfx("invalid");
-    } else if (squadOnCount() >= squadSlots()){
+    } else if (squadOnCount() >= fieldCap()){
+      var capNow = fieldCap();
+      var nextUnlock = capNow <= 2 ? '第2关' : (capNow <= 3 ? '第4关' : '第6关');
+      if (typeof floatText === 'function' && capNow < squadSlots()){
+        floatText('当前上限 ' + capNow + ' 只（' + nextUnlock + '解锁）', W / 2, Math.round(H * 0.42), '#ffd166', true);
+      }
       sfx("invalid");
     } else if (squadLineCount(rat.line || "none") >= maxSameLine(rat.line || "none")){
       sfx("invalid");
     } else {
       var slot = squadFirstEmpty();
-      if (slot >= 0){ SHOP.squad[slot] = idx; sfx("tap"); }
-      else sfx("invalid");
+      if (slot >= 0){
+        SHOP.squad[slot] = idx; sfx("tap");
+        if (squadOnCount() >= 3 && SHOP.tutDone && !SHOP.tutDone.step1){
+          markTutDone('step1');
+          if (typeof floatText === 'function') floatText('完成第1课 · 成功上场！', W / 2, Math.round(H * 0.36), '#ffd166', true);
+        }
+      } else sfx("invalid");
     }
     rebuildUnitsIfShop();
     shopSave();
@@ -14240,6 +14436,10 @@ function gearUse(ratIdx, key){
   }
   g[key] = (g[key] | 0) - 1;
   if (!g[key]) delete g[key];
+  if (SHOP.tutDone && !SHOP.tutDone.step2){
+    markTutDone('step2');
+    if (typeof floatText === 'function') floatText('完成第2课 · 强化成功！', W / 2, Math.round(H * 0.36), '#ffd166', true);
+  }
   rebuildUnitsIfShop();
   shopSave();
   sfx('pick');
@@ -14620,7 +14820,8 @@ function resetSaveAndStart(){
   ];
   SHOP.squad = [0, 1, -1, -1, -1];
   SHOP.box = []; SHOP.gears = {}; SHOP.books = {};
-  SHOP.nextBuff = null; SHOP.event = null;
+  SHOP.nextBuff = null; SHOP.event = null; SHOP.unlockMsg = null;
+  SHOP.tutDone = { step1: false, step2: false, step3: false };
   SHOP.fromTitle = false; SHOP.resetConfirm = false;
   SHOP.sel = 0;
   shopSave();
