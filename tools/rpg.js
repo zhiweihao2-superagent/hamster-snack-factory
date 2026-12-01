@@ -1690,8 +1690,10 @@ function hurtFoe(foe, dmg, pierce, attacker, kind){
         }
       }
     }
-    if (foe.type === 'blast' && typeof detonateBlastFoe === 'function'){
-      detonateBlastFoe(foe, performance.now(), true);
+    if (foe.type === 'blast' && !foe._blasted){
+      foe.fuseLeftMs = 0;
+      foe.fuseAt = 0;
+      floatText('拆除引信!', stageXOf(foe, true), stageYOf(foe, true) - 22, '#7be098', true);
     }
     /* 稀有掉落（C）：boss 必掉，其它 10% */
     var dropChance = foe.boss ? 1 : 0.10;
@@ -2908,44 +2910,52 @@ function glueTick(now){
   }
 }
 
-/* 引信鼠自爆结算（定时引爆或被击杀时亡语引爆，确保绝不静悄悄死掉） */
+/* 引信鼠自爆结算（头顶倒计时归零未击杀则触发范围大爆炸） */
 function detonateBlastFoe(f, now, onDeath){
   if (!f || f._blasted) return;
   f._blasted = true;
   f.fuseAt = 0;
+  f.fuseLeftMs = 0;
   f.alive = false;
   f.hp = 0;
-  var dmg = Math.round(f.hpMax * (onDeath ? 0.28 : 0.40));
+  var dmg = Math.round(f.hpMax * 0.42);
   var cx = unitX(f), cy = unitY(f);
   for (var u = 0; u < R.units.length; u++){
     var a = R.units[u];
     if (!a || !a.alive) continue;
     var d = Math.sqrt(Math.pow(unitX(a) - cx, 2) + Math.pow(unitY(a) - cy, 2));
-    if (d > 125) continue;
-    applyUnitDamage(a, d < 70 ? dmg : Math.round(dmg * 0.5), false, 'phys');
+    if (d > 155) continue;
+    applyUnitDamage(a, d < 95 ? dmg : Math.round(dmg * 0.55), false, 'phys');
   }
   R.blastFx = R.blastFx || [];
   R.blastFx.push({ t0: now, x: cx, y: cy });
-  spawnFx('boom', cx, cy - 8, { scale: 0.85 });
-  floatText(onDeath ? '亡语自爆!' : '自爆!', cx, cy - 26, '#ff8a5c', true);
-  pushLog('引信鼠发生了自爆！');
+  spawnFx('boom', cx, cy - 8, { scale: 1.05 });
+  floatText('引信自爆!', cx, cy - 28, '#ff7648', true);
+  pushLog('引信鼠倒计时结束，发生自爆！');
+  sfx('ult');
   juice('crit');
   checkBattleEnd();
 }
 
-/* 引信鼠：血量 ≤50% 开始点引信（脚下红圈 1.0 秒），到点炸掉自己并对附近我方造成伤害 */
-function blastTick(now){
+/* 引信鼠：入场即点亮头顶 8.0 秒倒计时，时间一到没打死就原地自爆 */
+function blastTick(now, dtMs){
+  var stepMs = (typeof dtMs === 'number' && dtMs > 0) ? dtMs : 16;
   for (var i = 0; i < R.enemies.length; i++){
     var f = R.enemies[i];
     if (!f || !f.alive || f.type !== 'blast') continue;
-    var lowHp = f.hp / Math.max(1, f.hpMax) <= 0.50;
-    if (lowHp && !f.fuseAt){
-      f.fuseAt = now + 1000;
-      pushLog('引信鼠点燃引信，即将自爆！');
-      R.banner = { text: '引信鼠开始自爆！', t0: now, holdMs: 1200 };
+    if (f.fuseLeftMs === undefined){
+      f.fuseTotal = 8000;
+      f.fuseLeftMs = 8000;
+      f._fuseWarned = false;
+    }
+    f.fuseLeftMs = Math.max(0, f.fuseLeftMs - stepMs);
+    if (f.fuseLeftMs <= 2500 && !f._fuseWarned){
+      f._fuseWarned = true;
+      pushLog('引信鼠即将引爆，快集火击杀！');
+      R.banner = { text: '引信鼠即将自爆！', t0: now, holdMs: 1100 };
       sfx('elite');
     }
-    if (f.fuseAt && now >= f.fuseAt){
+    if (f.fuseLeftMs <= 0){
       detonateBlastFoe(f, now, false);
     }
   }
@@ -3023,7 +3033,7 @@ function realtimeTick(dtMs){
   bossOverload();
   bossMechTick(performance.now());
   glueTick(performance.now());
-  blastTick(performance.now());
+  blastTick(performance.now(), dtMs);
   /* 我方被胶住的减速在这里过期 */
   if (CFG.realtime){
     var _nowStun = performance.now();
@@ -3844,15 +3854,23 @@ function stageYOf(u, isFoe){ return u ? unitY(u) - STAGE2.sprite * 0.45 : floorY
    两侧摆机箱和管道当布景，让 x/y 两轴移动有空间感。 */
 /* 舞台背景图：构建时由 studio 注入成 window.GAME.assets.stage_bg（data URL） */
 var BG_IMG = null;
+/* 按章节映射专属舞台背景（每 3 关一章，与大地图 B1~B4 主题严格对应）：
+   第1章 B1 烘焙车间 → stage-bg-1（暖光吊灯 + 彩旗 + 零食传送带）
+   第2章 B2 物流仓库 → stage-bg-2（黄黑警示带 + 木箱货柜 + 蒸汽管）
+   第3章 B3 低温冷库 → stage-bg-5（冰蓝冷库钢板 + 冷气灯 + 飘雪）
+   第4章 B4 总部流水线 → stage-bg-4（红警高压总线 + 警报灯 + 暗红工业墙） */
+var CHAPTER_STAGE_BG = [1, 2, 5, 4];
+function currentChapterIdx(){
+  var lv = Math.max(1, (R && R.cfg && R.cfg.level) || (S && S.level) || 1);
+  return Math.floor((lv - 1) / 3) % 4;
+}
 function stageBgImg(){
-  /* ① 关卡专属贴图优先：stage-bg-1..6（每关一张） */
   if (typeof artFromMap === "function"){
-    var lv = (((S && S.level) || 1) - 1) % 6 + 1;
-    var img = artFromMap(unitArtMap(), ['stage-bg-' + lv]);
+    var bgId = CHAPTER_STAGE_BG[currentChapterIdx()] || 1;
+    var img = artFromMap(unitArtMap(), ['stage-bg-' + bgId]);
     if (!img) img = artFromMap(unitArtMap(), ['stage-bg']);
     if (img) return img;
   }
-  /* ② 退路：game_studio 注入的通用 assets.stage_bg */
   var src = (typeof window !== 'undefined' && window.GAME && window.GAME.assets)
     ? window.GAME.assets.stage_bg : null;
   if (src){
@@ -3867,10 +3885,7 @@ function stageBgImg(){
   return null;
 }
 
-/* 背景：优先用生成的像素背景图（assets/stage_bg.png，构建时注入）；
-   没有图就退回下面的程序化地板。两层都保留，缺图不会开天窗。 */
-/* 站位标尺：按 G 键（或 __grid(true)）打开，画 0.1 归一化网格 + 当前 formation 的落点，
-   方便在 game.json 里对着数字摆站位。只在开发时用，默认关闭。 */
+/* 站位标尺：按 G 键（或 __grid(true)）打开，画 0.1 归一化网格 + 当前 formation 的落点 */
 function drawFormationGrid(){
   var f = floorRect(), r = floorYRange();
   var i, t, gx, gy2;
@@ -3902,38 +3917,36 @@ function drawFormationGrid(){
   dot('ally', false); dot('foe', true);
   ctx.restore();
 }
-/* 六关舞台的地板色温与墙面明暗校准：让下半截地板与上半截房间背景自然衔接 */
+
+/* 四章主题舞台地板色温与墙面校准（与 B1~B4 车间视觉完全统一） */
 var STAGE_FLOOR_PAL = [
-  { top: '#2c2026', bot: '#1b141a', grid: 'rgba(255,212,165,.065)', wallDim: 0.02, wallTint: '' },              /* L1 暖棕车间 */
-  { top: '#1e2b2c', bot: '#141c1f', grid: 'rgba(165,235,220,.065)', wallDim: 0.02, wallTint: '' },              /* L2 青绿机房 */
-  { top: '#2a202c', bot: '#1a141f', grid: 'rgba(242,195,185,.065)', wallDim: 0.02, wallTint: '' },              /* L3 暖色走廊 */
-  { top: '#1e2c3e', bot: '#141d2c', grid: 'rgba(175,222,255,.08)',  wallDim: 0.17, wallTint: '' },              /* L4 蓝色冷库（压暗亮墙保HUD对比） */
-  { top: '#222434', bot: '#161724', grid: 'rgba(195,208,238,.065)', wallDim: 0.04, wallTint: '' },              /* L5 灰蓝仓库 */
-  { top: '#291e38', bot: '#1a1326', grid: 'rgba(212,165,255,.09)',  wallDim: 0.0,  wallTint: 'rgba(138,92,196,.16)' } /* L6 紫色夜班（补紫光去死黑） */
+  { top: '#31211d', bot: '#1e1414', grid: 'rgba(255,212,150,.075)', wallDim: 0.02, wallTint: 'rgba(255,170,80,.05)',  atmos: 'bakery' },
+  { top: '#242333', bot: '#161522', grid: 'rgba(218,205,245,.07)',  wallDim: 0.04, wallTint: '',                      atmos: 'warehouse' },
+  { top: '#1a2f45', bot: '#111f30', grid: 'rgba(160,224,255,.10)',  wallDim: 0.24, wallTint: 'rgba(80,175,255,.08)',  atmos: 'cold' },
+  { top: '#2d182f', bot: '#1a0e21', grid: 'rgba(255,150,190,.09)',  wallDim: 0.02, wallTint: 'rgba(190,62,120,.10)',  atmos: 'hq' }
 ];
 
 function drawFloorBg(now, bx, by, bw, bh){
   var f = floorRect();
   var img = stageBgImg();
   if (img){
-    var lvIdx = ((Math.max(1, (R.cfg && R.cfg.level) || (typeof SHOP !== 'undefined' && SHOP.level) || 1) - 1) % 6);
-    var pal = STAGE_FLOOR_PAL[lvIdx] || STAGE_FLOOR_PAL[0];
+    var chIdx = currentChapterIdx();
+    var pal = STAGE_FLOOR_PAL[chIdx] || STAGE_FLOOR_PAL[0];
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     var boxW = bw - 2, boxH = bh - 2;
     var iw = img.width || 330, ih = img.height || 168;
     var dh = Math.round(boxW * ih / Math.max(1, iw));
     ctx.drawImage(img, bx + 1, by + 1, boxW, dh);
-    /* L4 亮冷库压暗 / L6 暗夜班补一层紫光 */
     if (pal.wallDim > 0){
-      ctx.fillStyle = 'rgba(14,12,24,' + pal.wallDim + ')';
+      ctx.fillStyle = 'rgba(12,14,26,' + pal.wallDim + ')';
       ctx.fillRect(bx + 1, by + 1, boxW, Math.min(boxH, dh));
     }
     if (pal.wallTint){
       ctx.fillStyle = pal.wallTint;
       ctx.fillRect(bx + 1, by + 1, boxW, Math.min(boxH, dh));
     }
-    /* 墙与地板平滑衔接：用本关地板主色做渐变，不再掉进死黑 */
+    /* 墙与地板平滑衔接：用本章地板主色做渐变 */
     var fadeH = Math.min(Math.round(dh * 0.42), Math.round(boxH * 0.38));
     var seamY = by + 1 + dh;
     var fg = ctx.createLinearGradient(0, seamY - fadeH, 0, seamY);
@@ -3948,8 +3961,28 @@ function drawFloorBg(now, bx, by, bw, bh){
       ctx.fillStyle = flg;
       ctx.fillRect(bx + 1, seamY, boxW, boxH - dh);
     }
+    /* 章节专属动态氛围点缀（低温冷库飘雪 / 烘焙暖火星 / 总部警报脉冲） */
+    if (pal.atmos === 'cold'){
+      ctx.fillStyle = 'rgba(215,245,255,0.55)';
+      for (var sf = 0; sf < 12; sf++){
+        var sfx = bx + 10 + ((sf * 43 + Math.floor(now * 0.015)) % Math.max(20, boxW - 20));
+        var sfy = by + 12 + ((sf * 31 + Math.floor(now * 0.025)) % Math.max(20, boxH - 24));
+        ctx.fillRect(Math.floor(sfx / 2) * 2, Math.floor(sfy / 2) * 2, 2, 2);
+      }
+    } else if (pal.atmos === 'bakery'){
+      ctx.fillStyle = 'rgba(255,218,125,0.42)';
+      for (var bf = 0; bf < 7; bf++){
+        var bfx = bx + 16 + ((bf * 57 + Math.floor(Math.sin(now * 0.002 + bf) * 10)) % Math.max(20, boxW - 32));
+        var bfy = by + boxH - 12 - ((bf * 37 + Math.floor(now * 0.018)) % Math.max(20, boxH - 28));
+        ctx.fillRect(Math.floor(bfx / 2) * 2, Math.floor(bfy / 2) * 2, 2, 2);
+      }
+    } else if (pal.atmos === 'hq'){
+      var hqP = 0.04 + 0.05 * (0.5 + 0.5 * Math.sin(now * 0.005));
+      ctx.fillStyle = 'rgba(255,72,118,' + hqP.toFixed(3) + ')';
+      ctx.fillRect(bx + 1, by + 1, boxW, Math.min(boxH, dh));
+    }
     ctx.restore();
-    /* 地面区透视地砖格线（随关卡色温着色） */
+    /* 地面区透视地砖格线（随章节色温着色） */
     ctx.save();
     ctx.strokeStyle = pal.grid;
     ctx.lineWidth = 1;
@@ -6466,18 +6499,44 @@ function talentLabel(id){
   return def ? def.name : id;
 }
 /* 精英标记：脚下金环 + 头顶一颗小三角冠 */
-/* 引信：脚下红色收缩圈 + 头顶一个小火花点 */
-function drawBlastFuse(x, y, s, fuseAt, now){
-  var left = Math.max(0, fuseAt - now);
-  var k = 1 - left / 1200;                     /* 0 → 1 */
+/* 引信鼠头顶醒目倒计时标牌 + 临爆前脚下红色警报圈 */
+function drawBlastFuse(x, y, s, fuseLeftMs, fuseTotal, now){
+  var left = Math.max(0, fuseLeftMs || 0);
+  var total = Math.max(1000, fuseTotal || 8000);
+  var urgent = left <= 3000;
+  var secTxt = '爆 ' + (left / 1000).toFixed(1) + 's';
   ctx.save();
-  ctx.strokeStyle = 'rgba(255,110,80,' + (0.5 + 0.5 * Math.sin(now / 60)) + ')';
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.ellipse(x, y + 2, s * 0.5 * (1 - k * 0.5), s * 0.18 * (1 - k * 0.5), 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.fillStyle = '#ff8a5c';
-  ctx.fillRect(Math.round(x - 2), Math.round(y - s * 0.95), 4, 4);
+  /* 临近引爆（≤3.5s）脚下出现闪烁红圈 */
+  if (left <= 3500){
+    var k = 1 - left / 3500;
+    var flash = 0.45 + 0.55 * Math.sin(now / (urgent ? 55 : 110));
+    ctx.fillStyle = 'rgba(255,70,48,' + (0.12 + 0.16 * flash).toFixed(2) + ')';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 2, s * (0.48 + k * 0.22), s * (0.17 + k * 0.08), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,110,72,' + flash.toFixed(2) + ')';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+  /* 头顶倒计时像素标牌（位于血条上方，一眼看清还剩几秒爆炸） */
+  var bw = 46, bh = 15;
+  var bx = Math.round(x - bw / 2);
+  var by = Math.max((STAGE2.top || 0) + 2, Math.round(y - s * 0.86 - 24));
+  if (urgent){
+    bx += Math.round(Math.sin(now / 35) * 1.5);
+  }
+  ctx.fillStyle = '#140c18';
+  ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+  ctx.fillStyle = urgent ? ((Math.floor(now / 120) % 2 === 0) ? '#c92a2a' : '#6b1616') : '#3b1e16';
+  ctx.fillRect(bx, by, bw, bh);
+  ctx.strokeStyle = urgent ? '#ffe066' : '#ff9248';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+  /* 底部迷你倒计时进度条 */
+  var pct = Math.max(0, Math.min(1, left / total));
+  ctx.fillStyle = urgent ? '#ffe066' : '#ff8a48';
+  ctx.fillRect(bx + 1, by + bh - 2, Math.round((bw - 2) * pct), 2);
+  txt(secTxt, bx + bw / 2, by + 10.5, 8.5, urgent ? '#fff5cc' : '#ffd8a8', 'center', true);
   ctx.restore();
 }
 
@@ -6846,7 +6905,7 @@ function drawUnitSprite(o, isFoe, now){
   if (isFoe){ if (o.talents && o.talents.length) drawFoeTalentBadges(o, x, by - ((o.boss || o.elite) ? 18 : 6)); }
   else drawTalentBadges(o, x, by - 18);
   drawBuffIcons(o, x, gy + 10, now);
-  if (isFoe && o.fuseAt) drawBlastFuse(x, gy, s, o.fuseAt, now);
+  if (isFoe && !dead && o.type === 'blast' && o.fuseLeftMs > 0) drawBlastFuse(x, gy, s, o.fuseLeftMs, o.fuseTotal, now);
 
   /* 名字：只在"需要辨认"的时候才占地方 —— 32px 精灵挤在一起时，标签比角色还宽。
      做法：名字只写名字（职业已经由配色和武器区分），并按站位交错高度，
