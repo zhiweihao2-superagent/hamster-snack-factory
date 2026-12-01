@@ -7162,7 +7162,9 @@ function drawFoeArt(x, y, s, foe){
 /* ---------- 17. 顶栏接管：精简单行标题栏 + 右上角暂停按钮（防误触重开） ---------- */
 drawHeader = function(){
   var p = L.pad, y = Math.round(L.headerH * 0.66);
-  txt('第 ' + S.level + ' 关 · ' + CHAPTER.name, p, y, Math.round(W * 0.041), C.ink, 'left', true);
+  var lvN = S.level || 1;
+  var code = lvN <= 12 ? (Math.ceil(lvN / 3) + '-' + (((lvN - 1) % 3) + 1)) : ('无尽' + (lvN - 12));
+  txt(code + ' · ' + CHAPTER.name, p, y, Math.round(W * 0.041), C.ink, 'left', true);
 
   /* 右上角单一「暂停」按钮（重开/声音/回首页统一收进暂停菜单） */
   var rw = 46, rh = 24;
