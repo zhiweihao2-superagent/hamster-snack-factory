@@ -9173,21 +9173,63 @@ function drawBlastFx(now){
   R.blastFx = keep;
 }
 
-function drawEliteMark(x, y, s, now){
+/* Boss / 精英脚底光环（画在精灵下方，增强压迫感与辨识度） */
+function drawFoeAura(o, x, y, s, now){
+  if (!o || !o.alive) return;
   ctx.save();
-  ctx.strokeStyle = 'rgba(255,209,102,.85)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.ellipse(x, y + 2, s * 0.42, s * 0.16, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  var pulse = 0.6 + 0.4 * Math.sin(now / 240);
-  ctx.globalAlpha = pulse;
-  ctx.fillStyle = '#ffd166';
-  var cy = y - s * 0.92, w = s * 0.13;
-  ctx.beginPath();
-  ctx.moveTo(x - w, cy + w); ctx.lineTo(x, cy - w); ctx.lineTo(x + w, cy + w);
-  ctx.closePath(); ctx.fill();
+  var pulse = 0.55 + 0.45 * Math.sin(now / (o.boss ? 190 : 240));
+  if (o.boss){
+    ctx.fillStyle = 'rgba(220,48,48,' + (0.18 + 0.14 * pulse).toFixed(2) + ')';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 2, s * 0.48, s * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,88,72,' + (0.62 + 0.34 * pulse).toFixed(2) + ')';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,209,102,' + (0.55 + 0.35 * pulse).toFixed(2) + ')';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 2, s * 0.36, s * 0.11, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (o.elite){
+    ctx.fillStyle = 'rgba(255,209,102,' + (0.14 + 0.12 * pulse).toFixed(2) + ')';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 2, s * 0.45, s * 0.15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,209,102,' + (0.68 + 0.28 * pulse).toFixed(2) + ')';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,244,194,' + (0.45 + 0.35 * pulse).toFixed(2) + ')';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 2, s * 0.33, s * 0.10, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   ctx.restore();
+}
+
+/* Boss / 精英头顶像素角标（画在血条上方） */
+function drawFoeRankTag(o, x, by, now){
+  if (!o || !o.alive || (!o.boss && !o.elite)) return;
+  ctx.save();
+  var isBoss = !!o.boss;
+  var label = isBoss ? (o.elite ? '精英BOSS' : 'BOSS') : '精英';
+  var tw = isBoss ? (o.elite ? 48 : 34) : 26;
+  var th = 12;
+  var tx = Math.round(x - tw / 2);
+  var ty = Math.round(by - th - 3);
+  rr(tx, ty, tw, th, 3);
+  ctx.fillStyle = isBoss ? 'rgba(92,16,24,.94)' : 'rgba(66,44,12,.92)';
+  ctx.fill();
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = isBoss ? '#ff7866' : '#ffd166';
+  ctx.stroke();
+  txt(label, x, ty + 9, 8, isBoss ? '#ffd98a' : '#ffe89c', 'center', true);
+  ctx.restore();
+}
+
+function drawEliteMark(x, y, s, now){
+  /* 兼容保留，主视觉已由 drawFoeAura + drawFoeRankTag 绘制 */
 }
 
 /* 增益图标：护甲蓝 / 攻速琥珀 / 暴击绿，画在血条下方 */
@@ -9295,7 +9337,8 @@ function drawSnackGlyph(cx, cy, size, type){
 
 function drawUnitSprite(o, isFoe, now){
   var gy = unitY(o);                       /* 脚底就在地面上的 (x, y) */
-  var s = STAGE2.sprite * depthScale(gy);  /* 越靠下（越近）越大 */
+  var rankScale = isFoe ? (o.boss ? (o.elite ? 1.42 : 1.36) : (o.elite ? 1.16 : 1)) : 1;
+  var s = STAGE2.sprite * depthScale(gy) * rankScale;  /* 越靠下（越近）越大；Boss/精英体型放大 */
   var knockDX = 0;
   if (o.knockAt && now < o.knockAt){
     var kp = (o.knockAt - now) / 130;           /* 1 → 0 */
@@ -9303,6 +9346,11 @@ function drawUnitSprite(o, isFoe, now){
   }
   var x = unitX(o) + lungeDX(o, isFoe) + knockDX;
   var dead = !o.alive;
+
+  /* 敌方 Boss / 精英脚底光环（先画在地面，被角色踩在脚下） */
+  if (isFoe && !dead && (o.boss || o.elite)){
+    drawFoeAura(o, x, gy, s, now);
+  }
 
   /* 狂热加速脚底金环 / 拖动预览目标脚底光环 */
   if (!isFoe && !dead){
@@ -9350,9 +9398,20 @@ function drawUnitSprite(o, isFoe, now){
     if (fm > 0.01) tintSprite(art, x, gyDraw, s, fm);
   }
   /* 头顶：血条 + 出手/充能条（保持矢量清晰，不做像素化） */
-  var bw = Math.max(24, Math.round(s * 0.72));
-  var bx = x - bw / 2, by = gy - s * 0.86 - 4;
-  bar(bx, by, bw, 4, o.hp / Math.max(1, o.hpMax), isFoe ? '#d96d55' : '#79c98a', 'rgba(0,0,0,.65)');
+  var bw = isFoe && o.boss ? Math.max(46, Math.round(s * 0.78)) : Math.max(24, Math.round(s * 0.72));
+  var bh = isFoe && o.boss ? 6 : (isFoe && o.elite ? 5 : 4);
+  var bx = x - bw / 2, by = Math.max((STAGE2.top || 0) + 16, gy - s * 0.86 - 4);
+  bar(bx, by, bw, bh, o.hp / Math.max(1, o.hpMax),
+      isFoe ? (o.boss ? '#ff4d4d' : (o.elite ? '#ff9f43' : '#d96d55')) : '#79c98a',
+      'rgba(0,0,0,.68)');
+  if (isFoe && (o.boss || o.elite) && !dead){
+    ctx.save();
+    ctx.strokeStyle = o.boss ? 'rgba(255,209,102,.85)' : 'rgba(255,214,102,.65)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(Math.round(bx) - 0.5, Math.round(by) - 0.5, bw + 1, bh + 1);
+    ctx.restore();
+    drawFoeRankTag(o, x, by, now);
+  }
   /* 盾条：画在生命条正上方（蓝，只有 >0 才画） */
   if (!isFoe && (o.shield || 0) > 0.01){
     bar(bx, by - 7, bw, 3, (o.shield || 0) / Math.max(1, o.shieldMax || 1), '#9fc6ff', 'rgba(0,0,0,.65)');
@@ -9401,10 +9460,9 @@ function drawUnitSprite(o, isFoe, now){
       }
     }
   }
-  if (isFoe){ if (o.talents && o.talents.length) drawFoeTalentBadges(o, x, by - 18); }
+  if (isFoe){ if (o.talents && o.talents.length) drawFoeTalentBadges(o, x, by - ((o.boss || o.elite) ? 18 : 6)); }
   else drawTalentBadges(o, x, by - 18);
   drawBuffIcons(o, x, gy + 10, now);
-  if (isFoe && o.elite) drawEliteMark(x, gy, s, now);
   if (isFoe && o.fuseAt) drawBlastFuse(x, gy, s, o.fuseAt, now);
 
   /* 名字：只在"需要辨认"的时候才占地方 —— 32px 精灵挤在一起时，标签比角色还宽。
