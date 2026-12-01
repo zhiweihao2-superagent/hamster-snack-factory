@@ -1402,25 +1402,7 @@ function drawTitle(){
     for (var i = 0; i < 3; i++)
       drawHamster(W / 2 - hs * 1.9 + i * hs * 1.4, cy + Math.round(W * 0.16), hs, i % 3, 0);
   }
-
-  /* 立体像素街机风「开一局」按钮 */
-  var bw = Math.round(W * 0.58), bh = Math.round(Math.min(54, H * 0.07));
-  var bx = W / 2 - bw / 2, by = Math.round(H * 0.67);
-  var bRad = 8, bDepth = 5;
-  rr(bx, by, bw, bh, bRad);
-  ctx.fillStyle = '#9c5f18'; ctx.fill();
-  rr(bx, by, bw, bh - bDepth, bRad);
-  ctx.fillStyle = C.amber; ctx.fill();
-  ctx.save();
-  rr(bx + 2, by + 1, bw - 4, bh - bDepth - 2, bRad - 1);
-  ctx.clip();
-  ctx.fillStyle = 'rgba(255,244,205,.38)';
-  ctx.fillRect(bx, by, bw, 4);
-  ctx.restore();
-  rr(bx, by, bw, bh, bRad);
-  ctx.lineWidth = 1.5; ctx.strokeStyle = '#331b12'; ctx.stroke();
-  txt('开 一 局', bx + bw / 2, by + (bh - bDepth) * 0.68, 20, '#24150e', 'center', true);
-  HIT.start = [bx, by, bw, bh];
+  HIT.start = null;
 }
 
 function draw(){
@@ -1487,7 +1469,7 @@ function onDown(e){
     if (inRect(pt, HIT.ok)){ S.hintOpen = false; drag = null; }
     return;
   }
-  if (S.phase === 'title'){ newRun(Date.now() & 0x7fffffff); drag = null; return; }
+  if (S.phase === 'title'){ if (HIT.start && inRect(pt, HIT.start)) newRun(Date.now() & 0x7fffffff); drag = null; return; }
   if (S.phase === 'pick'){
     for (var i = 0; i < S.cand.length; i++){
       if (inRect(pt, HIT['pick' + i])){ chooseUpgrade(S.cand[i]); drag = null; return; }

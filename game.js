@@ -1684,25 +1684,7 @@ function drawTitle(){
     for (var i = 0; i < 3; i++)
       drawHamster(W / 2 - hs * 1.9 + i * hs * 1.4, cy + Math.round(W * 0.16), hs, i % 3, 0);
   }
-
-  /* 立体像素街机风「开一局」按钮 */
-  var bw = Math.round(W * 0.58), bh = Math.round(Math.min(54, H * 0.07));
-  var bx = W / 2 - bw / 2, by = Math.round(H * 0.67);
-  var bRad = 8, bDepth = 5;
-  rr(bx, by, bw, bh, bRad);
-  ctx.fillStyle = '#9c5f18'; ctx.fill();
-  rr(bx, by, bw, bh - bDepth, bRad);
-  ctx.fillStyle = C.amber; ctx.fill();
-  ctx.save();
-  rr(bx + 2, by + 1, bw - 4, bh - bDepth - 2, bRad - 1);
-  ctx.clip();
-  ctx.fillStyle = 'rgba(255,244,205,.38)';
-  ctx.fillRect(bx, by, bw, 4);
-  ctx.restore();
-  rr(bx, by, bw, bh, bRad);
-  ctx.lineWidth = 1.5; ctx.strokeStyle = '#331b12'; ctx.stroke();
-  txt('开 一 局', bx + bw / 2, by + (bh - bDepth) * 0.68, 20, '#24150e', 'center', true);
-  HIT.start = [bx, by, bw, bh];
+  HIT.start = null;
 }
 
 function draw(){
@@ -1769,7 +1751,7 @@ function onDown(e){
     if (inRect(pt, HIT.ok)){ S.hintOpen = false; drag = null; }
     return;
   }
-  if (S.phase === 'title'){ newRun(Date.now() & 0x7fffffff); drag = null; return; }
+  if (S.phase === 'title'){ if (HIT.start && inRect(pt, HIT.start)) newRun(Date.now() & 0x7fffffff); drag = null; return; }
   if (S.phase === 'pick'){
     for (var i = 0; i < S.cand.length; i++){
       if (inRect(pt, HIT['pick' + i])){ chooseUpgrade(S.cand[i]); drag = null; return; }
@@ -11122,6 +11104,7 @@ function openShop(afterWin){
 }
 
 function startNextLevel(){
+  SHOP.fromTitle = false;
   SHOP.level += SHOP.advance === false ? 0 : 1;
   shopSave();
   // 正常流程里 rng 早就有了；这条只在测试/异常路径下兜底
@@ -11442,7 +11425,11 @@ function drawCodex(){
   ctx.fillStyle = 'rgba(42,34,58,.92)'; ctx.fill();
   ctx.strokeStyle = 'rgba(199,182,255,.5)'; ctx.lineWidth = 1; ctx.stroke();
   txt('返回', tbx - bbw - 8 + bbw / 2, tby + 22, Math.max(10, Math.round(W * 0.027)), C.ink, 'center', true);
-  shopHit(tbx - bbw - 8, tby, bbw, tbh, function(){ SHOP.codex = false; SHOP.codexPage = 0; sfx('tap'); });
+  shopHit(tbx - bbw - 8, tby, bbw, tbh, function(){
+    SHOP.codex = false; SHOP.codexPage = 0;
+    if (SHOP.codexFromTitle){ SHOP.codexFromTitle = false; S.phase = 'title'; }
+    sfx('tap');
+  });
   rr(tbx, tby, tbw, tbh, 12);
   ctx.fillStyle = SHOP.codexPage ? C.amber : 'rgba(232,172,80,.2)'; ctx.fill();
   ctx.strokeStyle = 'rgba(232,172,80,.75)'; ctx.lineWidth = 1; ctx.stroke();
@@ -13667,8 +13654,9 @@ function drawShop(){
   txt(synTxt, cardX + cardW - 9, synY + 17.5, 9, combos.length ? '#dfe8ff' : '#8b80a0', 'right', combos.length > 0);
 
   /* 底部左侧：下一关预告卡（关卡名 + 特殊词条 + 奇遇祝福徽章） */
-  var isRetry = SHOP.advance === false;
-  var nextLv = isRetry ? (SHOP.level || 1) : ((SHOP.level || 1) + 1);
+  var isFromTitle = !!SHOP.fromTitle;
+  var isRetry = SHOP.advance === false && !isFromTitle;
+  var nextLv = (isRetry || isFromTitle) ? (SHOP.level || 1) : ((SHOP.level || 1) + 1);
   var lvList = (RULES.rpg && RULES.rpg.levels) || [];
   var isEndless = nextLv > lvList.length;
   var lvDef = lvList[(nextLv - 1) % Math.max(1, lvList.length)] || {};
@@ -13680,7 +13668,8 @@ function drawShop(){
   rr(cardX, by, infoW, btnH, 10);
   ctx.fillStyle = 'rgba(34,27,48,.92)'; ctx.fill();
   ctx.lineWidth = 1; ctx.strokeStyle = SHOP.nextBuff ? 'rgba(255,212,102,.65)' : 'rgba(199,182,255,.28)'; ctx.stroke();
-  txt((isRetry ? '重打 · 第' : '预告 · 第') + nextLv + '关 ' + lvName, cardX + 10, by + 18, 9.5, '#ffd98a', 'left', true);
+  var preTag = isFromTitle ? '准备 · 第' : (isRetry ? '重打 · 第' : '预告 · 第');
+  txt(preTag + nextLv + '关 ' + lvName, cardX + 10, by + 18, 9.5, '#ffd98a', 'left', true);
   if (SHOP.nextBuff){
     var bTxt = SHOP.nextBuff === 'overclock' ? '⚡超频+40金' : '🛡开局满盾';
     var bCol = SHOP.nextBuff === 'overclock' ? '#ff944d' : '#7de0ff';
@@ -13690,11 +13679,11 @@ function drawShop(){
     txt(lvBrief, cardX + 10, by + 35, 9, '#b5acc9', 'left');
   }
 
-  /* 底部右侧主按钮「下一关」 */
+  /* 底部右侧主按钮「出战 / 下一关 / 重打」 */
   var nx = cardX + cardW - nextW;
   pxBtn(nx, by, nextW, btnH, isRetry ? C.panel2 : C.amber, isRetry ? '#1b1426' : '#9c5f18',
         isRetry ? C.amber : '#331b12', true);
-  txt(isRetry ? '重打 ▶' : '下一关 ▶', nx + nextW / 2, by + (btnH - 4) * 0.66,
+  txt(isFromTitle ? '出 战 ▶' : (isRetry ? '重打 ▶' : '下一关 ▶'), nx + nextW / 2, by + (btnH - 4) * 0.66,
       Math.round(W * 0.037), isRetry ? C.amber : '#24150e', 'center', true);
   shopHit(nx, by, nextW, btnH, function(){ sfx('pick'); startNextLevel(); });
 }
@@ -14403,9 +14392,9 @@ function rebuildUnitsIfShop(){
   applyPassives();
 }
 
-/* ---------- 10. 商店输入（捕获阶段，先于棋盘） ---------- */
+/* ---------- 10. 商店与封面输入（捕获阶段，先于棋盘） ---------- */
 canvas.addEventListener('pointerdown', function(e){
-  if (S.phase !== 'shop') return;
+  if (S.phase !== 'shop' && S.phase !== 'title') return;
   try {
     var rect = canvas.getBoundingClientRect();
     var pt = [e.clientX - rect.left, e.clientY - rect.top - SAFE_TOP];
@@ -14593,8 +14582,73 @@ function titleBgPattern(){
   return null;
 }
 
+function hasSavedRun(){
+  return !!(SHOP.level > 1 || SHOP.best > 1 || SHOP.coins > 0 ||
+            (SHOP.rats && SHOP.rats.length > 2) ||
+            (SHOP.box && SHOP.box.length > 0) ||
+            (SHOP.shard | 0) > 0);
+}
+
+function enterPrepFromTitle(){
+  SHOP.advance = false;
+  SHOP.fromTitle = true;
+  SHOP.mainTab = 'team';
+  SHOP.page = '';
+  SHOP.codex = false;
+  SHOP.codexFromTitle = false;
+  SHOP.event = null;
+  SHOP.refreshLeft = SHOP.refreshLeft || 3;
+  if (!SHOP.offers || !SHOP.offers.length) rollOffers();
+  SHOP.sel = Math.max(0, Math.min(SHOP.sel | 0, (SHOP.rats || []).length - 1));
+  S.phase = 'shop';
+  sfx('pick');
+}
+
+function resetSaveAndStart(){
+  try { localStorage.removeItem(SHOP_KEY); localStorage.removeItem(SHOP_KEY_V1); } catch (e) {}
+  SHOP.coins = 0; SHOP.level = 1; SHOP.best = 1;
+  SHOP.shard = 0; SHOP.gachaPity = 0; SHOP.tier2Pity = 0;
+  SHOP.rats = [
+    { line: 'tank', tier: 2, mod: '', talents: [{ id: 'tank', lv: 1 }], skills: [] },
+    { line: 'shot', tier: 2, mod: '', talents: [{ id: 'shot', lv: 1 }], skills: [] }
+  ];
+  SHOP.squad = [0, 1, -1, -1, -1];
+  SHOP.box = []; SHOP.gears = {}; SHOP.books = {};
+  SHOP.nextBuff = null; SHOP.event = null;
+  SHOP.fromTitle = false; SHOP.resetConfirm = false;
+  SHOP.sel = 0;
+  shopSave();
+  sfx('pick');
+  newRun(Date.now() & 0x7fffffff);
+}
+
+function drawTitleResetModal(){
+  HITS = [];
+  ctx.save();
+  ctx.fillStyle = 'rgba(10,7,18,0.78)';
+  ctx.fillRect(0, 0, W, H);
+  var mw = Math.min(316, W - 36), mh = 188;
+  var mx = Math.round((W - mw) / 2), my = Math.round((H - mh) / 2);
+  pxPanel(mx, my, mw, mh, '#241c35', '#ff7a59', 1.8);
+  txt('重新开档？', mx + mw / 2, my + 34, 15, '#ffe6a8', 'center', true);
+  txt('将清空当前关卡、金币与所有仓鼠，', mx + mw / 2, my + 68, 10.5, '#e4dcf2', 'center', false);
+  txt('从第 1 关重新开始冒险。', mx + mw / 2, my + 88, 10.5, '#e4dcf2', 'center', false);
+
+  var gap = 12, bw = Math.floor((mw - 32 - gap) / 2), bh = 40;
+  var by = my + mh - bh - 16;
+  pxBtn(mx + 16, by, bw, bh, '#392d52', '#1b1429', 'rgba(199,182,255,0.55)', true);
+  txt('再想想', mx + 16 + bw / 2, by + 23, 12, '#efeaff', 'center', true);
+  shopHit(mx + 16, by, bw, bh, function(){ SHOP.resetConfirm = false; sfx('tap'); });
+
+  pxBtn(mx + 16 + bw + gap, by, bw, bh, '#d95b43', '#7d281a', '#ffad96', true);
+  txt('确认重开', mx + 16 + bw + gap + bw / 2, by + 23, 12, '#fff5ee', 'center', true);
+  shopHit(mx + 16 + bw + gap, by, bw, bh, function(){ resetSaveAndStart(); });
+  ctx.restore();
+}
+
 var _shopDrawTitle = drawTitle;
 drawTitle = function(){
+  HITS = [];
   /* 先把工厂地板铺成底色；没有背景图就照旧用纯色 */
   var _bgSave = C.bg;
   var _pat = titleBgPattern();
@@ -14602,7 +14656,7 @@ drawTitle = function(){
   _shopDrawTitle.apply(null, arguments);
   C.bg = _bgSave;
 
-  /* 轻暗角：只微压四角，不压暗主插画和开局按钮 */
+  /* 轻暗角：只微压四角，不压暗主插画和按钮 */
   try {
     var g = ctx.createRadialGradient(W / 2, H * 0.38, W * 0.36, W / 2, H * 0.38, W * 1.02);
     g.addColorStop(0, 'rgba(16,12,24,0)');
@@ -14613,30 +14667,58 @@ drawTitle = function(){
   /* 有标题插画时，插画里就是五只仓鼠，不再叠一排队伍卡 */
   var hasTitleArt = (typeof artFromMap === "function") && !!artFromMap(unitArtMap(), ["title-art"]);
   if (!hasTitleArt) drawTeamStrip();
-  var bh = Math.round(Math.min(54, H * 0.07));
-  var btnBot = Math.round(H * 0.67) + bh;
 
-  /* 3 个像素特色小标签：12 关四章 · 手势合击 · 抽卡评级 */
-  var tags = ['12 关四章', '手势合击', '抽卡评级'];
-  var tGap = 8, tW = 84, tH = 22;
-  var tTotal = tags.length * tW + (tags.length - 1) * tGap;
-  var tx0 = Math.round((W - tTotal) / 2), ty0 = btnBot + 16;
-  for (var ti = 0; ti < tags.length; ti++){
-    var txx = tx0 + ti * (tW + tGap);
-    pxPanel(txx, ty0, tW, tH, 'rgba(30,23,46,.88)', 'rgba(199,182,255,.32)', 1);
-    txt(tags[ti], txx + tW / 2, ty0 + 14.5, 10, '#dfd4ff', 'center', true);
+  var saved = hasSavedRun();
+  var bw = Math.min(256, Math.round(W * 0.66));
+  var bh = 52;
+  var bx = Math.round((W - bw) / 2);
+  var by = Math.round(H * 0.67);
+
+  /* 主按钮：有存档 → 「继续闯关 · 第X关」（先进入备战页）；无存档 → 「开始游戏」（直接进第1关） */
+  pxBtn(bx, by, bw, bh, C.amber, '#9c5f18', '#331b12', true);
+  if (saved){
+    txt('继续闯关 · 第 ' + (SHOP.level || 1) + ' 关', bx + bw / 2, by + 30, 16, '#24150e', 'center', true);
+    shopHit(bx, by, bw, bh, function(){ enterPrepFromTitle(); });
+  } else {
+    txt('开 始 游 戏', bx + bw / 2, by + 31, 18, '#24150e', 'center', true);
+    shopHit(bx, by, bw, bh, function(){ sfx('pick'); newRun(Date.now() & 0x7fffffff); });
   }
 
-  /* 进度条：最高关卡 + 金币 */
-  var y = ty0 + tH + 26;
-  var fs = 12;
-  var pillW = Math.min(W - L.pad * 2, 268), pillH = 30;
-  pxPanel(Math.round((W - pillW) / 2), y - 20, pillW, pillH, 'rgba(34,27,48,.90)', 'rgba(255,212,102,.38)', 1);
-  txt('最高第 ' + SHOP.best + ' 关  ·  金币 ' + SHOP.coins, W / 2, y - 1, fs, '#ffe6a8', 'center', true);
+  /* 次级功能按钮行 */
+  var sy = by + bh + 12, sh = 40;
+  if (saved){
+    var gap = 10, sw = Math.floor((bw - gap) / 2);
+    /* 左：仓鼠图鉴 */
+    pxBtn(bx, sy, sw, sh, '#3a2e56', '#1c152b', 'rgba(199,182,255,.52)', true);
+    txt('仓鼠图鉴', bx + sw / 2, sy + 23, 12.5, '#eee6ff', 'center', true);
+    shopHit(bx, sy, sw, sh, function(){
+      SHOP.codex = true; SHOP.codexPage = 0; SHOP.codexFromTitle = true;
+      S.phase = 'shop'; sfx('tap');
+    });
+    /* 右：重新开档（带二次确认） */
+    var rx = bx + sw + gap;
+    pxBtn(rx, sy, sw, sh, '#2d2342', '#171124', 'rgba(255,154,126,.38)', true);
+    txt('重新开档', rx + sw / 2, sy + 23, 12.5, '#e8c4be', 'center', true);
+    shopHit(rx, sy, sw, sh, function(){ SHOP.resetConfirm = true; sfx('tap'); });
+  } else {
+    /* 无存档时只居中放一个「仓鼠图鉴」 */
+    var cw = Math.round(bw * 0.58), cx = Math.round((W - cw) / 2);
+    pxBtn(cx, sy, cw, sh, '#3a2e56', '#1c152b', 'rgba(199,182,255,.52)', true);
+    txt('仓鼠图鉴', cx + cw / 2, sy + 23, 12.5, '#eee6ff', 'center', true);
+    shopHit(cx, sy, cw, sh, function(){
+      SHOP.codex = true; SHOP.codexPage = 0; SHOP.codexFromTitle = true;
+      S.phase = 'shop'; sfx('tap');
+    });
+  }
+
+  /* 底部简洁存档提示（有存档时展示最高关与金币） */
+  if (saved){
+    txt('最高第 ' + SHOP.best + ' 关  ·  金币 ' + SHOP.coins, W / 2, sy + sh + 26, 11, '#b5acc9', 'center', true);
+  }
   if (window.BUILD_TAG){
     txt(window.BUILD_TAG, W - 14, H - 14, Math.max(9, Math.round(W * 0.023)), '#7d7396', 'right');
   }
-
+  if (SHOP.resetConfirm) drawTitleResetModal();
 };
 
 /* 调参/测试口 */
