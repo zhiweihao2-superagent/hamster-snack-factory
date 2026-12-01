@@ -4629,6 +4629,20 @@ drawTitle = function(){
     ctx.restore();
   }
 
+  function coverBtnTxt(str, x, y, w, h, size, color){
+    var d = 5;
+    var fam = (typeof PIXEL_FONT_OK !== 'undefined' && PIXEL_FONT_OK && typeof PIXEL_FAMILY !== 'undefined')
+      ? (PIXEL_FAMILY + ',-apple-system,"PingFang SC","Microsoft YaHei",sans-serif')
+      : '-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.save();
+    ctx.font = '700 ' + Math.round(size) + 'px ' + fam;
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(str, Math.round(x + w / 2), Math.round(y + (h - d) / 2 + 1));
+    ctx.restore();
+  }
+
   var saved = hasSavedRun();
   var bw = Math.min(268, Math.round(W * 0.69));
   var bh = 56;
@@ -4638,10 +4652,10 @@ drawTitle = function(){
   /* 主按钮：有存档 → 「继续闯关 · 第X关」（先进入备战页）；无存档 → 「开始游戏」（直接进第1关） */
   drawCoverBtn(bx, by, bw, bh, 'primary');
   if (saved){
-    txt('▶  继续闯关 · 第 ' + (SHOP.level || 1) + ' 关', bx + bw / 2, by + 32, 16, '#2b1508', 'center', true);
+    coverBtnTxt('继续闯关 · 第 ' + (SHOP.level || 1) + ' 关', bx, by, bw, bh, 16, '#2b1508');
     shopHit(bx, by, bw, bh, function(){ enterPrepFromTitle(); });
   } else {
-    txt('▶  开 始 游 戏', bx + bw / 2, by + 33, 18, '#2b1508', 'center', true);
+    coverBtnTxt('开 始 游 戏', bx, by, bw, bh, 18, '#2b1508');
     shopHit(bx, by, bw, bh, function(){ sfx('pick'); newRun(Date.now() & 0x7fffffff); });
   }
 
@@ -4651,7 +4665,7 @@ drawTitle = function(){
     var gap = 10, sw = Math.floor((bw - gap) / 2);
     /* 左：仓鼠图鉴 */
     drawCoverBtn(bx, sy, sw, sh, 'secondary');
-    txt('📖 仓鼠图鉴', bx + sw / 2, sy + 24.5, 13, '#f3ecff', 'center', true);
+    coverBtnTxt('仓鼠图鉴', bx, sy, sw, sh, 13, '#f3ecff');
     shopHit(bx, sy, sw, sh, function(){
       SHOP.codex = true; SHOP.codexPage = 0; SHOP.codexFromTitle = true;
       S.phase = 'shop'; sfx('tap');
@@ -4659,12 +4673,12 @@ drawTitle = function(){
     /* 右：重新开档（带二次确认） */
     var rx = bx + sw + gap;
     drawCoverBtn(rx, sy, sw, sh, 'danger');
-    txt('↺ 重新开档', rx + sw / 2, sy + 24.5, 13, '#ffd2c9', 'center', true);
+    coverBtnTxt('重新开档', rx, sy, sw, sh, 13, '#ffd2c9');
     shopHit(rx, sy, sw, sh, function(){ SHOP.resetConfirm = true; sfx('tap'); });
   } else {
     /* 无存档时等宽居中「仓鼠图鉴」，与上方主按钮左右齐边 */
     drawCoverBtn(bx, sy, bw, sh, 'secondary');
-    txt('📖  仓 鼠 图 鉴', bx + bw / 2, sy + 24.5, 13.5, '#f3ecff', 'center', true);
+    coverBtnTxt('仓 鼠 图 鉴', bx, sy, bw, sh, 14, '#f3ecff');
     shopHit(bx, sy, bw, sh, function(){
       SHOP.codex = true; SHOP.codexPage = 0; SHOP.codexFromTitle = true;
       S.phase = 'shop'; sfx('tap');
