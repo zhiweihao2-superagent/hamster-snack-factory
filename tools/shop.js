@@ -827,8 +827,10 @@ function rollOffers(){
   else pool = cand;
   var g = pool[Math.floor(Math.random() * pool.length)];
 
-  /* 五件：两张证（一张推荐、一张随机）+ 小碎片包 + 大碎片包 + 仓鼠 */
+  /* 五件：两张证（一张推荐、一张随机）+ 小碎片包 + 技能书 + 仓鼠 */
   var g2 = cand[Math.floor(Math.random() * cand.length)] || g;
+  var isTut1 = (SHOP.level === 1 && SHOP.advance !== false && SHOP.tutDone && !SHOP.tutDone.step1);
+  var isTut2 = (SHOP.level === 2 && SHOP.advance !== false && SHOP.tutDone && !SHOP.tutDone.step2);
   SHOP.offers = [
     { kind: 'gear', line: g.line, tier: g.tier, price: g.price, sold: false },
     { kind: 'gear', line: g2.line, tier: g2.tier, price: g2.price, sold: false },
@@ -837,11 +839,16 @@ function rollOffers(){
       var pr = (RULES && RULES.skillBooks) || {};
       var lines = Object.keys(pr);
       var ln = lines[Math.floor(Math.random() * lines.length)] || 'blade';
+      /* 第2课新手引导：确保技能书匹配当前选中的仓鼠职业且价格亲民 */
+      if (isTut2 && rat && rat.line && pr[rat.line] && pr[rat.line].length){
+        ln = rat.line;
+      }
       var pool = pr[ln] || ['chongya'];
       var sid = pool[Math.floor(Math.random() * pool.length)];
-      return { kind: 'book', line: ln, skill: sid, price: (RULES.bookPrice | 0) || 45, sold: false };
+      var bp = isTut2 ? 20 : ((RULES.bookPrice | 0) || 45);
+      return { kind: 'book', line: ln, skill: sid, price: bp, sold: false };
     })(),
-    { kind: 'rat', price: 35, sold: false }
+    { kind: 'rat', price: isTut1 ? 20 : 35, sold: false }
   ];
 }
 
@@ -1260,12 +1267,85 @@ function activeShopTut(){
   return null;
 }
 
+var TUT_TARGET = null;
+function setTutTarget(x, y, w, h, label){
+  if (!TUT_TARGET) TUT_TARGET = { x: x, y: y, w: w, h: h, label: label || '点这里' };
+}
+
 function drawTutPulse(x, y, w, h){
-  var pulse = 0.52 + 0.48 * Math.sin(performance.now() * 0.008);
+  var pulse = 0.55 + 0.45 * Math.sin(performance.now() * 0.009);
   ctx.save();
   ctx.strokeStyle = 'rgba(255,214,102,' + pulse.toFixed(2) + ')';
   ctx.lineWidth = 2.5;
   ctx.strokeRect(Math.round(x) - 2, Math.round(y) - 2, Math.round(w) + 4, Math.round(h) + 4);
+  ctx.restore();
+}
+
+function drawTutSpotlight(tg){
+  if (!tg) return;
+  var t = performance.now();
+  var pulse = 0.65 + 0.35 * Math.sin(t * 0.009);
+  var bob = Math.round(Math.sin(t * 0.0095) * 4);
+  var pad0 = 4;
+  var rx = Math.max(0, Math.round(tg.x) - pad0);
+  var ry = Math.max(0, Math.round(tg.y) - pad0);
+  var rw = Math.min(W - rx, Math.round(tg.w) + pad0 * 2);
+  var rh = Math.min(H - ry, Math.round(tg.h) + pad0 * 2);
+
+  ctx.save();
+  /* 四边半透明压暗，让目标按钮以 100% 亮度跳出来（不拦截点击，随时可点跳过） */
+  ctx.fillStyle = 'rgba(8,5,16,0.46)';
+  ctx.fillRect(0, 0, W, ry);
+  ctx.fillRect(0, ry + rh, W, Math.max(0, H - (ry + rh)));
+  ctx.fillRect(0, ry, rx, rh);
+  ctx.fillRect(rx + rw, ry, Math.max(0, W - (rx + rw)), rh);
+
+  /* 外层呼吸金光 + 内层清晰像素金框 */
+  ctx.strokeStyle = 'rgba(255,214,102,' + (pulse * 0.55).toFixed(2) + ')';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(rx - 2, ry - 2, rw + 4, rh + 4);
+  ctx.strokeStyle = '#ffd166';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(rx, ry, rw, rh);
+
+  /* 四角白色像素高光角标 */
+  var cl = 8;
+  ctx.fillStyle = '#fff5cc';
+  ctx.fillRect(rx - 2, ry - 2, cl, 2); ctx.fillRect(rx - 2, ry - 2, 2, cl);
+  ctx.fillRect(rx + rw - cl + 2, ry - 2, cl, 2); ctx.fillRect(rx + rw, ry - 2, 2, cl);
+  ctx.fillRect(rx - 2, ry + rh, cl, 2); ctx.fillRect(rx - 2, ry + rh - cl + 2, 2, cl);
+  ctx.fillRect(rx + rw - cl + 2, ry + rh, cl, 2); ctx.fillRect(rx + rw, ry + rh - cl + 2, 2, cl);
+
+  /* 弹跳金色指引气泡（空间不够时自动翻到目标下方） */
+  var label = tg.label || '点这里';
+  var pillH = 24;
+  var pillW = Math.max(76, Math.min(148, label.length * 12 + 24));
+  var putBelow = ry < 78;
+  var cx = Math.max(L.pad + pillW / 2, Math.min(W - L.pad - pillW / 2, rx + rw / 2));
+  var px = Math.round(cx - pillW / 2);
+  var py = putBelow ? (ry + rh + 10 + bob) : (ry - pillH - 10 + bob);
+  var ax = Math.max(px + 10, Math.min(px + pillW - 10, Math.round(rx + rw / 2)));
+
+  /* 气泡投影 + 金色像素胶囊 */
+  ctx.fillStyle = 'rgba(12,7,22,0.85)';
+  ctx.fillRect(px + 2, py + 3, pillW, pillH);
+  pxPanel(px, py, pillW, pillH, '#ffd166', '#331b12', 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.fillRect(px + 3, py + 2, pillW - 6, 2);
+
+  /* 指向目标的小三角 */
+  ctx.fillStyle = '#ffd166';
+  ctx.beginPath();
+  if (putBelow){
+    ctx.moveTo(ax, py - 7); ctx.lineTo(ax - 6, py + 1); ctx.lineTo(ax + 6, py + 1);
+  } else {
+    ctx.moveTo(ax, py + pillH + 7); ctx.lineTo(ax - 6, py + pillH - 1); ctx.lineTo(ax + 6, py + pillH - 1);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#331b12'; ctx.lineWidth = 1.5; ctx.stroke();
+
+  txt(label, px + pillW / 2, py + 16, 10.5, '#24150e', 'center', true);
   ctx.restore();
 }
 
@@ -1276,6 +1356,9 @@ function drawShopTutBar(){
   var tut = activeShopTut();
   var unlock = SHOP.unlockMsg;
   if (!tut && !unlock) return;
+
+  /* 先画聚光灯+弹跳箭头，再把底部教学条画在最上层 */
+  if (tut && TUT_TARGET) drawTutSpotlight(TUT_TARGET);
 
   var pad = L.pad;
   var bw = W - pad * 2;
@@ -1288,9 +1371,9 @@ function drawShopTutBar(){
     : (H - barH - 96);
 
   ctx.save();
-  pxPanel(pad, barY, bw, barH, 'rgba(28,20,46,.95)', '#ffd166', 1.6);
+  pxPanel(pad, barY, bw, barH, 'rgba(28,20,46,.96)', '#ffd166', 1.8);
   /* 顶部像素金色装饰细线 */
-  ctx.fillStyle = 'rgba(255,214,102,.28)';
+  ctx.fillStyle = 'rgba(255,214,102,.32)';
   ctx.fillRect(pad + 3, barY + 2, bw - 6, 2);
 
   if (tut){
@@ -1324,6 +1407,7 @@ function drawShopTutBar(){
 
 draw = function(){
   if (S.phase !== 'shop'){ _shopDraw(); return; }
+  TUT_TARGET = null;
   var where = SHOP.codex ? "codex"
     : (SHOP.page === 'gacha' ? 'gacha'
     : (SHOP.page === 'fuse' ? 'fuse'
@@ -2194,6 +2278,10 @@ function drawRatDetail(){
         enabled ? "#24150e" : "#8f86a6", "center", true);
     shopHit(bx, byy, bw, bh, onTap);
   }
+  var _tutDetUp = activeShopTut();
+  if (_tutDetUp && _tutDetUp.key === 'step1' && !onSquad && squadOnCount() < fieldCap()){
+    setTutTarget(pad, byy, bw, bh, '点这里上场');
+  }
   act(0, onSquad ? "下场" : "上场", true, onSquad ? "rgba(232,172,80,.88)" : C.amber, '#9c5f18', '#331b12', function(){
     if (onSquad){
       var kk = SHOP.squad.indexOf(idx);
@@ -2937,6 +3025,8 @@ function drawBagPage(){
       if (!canUse){ ctx.lineWidth = 1; ctx.strokeStyle = "#3c3352"; ctx.stroke(); }
       txt(canUse ? "用给选中" : whyG, bx + bw / 2, rowY + 25, Math.max(9, Math.round(W * 0.024)),
           canUse ? "#241d2e" : "#9d93b5", "center", true);
+      var _tutBg1 = activeShopTut();
+      if (_tutBg1 && _tutBg1.key === 'step2' && canUse) setTutTarget(bx, rowY + 8, bw, 26, '点这里使用');
       (function(key2, ok){
         shopHit(bx, rowY + 8, bw, 26, function(){
           if (!ok){ sfx("invalid"); return; }
@@ -2979,6 +3069,8 @@ function drawBagPage(){
       if (!canLearn){ ctx.lineWidth = 1; ctx.strokeStyle = "#3c3352"; ctx.stroke(); }
       txt(own ? "已学会" : (canLearn ? "学习" : "职业不符"), bx2 + bw2 / 2, rowY2 + 25,
           Math.max(9, Math.round(W * 0.024)), canLearn ? "#241d2e" : "#9d93b5", "center", true);
+      var _tutBg2 = activeShopTut();
+      if (_tutBg2 && _tutBg2.key === 'step2' && canLearn) setTutTarget(bx2, rowY2 + 8, bw2, 26, '点这里学习');
       (function(sid2, ok){
         shopHit(bx2, rowY2 + 8, bw2, 26, function(){
           if (!ok){ sfx("invalid"); return; }
@@ -3301,6 +3393,11 @@ function drawFuse(){
     var ref = { src: item.src, idx: item.idx };
     var cx = pad + (i % 3) * (cw + 6), cy = gridY + Math.floor(i / 3) * (chh + 6);
     var isMain = fuseSameRef(FUSE.main, ref), isSub = fuseSameRef(FUSE.sub, ref);
+    var _tutF1 = activeShopTut();
+    if (_tutF1 && _tutF1.key === 'step3'){
+      if (!maResolved && i === 0) setTutTarget(cx, cy, cw, chh, '先选主仓鼠');
+      else if (maResolved && !sbResolved && !isMain) setTutTarget(cx, cy, cw, chh, '再选副仓鼠');
+    }
     rr(cx, cy, cw, chh, 10);
     ctx.fillStyle = isMain ? 'rgba(64,48,28,.92)' : (isSub ? 'rgba(34,46,68,.92)' : 'rgba(34,27,48,.88)');
     ctx.fill();
@@ -3459,6 +3556,10 @@ function drawFuse(){
     ctx.fillStyle = ok ? C.amber : '#241d2e'; ctx.fill();
     txt('组装（' + pv.cost + ' 金币）', bx2 + bw2 / 2, by2 + 27,
         Math.max(11, Math.round(W * 0.034)), ok ? '#241d2e' : '#7d7396', 'center', true);
+    var _tutF2 = activeShopTut();
+    if (_tutF2 && _tutF2.key === 'step3' && ok){
+      setTutTarget(bx2, by2, bw2, bh2, '点这里确认组装');
+    }
     shopHit(bx2, by2, bw2, bh2, function(){
       FUSE.confirm = { main: FUSE.main, sub: FUSE.sub, t0: performance.now() };
       sfx('tap');
@@ -3618,10 +3719,15 @@ function drawShop(){
         active ? '#24150e' : '#dfd4ff', 'center', true);
     var wantPulse = _tutNav && (
       (_tutNav.pulse === 'shop' && it.key === 'shop' && !active) ||
-      (_tutNav.pulse === 'team' && it.key === 'team' && !active) ||
+      ((_tutNav.pulse === 'team' || _tutNav.pulse === 'detail') && it.key === 'team' && !active) ||
       (_tutNav.pulse === 'fuse' && it.page === 'fuse')
     );
-    if (wantPulse) drawTutPulse(bxx, barY, barW, barH2);
+    if (wantPulse){
+      var navTip = it.key === 'shop' ? '点这里进商店'
+                 : (it.page === 'fuse' ? '点这里去组装'
+                 : (_tutNav.key === 'step1' ? '回队伍派上场' : '回队伍用道具'));
+      setTutTarget(bxx, barY, barW, barH2, navTip);
+    }
     (function(item){
       shopHit(bxx, barY, barW, barH2, function(){
         if (item.kind === 'tab'){
@@ -3658,6 +3764,9 @@ function drawShop(){
     ctx.stroke();
     txt(pill.label, sx2 + pw2 / 2, subY + 15.5, 9.5,
         pill.active ? '#ffd98a' : (pill.hot ? '#efeaff' : '#a89ec0'), 'center', true);
+    if (sp === 2 && _tutNav && _tutNav.key === 'step2' && hasAnyItemInBag()){
+      setTutTarget(sx2, subY, pw2, subH, '点开背包使用');
+    }
     if (pill.onClick){
       shopHit(sx2, subY, pw2, subH, pill.onClick);
     }
@@ -3899,6 +4008,14 @@ function drawOfferCard(x, y, w, h, o, idx){
         o.sold ? "#7d7396" : (affordable ? '#ffd166' : C.bad), "right", true);
   }
 
+  var _tutO = activeShopTut();
+  if (_tutO && !o.sold && affordable){
+    if (_tutO.key === 'step1' && SHOP.rats.length < 3 && o.kind === 'rat'){
+      setTutTarget(x, y, w, h, '点这里买新仓鼠');
+    } else if (_tutO.key === 'step2' && !hasAnyItemInBag() && (o.kind === 'book' || o.kind === 'gear')){
+      setTutTarget(x, y, w, h, o.kind === 'book' ? '点这里买技能书' : '点这里买转职证');
+    }
+  }
   if (!o.sold) shopHit(x, y, w, h, function(){ buyOffer(idx); });
 }
 
@@ -4094,6 +4211,10 @@ function drawRatCard(x, y, w, h, idx){
   var onSquad = SHOP.squad.indexOf(idx) >= 0;
   var selected = SHOP.sel === idx;
   var gr = ratGrade(rat);
+  var _tutC = activeShopTut();
+  if (_tutC && _tutC.key === 'step1' && !onSquad && SHOP.rats.length >= 3 && squadOnCount() < fieldCap()){
+    setTutTarget(x, y, w, h, selected ? '再点一次上场' : '点选这只新鼠');
+  }
   pxPanel(x, y, w, h,
           selected ? "rgba(56,42,30,.94)" : "rgba(32,25,46,.92)",
           selected ? '#ffd166' : (gr.tier >= 2 ? gr.border : (onSquad ? "rgba(121,201,138,.62)" : 'rgba(255,255,255,.14)')),
@@ -4375,10 +4496,16 @@ function buyOffer(idx){
   } else if (o.kind === 'shard'){
     addShard(o.amount || 2);
   } else {
-    /* 买到的仓鼠一样先进仓鼠盒，由玩家自己决定要不要进队 */
+    /* 仓鼠栏有空位时直接进队伍（并标 NEW），满员再进仓鼠盒 */
     var newRat = { line: "none", tier: 1, mod: "", talents: [] };
-    if (boxAdd(newRat) < 0){ sfx("invalid"); return; }
-    pushLog("新仓鼠已放入仓鼠盒");
+    if (SHOP.rats.length < rosterCap()){
+      SHOP.rats.push(newRat);
+      markFresh(SHOP.rats.length - 1);
+      pushLog("新仓鼠已加入仓鼠栏");
+    } else {
+      if (boxAdd(newRat) < 0){ sfx("invalid"); return; }
+      pushLog("仓鼠栏已满，新仓鼠已放入仓鼠盒");
+    }
   }
   SHOP.coins -= o.price;
   o.sold = true;
