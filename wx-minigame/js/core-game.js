@@ -5162,7 +5162,8 @@ function separateUnits(f){
   groups.push(foes);
 
   var factor = (RULES && typeof RULES.minSep === 'number') ? RULES.minSep : 0.82;
-  var minSep = STAGE2.sprite * Math.max(0.5, Math.min(0.95, factor));
+  var baseSep = STAGE2.sprite * Math.max(0.5, Math.min(0.95, factor));
+  var floorH = Math.max(40, f.bottom - f.top - 10);
   var guard = Math.round(STAGE2.sprite * 0.45);
   var minX = f.left + guard, maxX = f.right - guard;
 
@@ -5170,21 +5171,28 @@ function separateUnits(f){
   for (var gi = 0; gi < groups.length; gi++){
   var all = groups[gi];
   if (all.length < 2) continue;
-  for (var iter = 0; iter < 5; iter++){
+  /* 防止同侧人数多时最小间距大于地面高度，导致与边界反复互推抖动 */
+  var minSep = Math.min(baseSep, Math.max(26, floorH / Math.max(1.4, all.length * 0.65)));
+  for (var iter = 0; iter < 3; iter++){
     var moved = false;
     for (i = 0; i < all.length; i++){
       for (j = i + 1; j < all.length; j++){
         var a = all[i], b = all[j];
         var dx = (b.x - a.x), dy = (b.y - a.y);
         var d = Math.sqrt(dx * dx + dy * dy);
-        if (d >= minSep) continue;
-        if (d < 0.001){ dx = (Math.random() - 0.5); dy = (Math.random() - 0.5); d = Math.sqrt(dx * dx + dy * dy) || 1; }
-        var push = (minSep - d) * 0.5;
+        /* 留出 1.5px 死区滞回，避免与 walkTick 贴近目标时每帧来回震荡 */
+        if (d >= minSep - 1.5) continue;
+        if (d < 0.001){
+          dx = ((a.slot || i) < (b.slot || j)) ? -0.4 : 0.4;
+          dy = ((a.slot || i) < (b.slot || j)) ? -1 : 1;
+          d = Math.sqrt(dx * dx + dy * dy) || 1;
+        }
+        var push = (minSep - d) * 0.35;
         var ux = dx / d, uy = dy / d;
         a.x = clamp(a.x - ux * push, minX, maxX);
-        a.y = clamp(a.y - uy * push, f.top + 6, f.bottom - 2);
+        a.y = clamp(a.y - uy * push, f.top + 6, f.bottom - 4);
         b.x = clamp(b.x + ux * push, minX, maxX);
-        b.y = clamp(b.y + uy * push, f.top + 6, f.bottom - 2);
+        b.y = clamp(b.y + uy * push, f.top + 6, f.bottom - 4);
         moved = true;
       }
     }
@@ -5268,15 +5276,28 @@ function walkTick(dtMs){
   var minX = f.left + guard, maxX = f.right - guard;
   var midX = (f.left + f.right) / 2;
   var halfW = Math.max(70, (f.right - f.left) * 0.5);
+  var snapBefore = [];
+
+  function meleePeerIndex(o, isFoe){
+    var list = isFoe ? R.enemies : R.units;
+    var k = 0;
+    for (var m = 0; m < list.length; m++){
+      var u = list[m];
+      if (!u || !u.alive || rangeBandOf(u) !== 'melee') continue;
+      if (u === o) return k;
+      k++;
+    }
+    return 0;
+  }
 
   function move(o, isFoe, idx, total){
     if (!o || !o.alive) return;
-    var _px = o.x, _py = o.y;
     ensurePos(o, idx, isFoe, total);
     ensurePosClamped(o, f);
+    snapBefore.push({ o: o, x: o.x, y: o.y });
 
     /* 清晰三排阵型：
-       - 前排（肉盾/近战）：在中线两侧正面交锋（肉盾略靠前，近战紧随）
+       - 前排（肉盾/近战）：在中线两侧错落交锋（避免同排多只近战抢同一个点位抖动）
        - 中排（法术/BOSS）：明显退居半场中段，不和近战挤一起
        - 后排（远程/辅助/拾荒/喷胶）：稳守己方底线，清晰拉开纵深 */
     var band = rangeBandOf(o);
@@ -5289,32 +5310,33 @@ function walkTick(dtMs){
                       : (midX - Math.round(halfW * 0.52));
     } else {
       var isTank = !!(o.tank || o.cls === 'tank' || o.type === 'crate');
-      var frontOffset = isTank ? 15 : 22;
+      var mIdx = meleePeerIndex(o, isFoe);
+      var frontOffset = (isTank ? 16 : 24) + (mIdx % 2) * 10;
       targetX = isFoe ? (midX + frontOffset) : (midX - frontOffset);
     }
 
     var targetY = bandYOf(o, isFoe, f);
-    /* 只有前排近战轻微向目标方向微靠（最多 ±12px），既显贴身交锋又不扎堆 */
-    if (band === 'melee'){
-      var engageTgt = targetOf(o, isFoe);
-      if (engageTgt){
-        var dyBias = clamp((unitY(engageTgt) - targetY) * 0.25, -12, 12);
-        targetY = clamp(targetY + dyBias, f.top + 6, f.bottom - 4);
-      }
-    }
 
     var dx = targetX - o.x;
     var dy = targetY - o.y;
-    var movedX = Math.abs(dx) > 1.5 ? clamp(dx, -step, step) : 0;
-    var movedY = Math.abs(dy) > 1.5 ? clamp(dy, -step * 0.65, step * 0.65) : 0;
+    var movedX = Math.abs(dx) > 2.5 ? clamp(dx, -step, step) : 0;
+    var movedY = Math.abs(dy) > 2.5 ? clamp(dy, -step * 0.65, step * 0.65) : 0;
     o.x = clamp(o.x + movedX, minX, maxX);
     o.y = clamp(o.y + movedY, f.top + 6, f.bottom - 4);
-    if (Math.abs(o.x - _px) + Math.abs(o.y - _py) > 0.35) o.movedAt = performance.now();
   }
 
   for (var i = 0; i < R.units.length; i++) move(R.units[i], false, i, CFG.slots || 5);
   for (var j = 0; j < R.enemies.length; j++) move(R.enemies[j], true, j, R.enemies.length);
   separateUnits(f);
+
+  /* 只按「分离后的净位移」判定是否在走动，彻底消除原地抖动触发跳帧 */
+  var nowMove = performance.now();
+  for (var si = 0; si < snapBefore.length; si++){
+    var sb = snapBefore[si];
+    if (Math.abs(sb.o.x - sb.x) + Math.abs(sb.o.y - sb.y) > 0.9){
+      sb.o.movedAt = nowMove;
+    }
+  }
 }
 
 /* ---------- 余烬：给目标挂灼烧，由 talentTick 每秒结算 ---------- */
