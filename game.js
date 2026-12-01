@@ -14642,23 +14642,16 @@ function drawShop(){
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
   drawShopBg();
 
-  /* 顶栏：左标题 · 右金币 + 轻量「图鉴」胶囊按钮 */
+  /* 顶栏：左标题 · 右金币 + 声音开关（图鉴仅在首页进入，避免误触） */
   var hY = Math.round(H * 0.056);
   if (!SHOP.mainTab) SHOP.mainTab = 'team';
   txt(SHOP.mainTab === 'shop' ? '商店' : '我的队伍', pad, hY, Math.round(W * 0.045), C.ink, 'left', true);
 
-  var cdW = 46, cdH = 22, cdX = W - pad - cdW, cdY = hY - 16;
-  rr(cdX, cdY, cdW, cdH, 11);
-  ctx.fillStyle = 'rgba(34,27,48,.92)'; ctx.fill();
-  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(199,182,255,.36)'; ctx.stroke();
-  txt('图鉴', cdX + cdW / 2, cdY + 15, 10, '#d5c8ff', 'center', true);
-  shopHit(cdX, cdY, cdW, cdH, function(){ SHOP.codex = true; sfx('tap'); });
+  var ms = 24, mx = W - pad - ms, my = hY - 17;
+  if (typeof drawMuteBtn === 'function') drawMuteBtn(mx, my, ms);
+  shopHit(mx, my, ms, ms, function(){ if (typeof toggleAudioMute === 'function') toggleAudioMute(); });
 
-  var ms = 22, mx = cdX - ms - 6;
-  if (typeof drawMuteBtn === 'function') drawMuteBtn(mx, cdY, ms);
-  shopHit(mx, cdY, ms, ms, function(){ if (typeof toggleAudioMute === 'function') toggleAudioMute(); });
-
-  txt('金币 ' + SHOP.coins, mx - 8, hY, Math.round(W * 0.038), '#ffd166', 'right', true);
+  txt('金币 ' + SHOP.coins, mx - 10, hY, Math.round(W * 0.039), '#ffd166', 'right', true);
 
   /* 顶部精简为 3 个宽大主导航：队伍 / 组装 / 商店（一步直达） */
   var barN = 3, barGap = 8, barH2 = 34;
