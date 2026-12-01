@@ -219,6 +219,27 @@ var EXTRA_LEVELS = [
     ] }
 ];
 var LEVELS_TABLE = ((RPGR.levels && RPGR.levels.length) ? RPGR.levels.slice() : [CHAPTER]).concat(EXTRA_LEVELS);
+/* 强化第 1–6 关的「一关一特色」机制，让每关在棋盘/战场上都有一眼可见的差异 */
+var LV16_OVERRIDES = [
+  { chapter: '烘焙车间', name: '工厂开张', brief: '新手热身 · 列直连与连消合击' },
+  { chapter: '烘焙车间', name: '急速传送带', brief: '底行每7秒右移1格 · 双方攻速加快',
+    mod: { gimmick: 'conveyor', conveyorMs: 7000, chargeMul: 0.84, hpMul: 0.95, atkMul: 1, note: '急速传送带：底行零食每 7 秒右移 1 格！' } },
+  { chapter: '烘焙车间', name: '金饼干特供', brief: '消除饼干额外+18技力与1.5倍护盾',
+    mod: { gimmick: 'gold_cookie', hpMul: 1.0, atkMul: 1.0, note: '金饼干特供：红饼干泛金光，消除狂涨技力与护盾！' } },
+  { chapter: '物流仓库', name: '鼠海狂潮', brief: '敌血0.65× · 击杀溅射邻敌并爆+2金币',
+    mod: { gimmick: 'swarm', hpMul: 0.65, atkMul: 0.90, note: '鼠海狂潮：敌群脆皮，击杀引发溅射并爆金币！' } },
+  { chapter: '物流仓库', name: '质检聚光灯', brief: '每8秒锁定1列聚光 · 该列消除产出×2',
+    mod: { gimmick: 'spotlight', spotlightMs: 8000, hpMul: 1.22, atkMul: 1.12, note: '质检聚光灯：追着亮光列消除，产出翻倍！' } },
+  { chapter: '物流仓库', name: '断电夜班', brief: '大招停用 · 合击伤害×1.35且QTE+1.5秒',
+    mod: { gimmick: 'blackout', noUlt: true, hpMul: 1.0, atkMul: 1.22, note: '断电夜班：大招停用，备用电大幅强化合击！' } }
+];
+for (var lvi = 0; lvi < LV16_OVERRIDES.length && lvi < LEVELS_TABLE.length; lvi++){
+  var ov = LV16_OVERRIDES[lvi];
+  LEVELS_TABLE[lvi] = Object.assign({}, LEVELS_TABLE[lvi], {
+    chapter: ov.chapter, name: ov.name, brief: ov.brief,
+    mod: ov.mod ? Object.assign({}, ov.mod) : LEVELS_TABLE[lvi].mod
+  });
+}
 /* 同步回 RULES.rpg.levels，让商店的「下一关预告」直接读到全部 12 关 */
 if (RULES && RULES.rpg) RULES.rpg.levels = LEVELS_TABLE;
 var ROUND_SCALE = RPGR.roundScale || 1.15;   // 12 关通关后进入无尽夜班，每轮整体强度 ×1.15
@@ -259,6 +280,9 @@ function levelCfgFor(level){
       armorMaxDelta: mod.armorMaxDelta || 0,
       yieldMul: mod.yieldMul || {},
       noUlt: !!(mod.noUlt || (affix && affix.noUlt)),
+      gimmick: mod.gimmick || null,
+      conveyorMs: mod.conveyorMs || 7000,
+      spotlightMs: mod.spotlightMs || 8000,
       cold: !!(mod.cold || (affix && affix.cold)),
       hq: !!(mod.hq || (affix && affix.hq)),
       stealBonus: mod.stealBonus || 0,
@@ -523,7 +547,9 @@ function rpgResetBattle(){
   R.ultFlash = 0; R.banner = null; R.log = [];
   R.outOfStock = false; R.graceUntil = 0;
   // 波间补给只在本关有效：开新关时清空
-  R.buffArmorMax = 0; R.buffDmgMul = 1; R.buffAtkMul = 1; R.pick = null;
+  R.buffArmorMax = 0; R.buffDmgMul = 1; R.buffAtkMul = (R.mod && R.mod.gimmick === 'conveyor') ? 1.20 : 1; R.pick = null;
+  R.conveyorT0 = performance.now(); R.conveyorFlash = 0;
+  R.spotCol = 2; R.spotT0 = performance.now();
   /* 列直连模式取代旧拖动绑定 */
   R.feed = { energy: -1, armor: -1, parts: -1 };
 
@@ -995,7 +1021,7 @@ function triggerBigClearCombo(cascadeRounds, colScores){
     col: gDef.col,
     pts: gDef.pts,
     t0: now,
-    dur: gDef.dur,
+    dur: gDef.dur + ((R.mod && R.mod.gimmick === 'blackout') ? 1500 : 0),
     step: 0,
     drawing: false,
     trail: []
@@ -1017,6 +1043,7 @@ function executeComboRecipe(qte){
   if (castUnits.length < 2) castUnits = aliveAll.slice(0, Math.min(5, qte.n || 2));
   for (var si = 0; si < castUnits.length; si++) castUnits[si].animStrike = now;
   var teamPower = qte.teamPower || 24;
+  if (R.mod && R.mod.gimmick === 'blackout') teamPower = Math.round(teamPower * 1.35);
   var sortedFoes = foes.slice().sort(function(a, b){ return a.hp - b.hp; });
 
   if (recipe === 'cross'){
@@ -1262,7 +1289,33 @@ commitClear = function(cells, round, log, rec, label){
         if (r >= 2 || R.battleEvt.cur >= R.battleEvt.target) completeBattleEvent();
       }
     }
+    /* 第 5 关「质检聚光灯」：聚光列消除产出翻倍 */
+    if (R.mod && R.mod.gimmick === 'spotlight' && typeof R.spotCol === 'number'){
+      var sc = colCnt[R.spotCol];
+      if (sc && (sc.energy + sc.armor + sc.parts) > 0){
+        cnt.energy += sc.energy; cnt.armor += sc.armor; cnt.parts += sc.parts;
+        sc.energy *= 2; sc.armor *= 2; sc.parts *= 2;
+        if (L && L.cs) floatText('聚光 ×2!', L.boardX + (R.spotCol + 0.5) * L.cs, L.boardY + 12, '#7de0ff', true);
+      }
+    }
     addYield(cnt, mult, colCnt);
+    /* 第 3 关「金饼干特供」：消除红色饼干额外为对应列仓鼠注入技力与厚盾 */
+    if (R.mod && R.mod.gimmick === 'gold_cookie' && cnt.armor > 0){
+      for (var gc = 0; gc < 5; gc++){
+        var gck = colCnt[gc] ? colCnt[gc].armor : 0;
+        if (gck <= 0) continue;
+        var gu = colTargetUnit(gc);
+        var gTargets = gu ? [gu] : aliveUnits();
+        if (!gTargets.length) continue;
+        var gEng = Math.max(10, Math.round((18 * gck / 3) / gTargets.length));
+        var gShd = Math.max(4, Math.round((6 * gck) / gTargets.length));
+        for (var gi = 0; gi < gTargets.length; gi++){
+          skillEngGive(gTargets[gi], gEng);
+          shieldGive(gTargets[gi], gShd);
+        }
+      }
+      if (L) floatText('金饼干 +技盾!', W * 0.5, L.boardY - 8, '#ffd466', false);
+    }
     if (typeof spawnStarGuides === 'function' && starCells.length) spawnStarGuides(starCells);
     /* 累计本次移动的连消段数与各列消除量，在 trySwap 结束时统一判定合击 */
     if (R.moveCombo){
@@ -1580,6 +1633,28 @@ function hurtFoe(foe, dmg, pierce, attacker, kind){
     pushLog(foe.name + ' 被击退');
     if (foe.goldRat && R.battleEvt && R.battleEvt.kind === 'golden_rat'){
       completeBattleEvent();
+    }
+    /* 第 4 关「鼠海狂潮」：击杀爆 +2 金币并对相邻敌鼠溅射 25% 血量伤害 */
+    if (R.mod && R.mod.gimmick === 'swarm'){
+      if (typeof addCoins === 'function'){
+        addCoins(2);
+        floatText('+2金', stageXOf(foe, true), stageYOf(foe, true) - 18, '#ffd466', false);
+      }
+      if (!R._inSwarmSplash){
+        R._inSwarmSplash = true;
+        try {
+          var splashDmg = Math.max(4, Math.round((foe.hpMax || 20) * 0.25));
+          var others = aliveEnemies().filter(function(o){ return o !== foe && o.alive; }).slice(0, 2);
+          for (var si2 = 0; si2 < others.length; si2++){
+            var ot = others[si2];
+            spawnFx('fire_hit', stageXOf(ot, true), stageYOf(ot, true) - 6, { scale: 0.52 });
+            floatText('溅射', stageXOf(ot, true), stageYOf(ot, true) - 16, '#ff944d', false);
+            hurtFoe(ot, splashDmg, true, attacker, 'phys');
+          }
+        } finally {
+          R._inSwarmSplash = false;
+        }
+      }
     }
     if (foe.type === 'blast' && typeof detonateBlastFoe === 'function'){
       detonateBlastFoe(foe, performance.now(), true);
@@ -2033,6 +2108,39 @@ function skillTick(dtMs, now){
 
 function unitTick(dtMs){
   var nowTick = performance.now();
+  /* 关卡机制计时器：第 2 关「急速传送带」底行右移 / 第 5 关「质检聚光灯」切换亮列 */
+  if (R.mod && R.mod.gimmick && S.phase === 'play' && !R.intro && !R.tut){
+    if (R.mod.gimmick === 'conveyor'){
+      var cMs = R.mod.conveyorMs || 7000;
+      if (!R.conveyorT0) R.conveyorT0 = nowTick;
+      if (nowTick - R.conveyorT0 >= cMs && !R.comboQte && !R.comboScene && !S.anim && S.board && S.board[N - 1]){
+        R.conveyorT0 = nowTick;
+        R.conveyorFlash = nowTick + 460;
+        var bRow = S.board[N - 1];
+        bRow.unshift(bRow.pop());
+        sfx('tap');
+        if (L && L.cs) floatText('传送带移位 ▶', L.boardX + L.boardW * 0.5, L.boardY + (N - 0.45) * L.cs, '#ffd466', false);
+        if (typeof resolveAll === 'function'){
+          var autoRec = [];
+          var autoGain = resolveAll([], autoRec, 0);
+          if (autoGain > 0){
+            if (L && L.cs) floatText('传送带白嫖连消!', L.boardX + L.boardW * 0.5, L.boardY + (N - 1.1) * L.cs, '#ffe88a', true);
+            sfx('pick');
+          }
+        }
+      }
+    } else if (R.mod.gimmick === 'spotlight'){
+      var sMs = R.mod.spotlightMs || 8000;
+      if (!R.spotT0) R.spotT0 = nowTick;
+      if (nowTick - R.spotT0 >= sMs){
+        R.spotT0 = nowTick;
+        var prevS = typeof R.spotCol === 'number' ? R.spotCol : 2;
+        var nextS = (prevS + 1 + Math.floor(Math.random() * (N - 1))) % N;
+        R.spotCol = nextS;
+        sfx('tap');
+      }
+    }
+  }
   var frenzyMul = (R.frenzyUntil && nowTick < R.frenzyUntil) ? 1.45 : 1;
   for (var i = 0; i < R.units.length; i++){
     var u = R.units[i];
@@ -4832,6 +4940,77 @@ function drawBoardLinkOverlay(now){
       ctx.restore();
     }
   }
+
+  /* ---------- 1–6 关特色棋盘视觉提示（传送带 / 金饼干 / 聚光列） ---------- */
+  var gim = R.mod && R.mod.gimmick;
+  if (gim === 'conveyor'){
+    var ry = L.boardY + (N - 1) * L.cs;
+    var cMs = (R.mod && R.mod.conveyorMs) || 7000;
+    var cLeft = Math.max(0, cMs - (now - (R.conveyorT0 || now)));
+    var cPct = clamp(1 - cLeft / Math.max(1, cMs), 0, 1);
+    var flashOn = R.conveyorFlash && now < R.conveyorFlash;
+    ctx.save();
+    rr(L.boardX + 1, ry + 1, L.boardW - 2, L.cs - 2, 10);
+    ctx.fillStyle = flashOn ? 'rgba(255,212,102,0.22)' : 'rgba(255,180,68,0.08)';
+    ctx.fill();
+    ctx.strokeStyle = flashOn ? '#ffe88a' : 'rgba(255,196,92,0.78)';
+    ctx.lineWidth = flashOn ? 2.4 : 1.6;
+    ctx.stroke();
+    /* 滚动像素箭头 */
+    var shiftX = (now / 45) % 28;
+    ctx.fillStyle = 'rgba(255,224,130,0.68)';
+    for (var ax = L.boardX + 8 + shiftX; ax < L.boardX + L.boardW - 12; ax += 28){
+      txt('▸', ax, ry + L.cs - 5, 10, 'rgba(255,224,130,0.85)', 'center', true);
+    }
+    /* 底边进度条 */
+    ctx.fillStyle = 'rgba(255,212,102,0.85)';
+    ctx.fillRect(L.boardX + 6, ry + L.cs - 3, Math.max(2, Math.round((L.boardW - 12) * cPct)), 2.5);
+    ctx.restore();
+  } else if (gim === 'gold_cookie' && S.board){
+    var gPulse = 0.5 + 0.5 * Math.sin(now / 170);
+    ctx.save();
+    for (var gr = 0; gr < N; gr++){
+      for (var gc = 0; gc < N; gc++){
+        if (S.board[gr][gc] !== 1) continue;
+        var gx = L.boardX + gc * L.cs + 4;
+        var gy = L.boardY + gr * L.cs + 4;
+        var gs = L.cs - 8;
+        rr(gx, gy, gs, gs, 9);
+        ctx.strokeStyle = 'rgba(255,220,104,' + (0.55 + 0.35 * gPulse).toFixed(2) + ')';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        /* 像素闪光星点 */
+        ctx.fillStyle = '#fff5be';
+        ctx.fillRect(gx + gs - 9, gy + 4, 4, 4);
+        ctx.fillRect(gx + gs - 11, gy + 6, 8, 1.5);
+      }
+    }
+    ctx.restore();
+  } else if (gim === 'spotlight' && typeof R.spotCol === 'number'){
+    var spX = L.boardX + R.spotCol * L.cs + 2;
+    var spY = L.boardY + 2;
+    var spW = L.cs - 4;
+    var spH = L.boardW - 4;
+    var spPulse = 0.5 + 0.5 * Math.sin(now / 160);
+    ctx.save();
+    var spG = ctx.createLinearGradient(spX, spY, spX, spY + spH);
+    spG.addColorStop(0, 'rgba(125,224,255,0.22)');
+    spG.addColorStop(0.5, 'rgba(255,220,112,0.10)');
+    spG.addColorStop(1, 'rgba(125,224,255,0.20)');
+    rr(spX, spY, spW, spH, 10);
+    ctx.fillStyle = spG;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(125,224,255,' + (0.65 + 0.30 * spPulse).toFixed(2) + ')';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    /* 顶部 ×2 像素标签 */
+    var bW = 28, bH = 14, bX = spX + Math.round((spW - bW) / 2), bY = spY - 6;
+    rr(bX, bY, bW, bH, 4);
+    ctx.fillStyle = '#1b263b'; ctx.fill();
+    ctx.lineWidth = 1.2; ctx.strokeStyle = '#7de0ff'; ctx.stroke();
+    txt('×2', bX + bW / 2, bY + 10.5, 9, '#a8ecff', 'center', true);
+    ctx.restore();
+  }
 }
 
 /* ---------- 职业羁绊合击演出（纯 art/fx/ 手绘像素帧动画多层编排 + 英雄残影 + 像素火星） ---------- */
@@ -5419,13 +5598,14 @@ function drawComboQte(now){
   ctx.restore();
 }
 
-/* ---------- 章节氛围光效（低温冷库/总部流水线） + 局内突发事件 HUD ---------- */
+/* ---------- 章节/关卡氛围光效 + 常驻关卡特色徽章 + 局内突发事件 HUD ---------- */
 function drawBattleEventHud(now){
   if (!L) return;
   var sx = L.pad, sy = L.giftY, sw = W - L.pad * 2, sh = L.giftH;
+  var gim = R.mod && R.mod.gimmick;
 
-  /* 章节氛围微染色：低温冷库（冰蓝霜边）/ 总部流水线（暖金工业光） */
-  if (R.mod && (R.mod.cold || R.mod.hq)){
+  /* 关卡/章节氛围微染色：低温冷库 / 总部流水线 / 鼠海狂潮 / 断电夜班 */
+  if (R.mod && (R.mod.cold || R.mod.hq || gim === 'swarm' || gim === 'blackout')){
     ctx.save();
     rr(sx, sy, sw, sh, 12);
     ctx.clip();
@@ -5451,8 +5631,53 @@ function drawBattleEventHud(now){
       ctx.lineWidth = 2;
       rr(sx + 1, sy + 1, sw - 2, sh - 2, 12);
       ctx.stroke();
+    } else if (gim === 'swarm'){
+      var swP = 0.5 + 0.5 * Math.sin(now / 260);
+      ctx.strokeStyle = 'rgba(255,112,84,' + (0.28 + 0.22 * swP).toFixed(2) + ')';
+      ctx.lineWidth = 2.2;
+      rr(sx + 1, sy + 1, sw - 2, sh - 2, 12);
+      ctx.stroke();
+    } else if (gim === 'blackout'){
+      ctx.fillStyle = 'rgba(14,12,34,0.28)';
+      ctx.fillRect(sx, sy, sw, sh);
+      var bkP = 0.5 + 0.5 * Math.sin(now / 220);
+      ctx.strokeStyle = 'rgba(155,134,255,' + (0.30 + 0.25 * bkP).toFixed(2) + ')';
+      ctx.lineWidth = 2;
+      rr(sx + 1, sy + 1, sw - 2, sh - 2, 12);
+      ctx.stroke();
     }
     ctx.restore();
+  }
+
+  /* 舞台左上角常驻「关卡机制」像素小胶囊，让玩家一眼知道本关特色 */
+  if (R.mod && !R.comboQte && !R.comboScene){
+    var gLabel = '', gCol = '#ffd466';
+    if (gim === 'conveyor'){
+      var cLeftS = Math.max(0, (((R.mod.conveyorMs || 7000) - (now - (R.conveyorT0 || now))) / 1000)).toFixed(1);
+      gLabel = '⚙ 传送带 ' + cLeftS + 's'; gCol = '#ffd466';
+    } else if (gim === 'gold_cookie'){
+      gLabel = '🍪 金饼干 +技盾'; gCol = '#ffcf66';
+    } else if (gim === 'swarm'){
+      gLabel = '💥 鼠海 溅射+2金'; gCol = '#ff946b';
+    } else if (gim === 'spotlight'){
+      gLabel = '🔦 聚光列 ×2产出'; gCol = '#7de0ff';
+    } else if (gim === 'blackout'){
+      gLabel = '⚡ 断电 合击×1.35'; gCol = '#c7b6ff';
+    } else if (R.mod.cold){
+      gLabel = '❄ 低温冷库'; gCol = '#8ee0ff';
+    } else if (R.mod.hq){
+      gLabel = '🏭 总部高压'; gCol = '#ffba66';
+    }
+    if (gLabel){
+      var pw = Math.max(92, gLabel.length * 9 + 14), ph = 20;
+      var px = sx + 10, py = sy + sh - 28;
+      ctx.save();
+      rr(px, py, pw, ph, 6);
+      ctx.fillStyle = 'rgba(26,19,40,0.90)'; ctx.fill();
+      ctx.lineWidth = 1.2; ctx.strokeStyle = gCol; ctx.stroke();
+      txt(gLabel, px + pw / 2, py + 13.5, 9, gCol, 'center', true);
+      ctx.restore();
+    }
   }
 
   var ev = R.battleEvt;
