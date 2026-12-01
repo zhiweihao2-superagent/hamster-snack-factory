@@ -5891,6 +5891,7 @@ function talentTick(now){
 }
 
 function realtimeTick(dtMs){
+  if (R.paused) return;
   skillTick(dtMs, performance.now());
   if (S.phase !== 'play') return;
   try { if (typeof document !== 'undefined' && document.hidden) return; } catch (e) {}
@@ -6602,6 +6603,7 @@ startLevel = function(lv){
   rollEvent();
   /* 开场：教学关先停住等玩家第一次三消；其它关 5 秒倒计时，期间把本关特色浮在上方 */
   R.intro = null;
+  R.paused = false;
   R.tutSwap = false;
   R.tutUlt = false;
   R.tutMove = null;
@@ -9033,6 +9035,7 @@ draw = function(){
     drawFrenzyAndComboHud(nowO);
     drawStarGuides(nowO);
     drawIntroOverlay();
+    if (R.paused && typeof drawPauseModal === 'function') drawPauseModal();
   }
 };
 
@@ -10068,26 +10071,68 @@ function drawFoeArt(x, y, s, foe){
   ctx.restore();
 }
 
-/* ---------- 17. 顶栏接管：精简单行标题栏 + 右上角重开按钮 ---------- */
+/* ---------- 17. 顶栏接管：精简单行标题栏 + 右上角暂停按钮（防误触重开） ---------- */
 drawHeader = function(){
   var p = L.pad, y = Math.round(L.headerH * 0.66);
   txt('第 ' + S.level + ' 关 · ' + CHAPTER.name, p, y, Math.round(W * 0.041), C.ink, 'left', true);
 
-  /* 右上角极简「重开」胶囊 + 声音开关 */
-  var rw = 44, rh = 22;
+  /* 右上角单一「暂停」按钮（重开/声音/回首页统一收进暂停菜单） */
+  var rw = 46, rh = 24;
   var rx = W - p - rw, ry = Math.round((L.headerH - rh) / 2) + 2;
-  rr(rx, ry, rw, rh, 11);
-  ctx.fillStyle = C.panel2; ctx.fill();
-  ctx.lineWidth = 1; ctx.strokeStyle = C.line; ctx.stroke();
-  txt('重开', rx + rw / 2, ry + 15, 10, C.muted, 'center', true);
-  HIT.restart = [rx, ry, rw, rh];
+  rr(rx, ry, rw, rh, 10);
+  ctx.fillStyle = 'rgba(42,34,62,.92)'; ctx.fill();
+  ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(232,172,80,.62)'; ctx.stroke();
+  /* 像素双竖线 ⏸ + 「暂停」 */
+  ctx.fillStyle = '#ffd98a';
+  ctx.fillRect(rx + 8, ry + 7, 2.5, 10);
+  ctx.fillRect(rx + 12.5, ry + 7, 2.5, 10);
+  txt('暂停', rx + 31, ry + 15.5, 9.5, '#f2e8ff', 'center', true);
+  HIT.pause = [rx, ry, rw, rh];
+  HIT.restart = null;
+  HIT.mute = null;
 
-  var ms = 22, mx = rx - ms - 6;
-  if (typeof drawMuteBtn === 'function') drawMuteBtn(mx, ry, ms);
-  HIT.mute = [mx, ry, ms, ms];
-
-  txt('消除 ' + (S.swapCount || 0) + ' 次', mx - 8, y, Math.round(W * 0.029), C.muted, 'right', true);
+  txt('消除 ' + (S.swapCount || 0) + ' 次', rx - 10, y, Math.round(W * 0.030), C.muted, 'right', true);
 };
+
+/* ---------- 17.5 战斗暂停弹窗（继续 / 声音开关 / 重开本关 / 返回首页） ---------- */
+var PAUSE_HITS = [];
+function drawPauseModal(){
+  PAUSE_HITS = [];
+  ctx.save();
+  ctx.fillStyle = 'rgba(8,5,16,0.74)';
+  ctx.fillRect(0, 0, W, H);
+
+  var mw = Math.min(272, W - 44), mh = 276;
+  var mx = Math.round((W - mw) / 2), my = Math.round((H - mh) / 2);
+  rr(mx, my, mw, mh, 14);
+  ctx.fillStyle = '#221a34'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = '#ffd166'; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,214,102,0.28)';
+  ctx.fillRect(mx + 6, my + 2, mw - 12, 2);
+
+  txt('战斗已暂停', mx + mw / 2, my + 34, 16, '#ffe6a8', 'center', true);
+  txt('第 ' + S.level + ' 关 · ' + CHAPTER.name + ' · 第 ' + Math.min(R.waveTotal, (R.wave | 0) + 1) + '/' + R.waveTotal + ' 波',
+      mx + mw / 2, my + 54, 10, '#bfb5d6', 'center');
+
+  var bw = mw - 40, bh = 40, bx = mx + 20, gap = 10, y0 = my + 72;
+  var mutedNow = (typeof SAVE !== 'undefined' && SAVE && SAVE.mute);
+  var items = [
+    { label: '继续战斗', bg: C.amber, bd: '#ffe4a8', col: '#24150e', fn: function(){ R.paused = false; sfx('tap'); } },
+    { label: mutedNow ? '声音：已关闭（点击开启）' : '声音：已开启（点击静音）', bg: '#34284e', bd: 'rgba(199,182,255,.55)', col: '#eee6ff', fn: function(){ if (typeof toggleAudioMute === 'function') toggleAudioMute(); } },
+    { label: '重开本关', bg: '#442430', bd: 'rgba(255,146,126,.55)', col: '#ffd2c9', fn: function(){ R.paused = false; sfx('tap'); startLevel(S.level); } },
+    { label: '返回首页', bg: '#2c2440', bd: 'rgba(180,170,206,.42)', col: '#cfc6e6', fn: function(){ R.paused = false; S.phase = 'title'; sfx('tap'); } }
+  ];
+  for (var i = 0; i < items.length; i++){
+    var it = items[i];
+    var by = y0 + i * (bh + gap);
+    rr(bx, by, bw, bh, 10);
+    ctx.fillStyle = it.bg; ctx.fill();
+    ctx.lineWidth = 1.4; ctx.strokeStyle = it.bd; ctx.stroke();
+    txt(it.label, bx + bw / 2, by + 25, 12.5, it.col, 'center', true);
+    PAUSE_HITS.push({ x: bx, y: by, w: bw, h: bh, fn: it.fn });
+  }
+  ctx.restore();
+}
 
 /* ---------- 18. 结算卡片：换成 RPG 数据 ---------- */
 drawEnd = function(){
@@ -10182,8 +10227,21 @@ canvas.addEventListener('pointerdown', function(e){
     if (typeof unlockAudio === 'function') unlockAudio();
     var rect = canvas.getBoundingClientRect();
     var pt = [e.clientX - rect.left, e.clientY - rect.top - SAFE_TOP];
-    if (S.phase === 'play' && HIT.mute && inRect(pt, HIT.mute)){
-      if (typeof toggleAudioMute === 'function') toggleAudioMute();
+    if (S.phase === 'play' && R.paused){
+      for (var pi = 0; pi < PAUSE_HITS.length; pi++){
+        var ph = PAUSE_HITS[pi];
+        if (pt[0] >= ph.x && pt[0] <= ph.x + ph.w && pt[1] >= ph.y && pt[1] <= ph.y + ph.h){
+          ph.fn();
+          e.preventDefault(); e.stopImmediatePropagation();
+          return;
+        }
+      }
+      e.preventDefault(); e.stopImmediatePropagation();
+      return;
+    }
+    if (S.phase === 'play' && HIT.pause && inRect(pt, HIT.pause)){
+      R.paused = true;
+      sfx('tap');
       e.preventDefault(); e.stopImmediatePropagation();
       return;
     }
