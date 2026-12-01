@@ -3262,18 +3262,65 @@ function drawShop(){
   }
 
   /* 选中鼠的数值面板：紧跟卡片网格下方，按钮与名字零重叠 */
-  drawRatStats(cardX, ratsY + rows * (slotH + gy) + 6, cardW);
+  var statY = ratsY + rows * (slotH + gy) + 6;
+  drawRatStats(cardX, statY, cardW);
 
-  /* 底部主按钮「下一关」 */
+  /* 当前上阵阵容可触发的职业合击预览条（实时随上阵仓鼠更新） */
   var btnH = Math.round(Math.min(48, H * 0.058));
-  var by = H - btnH - Math.round(H * 0.036);
-  var nextW = Math.round(cardW * 0.56);
-  var nx = cardX + cardW - nextW;
+  var by = H - btnH - Math.round(H * 0.030);
+  var synY = by - 36;
+  var onCls = { tank: 0, blade: 0, shot: 0, hex: 0, care: 0 };
+  var onTotal = 0;
+  for (var qi = 0; qi < (SHOP.squad || []).length; qi++){
+    var rIdx = SHOP.squad[qi];
+    var ur = (typeof rIdx === 'number' && rIdx >= 0) ? SHOP.rats[rIdx] : null;
+    if (!ur) continue;
+    onTotal++;
+    if (onCls[ur.line] !== undefined) onCls[ur.line]++;
+  }
+  var combos = [];
+  if (onTotal >= 5 && onCls.tank && onCls.blade && onCls.shot && onCls.hex && onCls.care) combos.push('五色五芒星');
+  else if (onTotal >= 5) combos.push('全军总攻');
+  if (onCls.tank && onCls.care && (onCls.blade + onCls.shot + onCls.hex) > 0) combos.push('圣盾三角阵');
+  if ((onCls.blade + onCls.shot + onCls.hex) >= 3) combos.push('乱舞火雨阵');
+  if ((onCls.tank + onCls.blade) >= 2) combos.push('十字裂空斩');
+  if (onCls.tank && onCls.shot) combos.push('盾墙狙击');
+  if (onCls.tank && onCls.hex) combos.push('熔岩震地');
+  if (onCls.blade && onCls.shot) combos.push('弹幕追击斩');
+  if (onCls.blade && onCls.hex) combos.push('炎刃龙卷');
+  if (onCls.shot && onCls.hex) combos.push('星火陨弹');
+  if (onCls.care && onTotal >= 2) combos.push('圣光加护');
+
+  rr(cardX, synY, cardW, 28, 8);
+  ctx.fillStyle = 'rgba(30,24,46,.88)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = combos.length ? 'rgba(255,212,102,.32)' : 'rgba(255,255,255,.10)'; ctx.stroke();
+  txt('可触发合击', cardX + 9, synY + 17.5, 9, '#ffd98a', 'left', true);
+  var synTxt = combos.length ? combos.slice(0, 3).join(' · ') + (combos.length > 3 ? (' +' + (combos.length - 3)) : '')
+                             : '需至少 2 只仓鼠上阵才可连消合击';
+  txt(synTxt, cardX + cardW - 9, synY + 17.5, 9, combos.length ? '#dfe8ff' : '#8b80a0', 'right', combos.length > 0);
+
+  /* 底部左侧：下一关预告卡（关卡名 + 特殊词条） */
   var isRetry = SHOP.advance === false;
+  var nextLv = isRetry ? (SHOP.level || 1) : ((SHOP.level || 1) + 1);
+  var lvList = (RULES.rpg && RULES.rpg.levels) || [];
+  var lvDef = lvList[(nextLv - 1) % Math.max(1, lvList.length)] || {};
+  var lvName = lvDef.name || ('第 ' + nextLv + ' 关');
+  var lvBrief = lvDef.brief || (((lvDef.waves || []).length || 5) + ' 波敌军');
+
+  var nextW = Math.round(cardW * 0.44);
+  var infoW = cardW - nextW - 8;
+  rr(cardX, by, infoW, btnH, 10);
+  ctx.fillStyle = 'rgba(34,27,48,.92)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(199,182,255,.28)'; ctx.stroke();
+  txt((isRetry ? '重打 · 第' : '预告 · 第') + nextLv + '关 ' + lvName, cardX + 10, by + 18, 9.5, '#ffd98a', 'left', true);
+  txt(lvBrief, cardX + 10, by + 35, 9, '#b5acc9', 'left');
+
+  /* 底部右侧主按钮「下一关」 */
+  var nx = cardX + cardW - nextW;
   pxBtn(nx, by, nextW, btnH, isRetry ? C.panel2 : C.amber, isRetry ? '#1b1426' : '#9c5f18',
         isRetry ? C.amber : '#331b12', true);
   txt(isRetry ? '重打 ▶' : '下一关 ▶', nx + nextW / 2, by + (btnH - 4) * 0.66,
-      Math.round(W * 0.039), isRetry ? C.amber : '#24150e', 'center', true);
+      Math.round(W * 0.037), isRetry ? C.amber : '#24150e', 'center', true);
   shopHit(nx, by, nextW, btnH, function(){ sfx('pick'); startNextLevel(); });
 }
 

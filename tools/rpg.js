@@ -594,11 +594,13 @@ function spawnWave(idx){
   var eliteWave = !(S.level <= 1 && idx === 0) && Math.random() < eliteP;
   var eliteTaken = false;
 
+  var bossName = '';
   for (var i = 0; i < list.length; i++){
     var wantElite = eliteWave && !eliteTaken && i === list.length - 1;
     if (wantElite) eliteTaken = true;
     var foe = foeMake(list[i].type, undefined, wantElite);
     markSuperRat(foe);
+    if (foe && foe.boss) bossName = foe.name || 'Boss';
     if (wantElite && foe){
       foe.elite = 1;
       pushLog('精英 ' + foe.name + ' 登场');
@@ -614,8 +616,15 @@ function spawnWave(idx){
   }
   warmUnitArt(R.enemies, true);
   warmUnitArt(R.queue, true);
-  R.banner = { text: '第 ' + (idx + 1) + ' / ' + R.waveTotal + ' 波', t0: performance.now() };
-  pushLog('第 ' + (idx + 1) + ' 波进场');
+  if (bossName){
+    R.banner = { text: '⚠ BOSS 来袭 · ' + bossName, t0: performance.now(), holdMs: 2200, boss: true };
+    juice('hitBig');
+    sfx('elite');
+    pushLog('⚠ BOSS ' + bossName + ' 进场！');
+  } else {
+    R.banner = { text: '第 ' + (idx + 1) + ' / ' + R.waveTotal + ' 波', t0: performance.now() };
+    pushLog('第 ' + (idx + 1) + ' 波进场');
+  }
 }
 
 /* ---------- 9. 资源产出：包装 commitClear 采集每格类型与列号 ---------- */
@@ -1572,9 +1581,9 @@ function castBuffSkill(u, sk, def, lv){
   for (var i = 0; i < targets.length; i++){
     var t = targets[i];
     if (sk.id === 'huangyou'){
-      /* 护甲：立刻补护甲池 + 4 秒内上限提升 */
-      var add = Math.round(R.armorMax * pct);
-      R.armor = clamp(R.armor + add, 0, R.armorMax * (1 + pct));
+      /* 黄油护甲：直接为目标仓鼠叠加个体护盾 + 4 秒减伤 */
+      var addSh = Math.max(12, Math.round((t.hpMax || 100) * pct * 1.4));
+      shieldGive(t, addSh);
       t.armorUntil = now + 4000;
       t.armorPct = pct;
     } else if (sk.id === 'jiaban'){
@@ -2622,11 +2631,15 @@ var _rpgLastTs = 0;
 frame = function(ts){
   var now = (ts === undefined || ts === null) ? performance.now() : ts;
   var scale = CFG.timeScale || 1;
+  /* 合击手势划轨期间进入 25% 子弹时间慢动作，给玩家从容划轨的仪式感 */
+  if (S.phase === 'play' && R.comboQte && now < R.comboQte.t0 + R.comboQte.dur){
+    scale *= 0.25;
+  }
   var dt = _rpgLastTs ? Math.min(120, now - _rpgLastTs) : 16;
   _rpgLastTs = now;
   _rpgFrame(ts);
   // 时间缩放只给批量模拟用：dt 乘 scale，clamp 同倍放宽，避免高倍速下一帧被截断
-  realtimeTick(Math.min(120 * scale, dt * scale));
+  realtimeTick(Math.min(120 * Math.max(1, scale), dt * scale));
 };
 
 /* ---------- 13. 一步结束：产出 → 分配 → 行动 → 敌方 ---------- */
@@ -3648,18 +3661,13 @@ function drawStage(){
   drawFeedOverlay();
   drawFxLayer(now);
 
-  /* 排队条：改到舞台右下，横排，不再和敌方卡抢右边缘 */
-  drawQueueRow(x + w - 12, y + h - SZ.stripH - 28);
+  /* 排队条：舞台右下横排 */
+  drawQueueRow(x + w - SZ.ult - 20, y + h - 18);
 
-  /* 底部：护甲 / 零件 / 大招（两根条之间加大间距，数值不再粘连） */
-  var stripY = y + h - SZ.stripH - 16;
-  var stripGap = 14;
-  var stripW = Math.round((w - 20 - stripGap - 10 - SZ.ult) * 0.5);
-  drawStrip(x + 10, stripY, stripW, '护甲', R.armor, R.armorMax, '#9fc6ff');
-  drawStrip(x + 10 + stripW + stripGap, stripY, stripW, '零件', R.parts, R.partsMax, '#c7b6ff');
-  drawUltButton(x + w - SZ.ult - 10, stripY - Math.round((SZ.ult - SZ.stripH) / 2), now);
+  /* 底部：已移除旧版冗余的「护甲 / 零件」公共条（零食已直连喂给每只个体仓鼠），仅保留右下角「爆产」大招按钮 */
+  drawUltButton(x + w - SZ.ult - 10, y + h - SZ.ult - 8, now);
 
-  /* 战况 / 横幅合一栏：紧贴舞台顶栏下方；有波次/事件/自爆横幅时直接原地亮金播报，绝不挡仓鼠 */
+  /* 战况 / 横幅合一栏：紧贴舞台顶栏下方；有波次/Boss/自爆横幅时直接原地亮金/红金播报，绝不挡仓鼠 */
   var logTop = y + hdrH + 4;
   var bannerShown = false;
   if (R.banner){
@@ -3672,11 +3680,12 @@ function drawStage(){
       var bAlpha = bp < 0.75 ? 1 : Math.max(0, (1 - (bp - 0.75) / 0.25));
       var bPillW = Math.max(120, (w - 16) - 76);
       var bPillH = 20;
+      var isBossB = !!R.banner.boss;
       ctx.save();
       ctx.globalAlpha = bAlpha;
       rr(x + 8, logTop, bPillW, bPillH, 10);
-      ctx.fillStyle = 'rgba(48,34,14,0.92)'; ctx.fill();
-      ctx.lineWidth = 1.2; ctx.strokeStyle = '#ffd466'; ctx.stroke();
+      ctx.fillStyle = isBossB ? 'rgba(92,18,24,0.95)' : 'rgba(48,34,14,0.92)'; ctx.fill();
+      ctx.lineWidth = isBossB ? 1.6 : 1.2; ctx.strokeStyle = isBossB ? '#ff6b6b' : '#ffd466'; ctx.stroke();
       var bText = String(R.banner.text || '').replace(/·/g, ' · ');
       var bFs = Math.max(9, SZ.log);
       ctx.font = '700 ' + bFs + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
@@ -4223,11 +4232,13 @@ function drawTutorialMoveHint(now){
     }
   }
 
-  /* 一条提示放在舞台中段的空白里（不压护甲/零件条，也不挡棋盘） */
-  var ty = floorRect().top + 34;   /* 放进地面区顶部那条空白带：不压战况，也不挡第一排角色 */
-  rr(L.pad, ty - 17, W - L.pad * 2, 24, 12);
-  ctx.fillStyle = 'rgba(20,16,28,.85)'; ctx.fill();
-  txt('拖动零食完成三消，喂给上方对应仓鼠', W / 2, ty, Math.max(11, Math.round(W * 0.031)), C.ink, 'center', true);
+  /* 合击手势或合击演出期间自动隐藏教学条，避免遮挡画面 */
+  if (!R.comboQte && !R.comboScene){
+    var ty = floorRect().top + 34;
+    rr(L.pad, ty - 17, W - L.pad * 2, 24, 12);
+    ctx.fillStyle = 'rgba(20,16,28,.85)'; ctx.fill();
+    txt('拖动零食完成三消，喂给上方对应仓鼠', W / 2, ty, Math.max(11, Math.round(W * 0.031)), C.ink, 'center', true);
+  }
 }
 
 /* 三消成功后：先讲"列位直连喂鼠"，再分三页讲三种零食，一页一条，点屏幕翻页；
@@ -4249,14 +4260,14 @@ var TUT_RES = [
     desc: '每列上方都有对应仓鼠头像！消掉哪一列的零食，就优先喂给正上方那只仓鼠。',
     hint: '空位或退场列消除不浪费，会自动平均分给场上所有队友' },
   { type: 0, name: '技能能量 (+技)', from: '花生', col: '#ffd98a',
-    desc: '消掉花生优先给该列仓鼠充能技能（+技），攒满立刻放技能；也能攒大招「爆产」。',
+    desc: '消掉花生优先给该列仓鼠充能技能（+技），攒满立刻自动放技；也能攒大招「爆产」。',
     hint: '棋盘上亮着的花生就是技能能量来源' },
   { type: 1, name: '个人护盾 (+盾)', from: '饼干', col: '#9fc6ff',
     desc: '消掉饼干优先给该列仓鼠套护盾（+盾），溢出的护盾会自动分给队友抗伤。',
     hint: '棋盘上亮着的饼干就是护盾来源' },
   { type: 2, name: '攻击加成 (+攻)', from: '瓜子', col: '#79c98a',
-    desc: '消掉瓜子让该列仓鼠 4.5 秒攻击 +25%（亮绿框「攻↑」），并补充零件自动开炮台。',
-    hint: '棋盘上亮着的绿瓜子就是增伤与零件来源' }
+    desc: '消掉瓜子让该列仓鼠 4.5 秒攻击 +25%（亮绿框「攻↑」）；单次移动触发 2 连消即可划手势放职业合击！',
+    hint: '棋盘上亮着的绿瓜子就是增伤来源，连消越多合击越强' }
 ];
 
 function tutResIndex(){ return clamp(R.tutRes | 0, 0, TUT_RES.length - 1); }
@@ -4982,7 +4993,7 @@ function drawComboCastStrip(units, ux, uy, uw, uh, col, alpha, now, sep){
   var gap = compact ? 10 : 14;
   var totalW = cnt * pillW + (cnt - 1) * gap;
   var bx = ux + Math.round((uw - totalW) / 2);
-  var by = uy + uh - pillH - 36; /* 紧贴舞台底部护甲/零件条上方，不遮挡中场 */
+  var by = uy + uh - pillH - 12; /* 紧贴舞台底部边缘，不遮挡中场 */
 
   ctx.save();
   ctx.globalAlpha = alpha;
