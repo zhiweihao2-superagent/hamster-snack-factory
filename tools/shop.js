@@ -2237,13 +2237,13 @@ function drawMapPage(){
   function registerBuilding(bx, by, kind, title, sub, alertTxt, onArrive){
     drawMapBuilding(bx, by, bW, bH, kind, title, sub, alertTxt, function(){
       if (by + bH < vpTop || by > vpBot) return;
+      if (MAP.walk) return;
       sfx('tap');
-      MAP.autoScroll = false;
+      MAP.autoScroll = true;
       var targetWX = bx + bW / 2, targetWY = campFloorY;
-      var ptsB = (curFloorNow === 0)
-        ? [{ x: hxW, y: curAnchor.y }, { x: entryStair.botX, y: entryStair.botY }, { x: entryStair.topX, y: entryStair.topY, stair: true }, { x: targetWX, y: targetWY }]
-        : [{ x: hxW, y: curAnchor.y }, { x: targetWX, y: targetWY }];
-      mapStartWalkPath(ptsB, 280, onArrive);
+      var ptsB = buildWalkWaypoints(curAnchor.x, curAnchor.y, curFloorNow, targetWX, targetWY, -1);
+      var durB = Math.min(1450, 420 + (curFloorNow + 1) * 260);
+      mapStartWalkPath(ptsB, durB, onArrive);
     });
   }
   registerBuilding(bX0, bY, 'team', '休息室', '队伍 · 战' + squadOnCount() + '/' + fieldCap(), anyGearAlert ? '可转职!' : '', function(){
@@ -2355,13 +2355,15 @@ function drawMapPage(){
     if (!isLocked && sy > vpTop - 20 && sy < vpBot + 20){
       (function(targetLv, tNode){
         shopHit(sx - 44, sy - 38, 88, 66, function(){
-          if (MAP.selLv === targetLv && !MAP.walk){ sfx('tap'); return; }
+          if (MAP.walk) return;
+          if (MAP.selLv === targetLv){ sfx('tap'); return; }
           sfx('tap');
           var fromF = curAnchor.floor;
           MAP.selLv = targetLv;
           MAP.autoScroll = true;
-          var ptsN = buildWalkWaypoints(hxW, curAnchor.y, fromF, tNode.x, tNode.y, tNode.floor);
-          mapStartWalkPath(ptsN, fromF !== tNode.floor ? 780 : 340, null);
+          var ptsN = buildWalkWaypoints(curAnchor.x, curAnchor.y, fromF, tNode.x, tNode.y, tNode.floor);
+          var fDiff = Math.abs(fromF - tNode.floor);
+          mapStartWalkPath(ptsN, fDiff > 0 ? Math.min(1450, 480 + fDiff * 300) : 340, null);
         });
       })(lv2, np);
     }
