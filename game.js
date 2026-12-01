@@ -11820,8 +11820,9 @@ function drawRatDetail(){
   txt(st.name, tx, cardY + 30, Math.round(W * 0.045), C.ink, "left", true);
   txt(ratLineLabel(rat) + (onSquad ? " · 上场中" : ""), tx, cardY + 51,
       Math.max(10, Math.round(W * 0.027)), onSquad ? "#79c98a" : '#b5acc9', "left", true);
-  txt("★" + ratScore(rat) + "  ·  天赋 " + (rat.talents || []).length + "/3  ·  技能 " + (rat.skills || []).length,
-      tx, cardY + 72, Math.max(10, Math.round(W * 0.025)), "#ffd98a", "left");
+  var dg = drawGradeBadge(rat, W - pad - 12, cardY + 14, false);
+  txt(dg.key + "级·" + dg.name + "  ·  天赋 " + (rat.talents || []).length + "/3  ·  技能 " + (rat.skills || []).length,
+      tx, cardY + 72, Math.max(10, Math.round(W * 0.025)), dg.col, "left", true);
   var uTmp = makeUnit(ratId(rat), 0);
   var magVal = (typeof unitMag === "function") ? unitMag(uTmp) : 0;
   txt("生命 " + st.hp + " · 出手 " + (st.atkMs ? (st.atkMs / 1000).toFixed(1) + "s" : "不攻击") +
@@ -12555,22 +12556,28 @@ function drawGachaReveal(){
   var gridH = rows * cell + (rows - 1) * gapY;
   var x0 = (W - gridW) / 2, y0 = H * 0.34 - gridH / 2 + 40;
 
+  var topGrade = null;
   for (var i = 0; i < list.length; i++){
     var r = list[i];
+    var gr = ratGrade(r.rat);
+    if (!topGrade || gr.tier > topGrade.tier) topGrade = gr;
     var t = age - 420 - i * 55;                 /* 每张错开翻牌 */
     var cx = x0 + (i % cols) * (cell + gapX) + cell / 2;
     var cy = y0 + Math.floor(i / cols) * (cell + gapY) + cell / 2;
 
     if (t < 0){
-      /* 卡背 */
+      /* 卡背：高品级（S/SS/SSS）提前泛微光，拉满翻牌期待感 */
       var pulse = 0.9 + 0.1 * Math.sin(now / 180 + i);
       ctx.save();
       ctx.translate(cx, cy);
       ctx.scale(pulse, pulse);
       rr(-cell / 2 + 2, -cell / 2 + 2, cell - 4, cell - 4, 10);
-      ctx.fillStyle = 'rgba(232,172,80,.14)'; ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(232,172,80,.55)'; ctx.stroke();
-      txt('?', 0, 6, Math.round(cell * 0.42), 'rgba(232,172,80,.75)', 'center', true);
+      ctx.fillStyle = gr.tier >= 3 ? 'rgba(255,212,102,.24)' : (gr.tier >= 2 ? 'rgba(195,126,255,.20)' : 'rgba(232,172,80,.14)');
+      ctx.fill();
+      ctx.lineWidth = gr.tier >= 2 ? 2.2 : 1.8;
+      ctx.strokeStyle = gr.tier >= 2 ? gr.border : 'rgba(232,172,80,.55)';
+      ctx.stroke();
+      txt('?', 0, 6, Math.round(cell * 0.42), gr.tier >= 2 ? gr.col : 'rgba(232,172,80,.75)', 'center', true);
       ctx.restore();
     } else {
       /* 翻牌：横向从 0 展开 */
@@ -12579,37 +12586,55 @@ function drawGachaReveal(){
       ctx.save();
       ctx.translate(cx, cy);
       ctx.scale(Math.max(0.02, sx), 1);
+      if (gr.glow && k >= 1){
+        ctx.shadowColor = gr.glow;
+        ctx.shadowBlur = gr.tier >= 3 ? 16 : 10;
+      }
       rr(-cell / 2 + 2, -cell / 2 + 2, cell - 4, cell - 4, 10);
-      ctx.fillStyle = r.t3 ? 'rgba(232,172,80,.22)' : 'rgba(255,255,255,.05)'; ctx.fill();
-      ctx.lineWidth = r.t3 ? 2.5 : 1;
-      ctx.strokeStyle = r.t3 ? '#ffd166' : 'rgba(255,255,255,.18)';
+      ctx.fillStyle = gr.bg; ctx.fill();
+      ctx.lineWidth = gr.tier >= 3 ? 2.4 : (gr.tier >= 2 ? 1.8 : 1.2);
+      ctx.strokeStyle = gr.border;
       ctx.stroke();
       ctx.restore();
 
       if (k >= 1){
         drawRatAt(r.rat, cx, cy - (list.length > 1 ? 4 : 8), 64, 1);
+        drawGradeBadge(r.rat, cx + cell / 2 - 4, cy - cell / 2 + 4, list.length > 1);
         if (list.length === 1){
-          txt((LINE_NAME[r.rat.line] || '') + ' · ' + (TIER_LABEL[r.rat.tier || 1] || ''),
-              cx, cy + cell * 0.42, Math.round(W * 0.032), C.ink, 'center', true);
-          txt(talentText(r.rat), cx, cy + cell * 0.55, Math.round(W * 0.028), '#ffd98a', 'center');
+          txt((LINE_NAME[r.rat.line] || '') + ' · ' + (TIER_LABEL[r.rat.tier || 1] || '') + ' · ' + gr.key + '级' + gr.name,
+              cx, cy + cell * 0.44, Math.round(W * 0.032), gr.col, 'center', true);
+          txt(talentText(r.rat), cx, cy + cell * 0.58, Math.round(W * 0.028), '#ffd98a', 'center');
+          var skNames = (r.rat.skills || []).map(function(s){
+            var sd = skillDefs()[s.id] || {};
+            return (sd.name || s.id) + (['Ⅰ', 'Ⅱ', 'Ⅲ'][(s.lv || 1) - 1] || '');
+          });
+          if (skNames.length){
+            txt('主动技：' + skNames.join(' · '), cx, cy + cell * 0.72, Math.round(W * 0.026), '#8fb8ff', 'center', true);
+          }
         }
       }
     }
   }
 
-  /* Ⅲ 级爆光 */
-  if (REVEAL.t3 && age > 700){
-    var a = Math.min(1, (age - 700) / 300);
+  /* 抽到 S / SS / SSS 或 Ⅲ 级天赋：全屏品级爆光 + 顶部出货欢呼横幅 */
+  var showBurst = (topGrade && topGrade.tier >= 2) || REVEAL.t3;
+  if (showBurst && age > 650){
+    var a = Math.min(1, (age - 650) / 300);
+    var bCol = (topGrade && topGrade.tier >= 4) ? '255,118,76'
+             : ((topGrade && topGrade.tier >= 3) || REVEAL.t3 ? '255,209,102' : '195,126,255');
+    var bTitle = (topGrade && topGrade.tier >= 4) ? '🔥 出彩！SSS 级神话仓鼠！'
+               : ((topGrade && topGrade.tier >= 3) ? '🌟 出金！SS 级传说仓鼠！'
+               : (REVEAL.t3 ? ('★NEW★ Ⅲ 级天赋 · ' + REVEAL.t3) : '✨ 出紫！S 级稀有仓鼠！'));
+    var bTxtCol = (topGrade && topGrade.tier >= 3) || REVEAL.t3 ? '#ffd466' : '#dfa8ff';
     ctx.save();
-    ctx.globalAlpha = a * (0.75 + 0.25 * Math.sin(now / 160));
+    ctx.globalAlpha = a * (0.72 + 0.28 * Math.sin(now / 150));
     var g = ctx.createRadialGradient(W / 2, H * 0.34, 10, W / 2, H * 0.34, W * 0.8);
-    g.addColorStop(0, 'rgba(255,209,102,.55)');
-    g.addColorStop(1, 'rgba(255,209,102,0)');
+    g.addColorStop(0, 'rgba(' + bCol + ',.48)');
+    g.addColorStop(1, 'rgba(' + bCol + ',0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
-    txt('★NEW★ Ⅲ 级天赋 · ' + REVEAL.t3, W / 2, H * 0.16,
-        Math.round(W * 0.045), '#ffd166', 'center', true);
+    txt(bTitle, W / 2, H * 0.16, Math.round(W * 0.044), bTxtCol, 'center', true);
   }
 
   /* 结果去向：加入队伍 / 满员折碎片 */
@@ -13036,7 +13061,7 @@ function drawBoxPage(){
   var cur = box[BOX.sel];
   txt(ratLabel(cur) + ' · ' + ratLineLabel(cur), pad + 14, oy + 24,
       Math.max(11, Math.round(W * 0.029)), C.ink, 'left', true);
-  txt('★' + ratScore(cur), W - pad - 14, oy + 24, Math.max(11, Math.round(W * 0.028)), '#ffd166', 'right', true);
+  drawGradeBadge(cur, W - pad - 12, oy + 12, false);
 
   var romanB = ['Ⅰ', 'Ⅱ', 'Ⅲ'];
   var tl = (cur.talents || []).map(function(t){
@@ -13254,7 +13279,8 @@ function drawFuse(){
       if (sks.length > fMax) txt('+' + (sks.length - fMax), cx + 7 + fMax * 20 + 2, cy + 52, 8, '#b8d4ff', 'left', true);
     }
     /* 第4行：评分 + 技能数 */
-    txt('★' + ratScore(r), cx + 7, cy + chh - 5, 8.5, '#ffd166', 'left', true);
+    var fg = ratGrade(r);
+    txt(fg.key, cx + 7, cy + chh - 5, 8.8, fg.col, 'left', true);
     txt(sks.length + '技/' + ((r.talents || []).length) + '赋', cx + cw - 7, cy + chh - 5, 8, '#a89ec0', 'right');
     (function(pickedRef){
       shopHit(cx, cy, cw, chh, function(){
@@ -13918,6 +13944,39 @@ function ratScore(rat){
   for (var j = 0; j < sk.length; j++) n += (sk[j].lv || 1);
   return n;
 }
+
+/* 按「天赋等级 + 主动技能等级(×2权重)」给仓鼠自动评定品级（B / A / S / SS / SSS） */
+function ratGrade(rat){
+  if (!rat) return { key: 'B', name: '普通', col: '#a9a1be', bg: 'rgba(169,161,190,0.16)', border: 'rgba(169,161,190,0.42)', glow: null, pts: 0, tier: 0 };
+  var pts = 0;
+  var ts = rat.talents || [];
+  for (var i = 0; i < ts.length; i++) pts += (ts[i].lv || 1);
+  var sk = rat.skills || [];
+  for (var j = 0; j < sk.length; j++) pts += (sk[j].lv || 1) * 2;
+  if (pts >= 11) return { key: 'SSS', name: '神话', col: '#ffe88a', bg: 'rgba(255,96,68,0.34)', border: '#ff7a59', glow: 'rgba(255,118,76,0.58)', pts: pts, tier: 4 };
+  if (pts >= 7)  return { key: 'SS',  name: '传说', col: '#ffd466', bg: 'rgba(255,212,102,0.24)', border: '#ffd466', glow: 'rgba(255,212,102,0.52)', pts: pts, tier: 3 };
+  if (pts >= 4)  return { key: 'S',   name: '稀有', col: '#d59bff', bg: 'rgba(195,126,255,0.22)', border: '#c988ff', glow: 'rgba(195,126,255,0.42)', pts: pts, tier: 2 };
+  if (pts >= 2)  return { key: 'A',   name: '精良', col: '#74d1ff', bg: 'rgba(102,199,255,0.20)', border: '#66c7ff', glow: null, pts: pts, tier: 1 };
+  return { key: 'B', name: '普通', col: '#a9a1be', bg: 'rgba(169,161,190,0.14)', border: 'rgba(169,161,190,0.36)', glow: null, pts: pts, tier: 0 };
+}
+
+/* 像素风品级徽章（右对齐于 rx，顶边 y） */
+function drawGradeBadge(rat, rx, y, compact){
+  var g = ratGrade(rat);
+  var bw = compact ? (g.key.length >= 3 ? 28 : (g.key.length === 2 ? 22 : 17))
+                   : (g.key.length >= 3 ? 34 : (g.key.length === 2 ? 27 : 21));
+  var bh = compact ? 13 : 16;
+  var bx = rx - bw;
+  ctx.save();
+  rr(bx, y, bw, bh, 4);
+  ctx.fillStyle = g.bg; ctx.fill();
+  ctx.lineWidth = g.tier >= 3 ? 1.4 : 1;
+  ctx.strokeStyle = g.border; ctx.stroke();
+  txt(g.key, bx + bw / 2, y + (compact ? 9.8 : 11.8), compact ? 8 : 9.5, g.col, 'center', true);
+  ctx.restore();
+  return g;
+}
+
 /* 技能类型色点（物理橙 / 魔法蓝 / 增益绿），最多画 4 个 */
 function drawSkillDots(rat, x, y){
   var sk = rat && rat.skills ? rat.skills : [];
@@ -13950,17 +14009,20 @@ function drawRatCard(x, y, w, h, idx){
   if (!rat) return;
   var onSquad = SHOP.squad.indexOf(idx) >= 0;
   var selected = SHOP.sel === idx;
+  var gr = ratGrade(rat);
   pxPanel(x, y, w, h,
           selected ? "rgba(56,42,30,.94)" : "rgba(32,25,46,.92)",
-          selected ? '#ffd166' : (onSquad ? "rgba(121,201,138,.62)" : 'rgba(255,255,255,.14)'),
-          selected ? 2 : 1);
+          selected ? '#ffd166' : (gr.tier >= 2 ? gr.border : (onSquad ? "rgba(121,201,138,.62)" : 'rgba(255,255,255,.14)')),
+          selected ? 2 : (gr.tier >= 3 ? 1.5 : 1));
 
   /* 64×64 像素立绘（随职业与阶变化）+ 小底框 + 职业纹章 */
   var headS = 38;
   var midY2 = y + 7 + headS / 2;
   rr(x + 7, y + 7, headS, headS, 5);
   ctx.fillStyle = "rgba(16,12,26,.65)"; ctx.fill();
-  ctx.lineWidth = 1; ctx.strokeStyle = "rgba(255,255,255,.08)"; ctx.stroke();
+  ctx.lineWidth = gr.tier >= 2 ? 1.3 : 1;
+  ctx.strokeStyle = gr.tier >= 2 ? gr.border : "rgba(255,255,255,.08)";
+  ctx.stroke();
   var artImg = (typeof ratArt64 === "function") ? ratArt64(rat) : null;
   if (!artImg) artImg = (typeof artFromMap === "function") ? artFromMap(unitArtMap(), ["none-1", "head-base"]) : null;
   if (artImg){
@@ -13977,7 +14039,7 @@ function drawRatCard(x, y, w, h, idx){
   var name = ratLabel(rat);
   if (name.length > 4) name = name.slice(0, 4);
   txt(name, tx, midY2 + Math.round(nameFs * 0.36), nameFs, C.ink, "left", true);
-  txt("★" + ratScore(rat), x + w - 9, y + 21, Math.max(10, Math.round(W * 0.025)), "#ffd166", "right", true);
+  drawGradeBadge(rat, x + w - 8, y + 10, false);
 
   /* 职业 + 阶 + 一句描述 */
   var subFs = Math.max(10, Math.round(W * 0.024));
