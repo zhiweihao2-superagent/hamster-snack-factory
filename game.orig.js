@@ -1351,39 +1351,51 @@ function drawTitle(){
     ctx.restore();
   }
 
-  /* 招牌风像素主标题：暖金渐变 + 粗深棕立体描边 + 暗底托盘 */
-  var cy = Math.round(H * 0.285);
-  var titleFs = Math.round(W * 0.108);
+  /* 招牌风像素主标题：使用点阵像素字体 px12（整数倍 48px 锐利对齐）+ 暖金渐变 + 硬朗深棕像素描边 */
+  var cy = Math.round(H * 0.295);
+  var titleFs = (W >= 360) ? 48 : 36;
+  var fam = (typeof PIXEL_FONT_OK !== 'undefined' && PIXEL_FONT_OK && typeof PIXEL_FAMILY !== 'undefined')
+    ? (PIXEL_FAMILY + ',-apple-system,"PingFang SC","Microsoft YaHei",sans-serif')
+    : '-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+
+  /* 标题上方小徽章 */
+  var topTagW = 148, topTagH = 20, topTagY = cy - titleFs - 22;
+  rr(Math.round((W - topTagW) / 2), topTagY, topTagW, topTagH, 5);
+  ctx.fillStyle = 'rgba(24,17,38,.82)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,212,102,.52)'; ctx.stroke();
+  txt('★ 像素三消 · 策略养成 ★', W / 2, topTagY + 13.5, 10, '#ffe18c', 'center', true);
+
   ctx.save();
-  ctx.font = '700 ' + titleFs + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.imageSmoothingEnabled = false;
+  ctx.font = '700 ' + titleFs + 'px ' + fam;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  /* 立体厚阴影 */
-  ctx.fillStyle = '#1e110c';
-  ctx.fillText('仓鼠零食工厂', W / 2, cy + 4);
-  ctx.fillText('仓鼠零食工厂', W / 2 + 2, cy + 4);
-  /* 深棕粗描边 */
-  ctx.lineWidth = 6;
+  /* 像素台阶立体阴影 */
+  ctx.fillStyle = '#180c09';
+  ctx.fillText('仓鼠零食工厂', Math.round(W / 2), cy + 5);
+  ctx.fillText('仓鼠零食工厂', Math.round(W / 2) + 3, cy + 5);
+  /* 深棕像素描边 */
+  ctx.lineWidth = 7;
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = '#331b12';
-  ctx.strokeText('仓鼠零食工厂', W / 2, cy);
+  ctx.strokeStyle = '#2e150e';
+  ctx.strokeText('仓鼠零食工厂', Math.round(W / 2), cy);
   /* 暖金渐变主体 */
-  var lg = ctx.createLinearGradient(0, cy - titleFs * 0.85, 0, cy + 4);
-  lg.addColorStop(0, '#fff3c4');
-  lg.addColorStop(0.55, '#f5ba4a');
-  lg.addColorStop(1, '#d87d28');
+  var lg = ctx.createLinearGradient(0, cy - titleFs * 0.88, 0, cy + 4);
+  lg.addColorStop(0, '#fff9d6');
+  lg.addColorStop(0.52, '#ffd052');
+  lg.addColorStop(1, '#dd7a24');
   ctx.fillStyle = lg;
-  ctx.fillText('仓鼠零食工厂', W / 2, cy);
+  ctx.fillText('仓鼠零食工厂', Math.round(W / 2), cy);
   ctx.restore();
 
-  /* 副标题：加半透明暗底胶囊，彻底压住背后货架杂线 */
-  var subY = cy + Math.round(W * 0.088);
-  var subFs = Math.max(11, Math.round(W * 0.033));
-  var subW = Math.min(W - L.pad * 2, 266), subH = 24;
-  rr((W - subW) / 2, subY - 17, subW, subH, 6);
-  ctx.fillStyle = 'rgba(18,13,26,.76)'; ctx.fill();
-  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(232,172,80,.35)'; ctx.stroke();
-  txt('交换三消 · 掉落连击 · 集齐礼盒', W / 2, subY, subFs, '#efe6fa', 'center', true);
+  /* 副标题：加半透明暗底像素胶囊，清晰传达当前核心玩法 */
+  var subY = cy + 32;
+  var subFs = 12;
+  var subW = Math.min(W - L.pad * 2, 260), subH = 26;
+  rr(Math.round((W - subW) / 2), subY - 18, subW, subH, 6);
+  ctx.fillStyle = 'rgba(20,14,32,.84)'; ctx.fill();
+  ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(255,212,102,.42)'; ctx.stroke();
+  txt('三消供能 · 连消合击 · 仓鼠养成', W / 2, subY, subFs, '#f5ecff', 'center', true);
 
   if (!tArt){
     var hs = Math.round(W * 0.16);
@@ -1393,7 +1405,7 @@ function drawTitle(){
 
   /* 立体像素街机风「开一局」按钮 */
   var bw = Math.round(W * 0.58), bh = Math.round(Math.min(54, H * 0.07));
-  var bx = W / 2 - bw / 2, by = Math.round(H * 0.68);
+  var bx = W / 2 - bw / 2, by = Math.round(H * 0.67);
   var bRad = 8, bDepth = 5;
   rr(bx, by, bw, bh, bRad);
   ctx.fillStyle = '#9c5f18'; ctx.fill();
@@ -1407,11 +1419,8 @@ function drawTitle(){
   ctx.restore();
   rr(bx, by, bw, bh, bRad);
   ctx.lineWidth = 1.5; ctx.strokeStyle = '#331b12'; ctx.stroke();
-  txt('开 一 局', bx + bw / 2, by + (bh - bDepth) * 0.68, Math.round(W * 0.048), '#24150e', 'center', true);
+  txt('开 一 局', bx + bw / 2, by + (bh - bDepth) * 0.68, 20, '#24150e', 'center', true);
   HIT.start = [bx, by, bw, bh];
-
-  txt('五关订单 · 三选一强化 · 一张礼盒图案', W / 2, by + bh + 34,
-      Math.max(10, Math.round(W * 0.031)), C.muted, 'center');
 }
 
 function draw(){

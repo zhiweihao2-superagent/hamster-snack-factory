@@ -4502,13 +4502,25 @@ drawTitle = function(){
   var hasTitleArt = (typeof artFromMap === "function") && !!artFromMap(unitArtMap(), ["title-art"]);
   if (!hasTitleArt) drawTeamStrip();
   var bh = Math.round(Math.min(54, H * 0.07));
-  var y = Math.round(H * 0.68) + bh + 34;
-  var fs = Math.min(14, Math.max(11, Math.round(W * 0.031)));
-  ctx.fillStyle = C.bg;
-  ctx.fillRect(0, y - fs - 4, W, fs * 2 + 8);
-  var pillW = Math.min(W - L.pad * 2, 290), pillH = 30;
-  pxPanel((W - pillW) / 2, y - 20, pillW, pillH, 'rgba(34,27,48,.88)', 'rgba(232,172,80,.35)', 1);
-  txt('12 关四章 · 最高第 ' + SHOP.best + ' 关 · 金币 ' + SHOP.coins, W / 2, y, fs, '#e4dcf2', 'center', true);
+  var btnBot = Math.round(H * 0.67) + bh;
+
+  /* 3 个像素特色小标签：12 关四章 · 手势合击 · 抽卡评级 */
+  var tags = ['12 关四章', '手势合击', '抽卡评级'];
+  var tGap = 8, tW = 84, tH = 22;
+  var tTotal = tags.length * tW + (tags.length - 1) * tGap;
+  var tx0 = Math.round((W - tTotal) / 2), ty0 = btnBot + 16;
+  for (var ti = 0; ti < tags.length; ti++){
+    var txx = tx0 + ti * (tW + tGap);
+    pxPanel(txx, ty0, tW, tH, 'rgba(30,23,46,.88)', 'rgba(199,182,255,.32)', 1);
+    txt(tags[ti], txx + tW / 2, ty0 + 14.5, 10, '#dfd4ff', 'center', true);
+  }
+
+  /* 进度条：最高关卡 + 金币 */
+  var y = ty0 + tH + 26;
+  var fs = 12;
+  var pillW = Math.min(W - L.pad * 2, 268), pillH = 30;
+  pxPanel(Math.round((W - pillW) / 2), y - 20, pillW, pillH, 'rgba(34,27,48,.90)', 'rgba(255,212,102,.38)', 1);
+  txt('最高第 ' + SHOP.best + ' 关  ·  金币 ' + SHOP.coins, W / 2, y - 1, fs, '#ffe6a8', 'center', true);
   if (window.BUILD_TAG){
     txt(window.BUILD_TAG, W - 14, H - 14, Math.max(9, Math.round(W * 0.023)), '#7d7396', 'right');
   }
