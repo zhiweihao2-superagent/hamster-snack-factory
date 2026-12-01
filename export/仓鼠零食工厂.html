@@ -15024,7 +15024,24 @@ function drawBoxPage(){
   gachaBackBtn(pad);
   txt('盒 ' + box.length + '/' + boxCap() + ' · 仓鼠栏 ' + SHOP.rats.length + '/' + rosterCap() +
       ' · 碎片 ' + (SHOP.shard | 0),
-      pad, 66, Math.max(10, Math.round(W * 0.026)), '#b5acc9', 'left');
+      pad, 66, Math.max(10, Math.round(W * 0.025)), '#b5acc9', 'left');
+  if (box.length > 1){
+    var sbW = 66, sbH = 20, sbX = W - pad - sbW, sbY = 51;
+    pxPanel(sbX, sbY, sbW, sbH, 'rgba(46,36,68,.92)', 'rgba(255,209,102,.55)', 1);
+    txt('按品质排 ↓', sbX + sbW / 2, sbY + 13.5, 8.5, '#ffe399', 'center', true);
+    shopHit(sbX, sbY, sbW, sbH, function(){
+      box.sort(function(a, b){
+        var ga = ratGrade(a), gb = ratGrade(b);
+        if (gb.pts !== ga.pts) return gb.pts - ga.pts;
+        if ((b.tier || 1) !== (a.tier || 1)) return (b.tier || 1) - (a.tier || 1);
+        return ((b.skills ? b.skills.length : 0) - (a.skills ? a.skills.length : 0)) ||
+               ((b.talents ? b.talents.length : 0) - (a.talents ? a.talents.length : 0));
+      });
+      BOX.page = 0; BOX.sel = -1;
+      if (typeof saveShop === 'function') saveShop();
+      sfx('tap');
+    });
+  }
 
   if (!box.length){
     txt('盒子里还没有仓鼠', W / 2, H * 0.36,
@@ -15043,8 +15060,8 @@ function drawBoxPage(){
   var COLS = 3, ROWS = 3, PER = COLS * ROWS;
   var gx = 8, gy = 8;
   var cw = Math.round((W - pad * 2 - gx * (COLS - 1)) / COLS);
-  var ch = Math.round(cw * 0.86);
-  var top = 80;
+  var ch = Math.round(cw * 0.88);
+  var top = 78;
   var pages = Math.max(1, Math.ceil(box.length / PER));
   BOX.page = Math.min(Math.max(0, BOX.page | 0), pages - 1);
   var start = BOX.page * PER;
@@ -15064,46 +15081,80 @@ function drawBoxPage(){
     }
     var rat = box[i];
     var sel = BOX.sel === i;
-    pxPanel(cx, cy, cw, ch,
-            sel ? 'rgba(64,48,30,.94)' : 'rgba(34,27,48,.9)',
-            sel ? '#ffd166' : 'rgba(255,255,255,.14)', sel ? 2 : 1);
-    drawRatAt(rat, cx + cw / 2, cy + ch * 0.43, Math.min(48, ch * 0.48), 1);
-    /* 顶部直接展示携带的主动技能图标（最多 4 个图标，一眼看清带了什么技能） */
+    var gr = ratGrade(rat);
+    /* 按品级给卡面着色：SSS 红金 / SS 传说金 / S 稀有紫 / A 精良蓝 / B 普通灰，一眼区分好坏 */
+    var cardBg = sel ? 'rgba(68,50,28,.96)'
+      : (gr.tier >= 4 ? 'rgba(66,26,28,.94)'
+      : (gr.tier === 3 ? 'rgba(58,44,22,.94)'
+      : (gr.tier === 2 ? 'rgba(46,28,64,.94)'
+      : (gr.tier === 1 ? 'rgba(24,42,60,.92)' : 'rgba(30,25,42,.88)'))));
+    var cardBd = sel ? '#fff2b3' : (gr.tier >= 1 ? gr.border : 'rgba(150,142,174,.26)');
+    var cardLw = sel ? 2.2 : (gr.tier >= 3 ? 1.8 : (gr.tier >= 1 ? 1.3 : 1));
+    pxPanel(cx, cy, cw, ch, cardBg, cardBd, cardLw);
+
+    /* 高品级顶部光带 + 立绘底光 */
+    if (gr.tier >= 1){
+      ctx.fillStyle = gr.col;
+      ctx.fillRect(cx + 3, cy + 2, cw - 6, 2);
+    }
+    if (gr.glow){
+      ctx.save();
+      ctx.fillStyle = gr.glow;
+      ctx.globalAlpha = 0.22;
+      ctx.fillRect(cx + 12, cy + 20, cw - 24, Math.round(ch * 0.42));
+      ctx.restore();
+    }
+
+    drawRatAt(rat, cx + cw / 2, cy + ch * 0.45, Math.min(46, ch * 0.46), 1);
+
+    /* 右上角醒目品级徽章（SSS / SS / S / A / B） */
+    drawGradeBadge(rat, cx + cw - 5, cy + 6, true);
+
+    /* 左上角展示携带的主动技能图标（最多 3 个，避免与右上角品级徽章冲突） */
     var bSk = rat.skills || [];
     if (bSk.length){
-      var maxIc = Math.min(4, bSk.length);
-      var icSz = 16, icGap = 3;
-      var sx0 = cx + 6, sy0 = cy + 6;
+      var maxIc = Math.min(3, bSk.length);
+      var icSz = 14, icGap = 2;
+      var sx0 = cx + 5, sy0 = cy + 6;
       for (var bi2 = 0; bi2 < maxIc; bi2++){
         var sItem = bSk[bi2];
         var sd = skillDefs()[sItem.id] || {};
         var sCol = sd.kind === 'mag' ? '#8fb8ff' : (sd.kind === 'buff' ? '#79c98a' : '#ffb37a');
         var ix = sx0 + bi2 * (icSz + icGap);
-        rr(ix, sy0, icSz, icSz, 4);
-        ctx.fillStyle = 'rgba(20,16,32,.88)'; ctx.fill();
+        rr(ix, sy0, icSz, icSz, 3);
+        ctx.fillStyle = 'rgba(18,14,28,.90)'; ctx.fill();
         ctx.lineWidth = 1; ctx.strokeStyle = sCol; ctx.stroke();
-        var okIc = drawSkillIcon(sItem.id, ix + icSz / 2, sy0 + icSz / 2, 13);
+        var okIc = drawSkillIcon(sItem.id, ix + icSz / 2, sy0 + icSz / 2, 11);
         if (!okIc){
-          txt((sd.name || sItem.id || '?').slice(0, 1), ix + icSz / 2, sy0 + 11.5, 8.5, sCol, 'center', true);
+          txt((sd.name || sItem.id || '?').slice(0, 1), ix + icSz / 2, sy0 + 10.5, 8, sCol, 'center', true);
         }
         if ((sItem.lv || 1) > 1){
-          txt(String(sItem.lv), ix + icSz - 2, sy0 + icSz - 1.5, 7, '#ffe680', 'right', true);
+          txt(String(sItem.lv), ix + icSz - 1.5, sy0 + icSz - 1, 6.5, '#ffe680', 'right', true);
         }
       }
       if (bSk.length > maxIc){
-        txt('+' + (bSk.length - maxIc), sx0 + maxIc * (icSz + icGap) + 2, sy0 + 11.5, 8, '#b8d4ff', 'left', true);
+        txt('+' + (bSk.length - maxIc), sx0 + maxIc * (icSz + icGap) + 1, sy0 + 10.5, 7.5, '#b8d4ff', 'left', true);
       }
     }
+
+    /* 底部第一行：名字（若为高阶仓鼠附带 2阶/3阶 标） */
     var name = ratLabel(rat); if (name.length > 4) name = name.slice(0, 4);
-    txt(name, cx + cw / 2, cy + ch - 22, Math.max(10, Math.round(W * 0.027)), C.ink, 'center', true);
+    var tierTag = (rat.tier && rat.tier > 1) ? (' ' + rat.tier + '阶') : '';
+    txt(name + tierTag, cx + cw / 2, cy + ch - 21, Math.max(9.5, Math.round(W * 0.025)),
+        gr.tier >= 3 ? '#fff3cc' : C.ink, 'center', true);
+
+    /* 底部第二行：直观好坏摘要（多天赋显示 +N，无天赋无技能标灰提示普通） */
     var ts = rat.talents || [];
     if (ts.length){
       var roman = ['Ⅰ', 'Ⅱ', 'Ⅲ'];
       var t0 = ts[0];
-      txt((TALENT_DEF[t0.id] ? TALENT_DEF[t0.id].name : t0.id).slice(0, 2) + roman[(t0.lv || 1) - 1],
-          cx + cw / 2, cy + ch - 7, Math.max(9, Math.round(W * 0.023)), '#ffd98a', 'center');
+      var tStr = (TALENT_DEF[t0.id] ? TALENT_DEF[t0.id].name : t0.id).slice(0, 2) + (roman[(t0.lv || 1) - 1] || '');
+      if (ts.length > 1) tStr += ' +' + (ts.length - 1);
+      txt(tStr, cx + cw / 2, cy + ch - 7, Math.max(8.5, Math.round(W * 0.022)), '#ffd98a', 'center', ts.length > 1);
+    } else if (bSk.length){
+      txt('技' + bSk.length + ' · ' + gr.name, cx + cw / 2, cy + ch - 7, Math.max(8.5, Math.round(W * 0.022)), gr.col, 'center');
     } else {
-      txt(ratLineLabel(rat), cx + cw / 2, cy + ch - 7, Math.max(9, Math.round(W * 0.022)), '#9d93b5', 'center');
+      txt('普通 · 无天赋', cx + cw / 2, cy + ch - 7, Math.max(8.5, Math.round(W * 0.021)), '#7d7396', 'center');
     }
     (function(idx){
       shopHit(cx, cy, cw, ch, function(){ BOX.sel = (BOX.sel === idx) ? -1 : idx; sfx('tap'); });
