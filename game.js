@@ -2204,6 +2204,16 @@ var PIXEL_FONT_OK = false;
 
 function loadPixelFont(done){
   try {
+    /* 微信小游戏：用 wx.loadFont 加载包内独立 TTF 文件 */
+    if (typeof wx !== 'undefined' && wx && typeof wx.loadFont === 'function' && window.PIXEL_FONT_PATH){
+      var wxFam = wx.loadFont(window.PIXEL_FONT_PATH);
+      if (wxFam){
+        PIXEL_FAMILY = wxFam;
+        PIXEL_FONT_OK = true;
+        if (done) done(true);
+        return;
+      }
+    }
     if (typeof window === 'undefined' || !window.PIXEL_FONT || typeof FontFace === 'undefined'){
       if (done) done(false);
       return;
@@ -2255,13 +2265,18 @@ function saveNow(){
 
 loadSave();
 
-/* ---------- 2. 音效：WebAudio 现场合成，不占包体，微信也能出声 ---------- */
-var AC = null, AC_DEAD = false, SFX_GAIN = 0.11;
+/* ---------- 2. 音乐 & 音效：WebAudio / 微信 WebAudio 实时芯片合成，零额外包体 ---------- */
+var AC = null, AC_DEAD = false, SFX_GAIN = 0.11, BGM_GAIN = 0.042;
+var AUDIO_UNLOCKED = false, APP_HIDDEN = false;
 
 function audioCtx(){
   if (AC || AC_DEAD) return AC;
   try {
     var Ctor = window.AudioContext || window.webkitAudioContext;
+    if (!Ctor && typeof wx !== 'undefined' && wx && typeof wx.createWebAudioContext === 'function'){
+      AC = wx.createWebAudioContext();
+      return AC;
+    }
     if (!Ctor){ AC_DEAD = true; return null; }
     AC = new Ctor();
   } catch (e) { AC_DEAD = true; AC = null; }
@@ -2269,13 +2284,200 @@ function audioCtx(){
 }
 
 function unlockAudio(){
+  AUDIO_UNLOCKED = true;
   var c = audioCtx();
   if (!c) return;
   try { if (c.state === 'suspended' && c.resume) c.resume(); } catch (e) {}
+  bgmEnsureTimer();
 }
 
+function toggleAudioMute(){
+  SAVE.mute = !SAVE.mute;
+  saveNow();
+  if (SAVE.mute){
+    bgmStop();
+  } else {
+    unlockAudio();
+    sfx('tap');
+  }
+  return SAVE.mute;
+}
+
+/* 像素小喇叭图标按钮（通用绘制：封面/商店/战斗都能直接用） */
+function drawMuteBtn(x, y, size){
+  var muted = !!SAVE.mute;
+  ctx.save();
+  rr(x, y, size, size, 8);
+  ctx.fillStyle = muted ? 'rgba(42,32,56,.88)' : 'rgba(56,44,82,.92)';
+  ctx.fill();
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = muted ? 'rgba(180,166,204,.38)' : 'rgba(255,214,102,.65)';
+  ctx.stroke();
+  /* 像素小喇叭轮廓 */
+  var cx = Math.round(x + size * 0.38), cy = Math.round(y + size * 0.50);
+  ctx.fillStyle = muted ? '#8f84a8' : '#ffd98a';
+  ctx.fillRect(cx - 5, cy - 3, 4, 6);
+  ctx.beginPath();
+  ctx.moveTo(cx - 1, cy - 3);
+  ctx.lineTo(cx + 4, cy - 7);
+  ctx.lineTo(cx + 4, cy + 7);
+  ctx.lineTo(cx - 1, cy + 3);
+  ctx.closePath();
+  ctx.fill();
+  if (muted){
+    ctx.strokeStyle = '#ff7b6b';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(cx + 6, cy - 4); ctx.lineTo(cx + 11, cy + 4);
+    ctx.moveTo(cx + 11, cy - 4); ctx.lineTo(cx + 6, cy + 4);
+    ctx.stroke();
+  } else {
+    ctx.strokeStyle = '#ffd98a';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(cx + 5, cy, 4, -0.7, 0.7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx + 5, cy, 7.5, -0.65, 0.65); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* 3 首原声像素芯片 BGM（封面/商店欢快烘焙风 · 普通战斗轻快闯关风 · Boss 燃系压迫风） */
+var NOTE_HZ = {
+  0: 0,
+  C3: 130.81, D3: 146.83, Eb3: 155.56, E3: 164.81, F3: 174.61, G3: 196.00, Ab3: 207.65, A3: 220.00, Bb3: 233.08, B3: 246.94,
+  C4: 261.63, D4: 293.66, Eb4: 311.13, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392.00, Ab4: 415.30, A4: 440.00, Bb4: 466.16, B4: 493.88,
+  C5: 523.25, D5: 587.33, Eb5: 622.25, E5: 659.25, F5: 698.46, Fs5: 739.99, G5: 783.99, A5: 880.00, Bb5: 932.33, B5: 987.77,
+  C6: 1046.50, D6: 1174.66
+};
+
+var BGM_TRACKS = {
+  /* 轻松暖心烘焙工厂风（C 大调，118 BPM） */
+  shop: {
+    stepMs: 254,
+    lead: ['E5',0,'G5','A5','G5',0,'E5','C5', 'D5',0,'E5','G5','E5',0,0,0,
+           'A5',0,'G5','E5','F5',0,'E5','D5', 'E5','G5','C6','G5','E5',0,'D5',0],
+    bass: ['C3',0,'G3',0,'C3',0,'G3',0, 'F3',0,'C4',0,'G3',0,'D3',0,
+           'A3',0,'E3',0,'F3',0,'C3',0, 'G3',0,'B3',0,'C3',0,'G3',0],
+    leadType: 'triangle', bassType: 'sine', hat: false
+  },
+  /* 轻快三消战斗风（G 大调，138 BPM） */
+  battle: {
+    stepMs: 217,
+    lead: ['G5','B5','D6',0,'B5','A5','G5',0, 'E5','G5','A5','B5','A5',0,'G5',0,
+           'G5','B5','D6','B5','C6',0,'A5','Fs5', 'G5','A5','B5','D6','G5',0,0,0],
+    bass: ['G3','G3','D3','G3','E3','E3','B3','E3', 'C3','C3','G3','C3','D3','D3','A3','D3',
+           'G3','G3','D3','G3','C3','C3','D3','D3', 'E3','G3','D3','A3','G3',0,'D3',0],
+    leadType: 'square', bassType: 'triangle', hat: true
+  },
+  /* Boss 燃系紧迫风（D 小调，152 BPM） */
+  boss: {
+    stepMs: 197,
+    lead: ['D5',0,'F5','A5','Bb5','A5','G5','F5', 'E5',0,'G5','A5','G5','F5','E5','D5',
+           'D5','F5','A5','D6','C6','Bb5','A5','G5', 'A5',0,'Bb5','A5','F5','E5','D5',0],
+    bass: ['D3','D3','A3','D3','Bb3','Bb3','F3','Bb3', 'C3','C3','G3','C3','A3','A3','E3','A3',
+           'D3','D3','A3','D3','G3','G3','D3','G3', 'A3','A3','E3','A3','D3','A3','D3',0],
+    leadType: 'sawtooth', bassType: 'triangle', hat: true
+  }
+};
+
+var BGM = { track: '', step: 0, timer: null };
+
+function bgmDesiredTrack(){
+  if (SAVE.mute || APP_HIDDEN || !AUDIO_UNLOCKED) return '';
+  if (typeof S === 'undefined' || !S) return 'shop';
+  if (S.phase === 'win' || S.phase === 'lose') return '';
+  if (S.phase === 'play'){
+    if (typeof R !== 'undefined' && R && Array.isArray(R.enemies)){
+      for (var i = 0; i < R.enemies.length; i++){
+        if (R.enemies[i] && R.enemies[i].alive && R.enemies[i].boss) return 'boss';
+      }
+    }
+    return 'battle';
+  }
+  return 'shop';
+}
+
+function bgmPlayNote(freq, durSec, type, gainVal){
+  if (!freq || SAVE.mute || APP_HIDDEN) return;
+  var c = audioCtx();
+  if (!c || c.state === 'suspended') return;
+  try {
+    var t0 = c.currentTime || 0;
+    var osc = c.createOscillator();
+    var env = c.createGain();
+    osc.type = type || 'triangle';
+    osc.frequency.setValueAtTime(freq, t0);
+    env.gain.setValueAtTime(0.0001, t0);
+    env.gain.linearRampToValueAtTime(gainVal, t0 + 0.012);
+    env.gain.exponentialRampToValueAtTime(0.0001, t0 + Math.max(0.04, durSec));
+    osc.connect(env);
+    env.connect(c.destination);
+    osc.start(t0);
+    osc.stop(t0 + durSec + 0.03);
+  } catch (e) {}
+}
+
+function bgmTick(){
+  var want = bgmDesiredTrack();
+  if (!want){
+    bgmStop();
+    return;
+  }
+  if (want !== BGM.track){
+    BGM.track = want;
+    BGM.step = 0;
+  }
+  var tr = BGM_TRACKS[BGM.track];
+  if (!tr) return;
+  var idx = BGM.step % tr.lead.length;
+  var dur = (tr.stepMs / 1000) * 0.85;
+  var lNote = tr.lead[idx];
+  var bNote = tr.bass[idx];
+  if (lNote && NOTE_HZ[lNote]){
+    bgmPlayNote(NOTE_HZ[lNote], dur, tr.leadType, tr.leadType === 'sawtooth' ? BGM_GAIN * 0.55 : (tr.leadType === 'square' ? BGM_GAIN * 0.62 : BGM_GAIN));
+  }
+  if (bNote && NOTE_HZ[bNote]){
+    bgmPlayNote(NOTE_HZ[bNote], dur * 0.92, tr.bassType, BGM_GAIN * 0.95);
+  }
+  if (tr.hat && (idx % 2 === 1)){
+    noise(26, 0.012, 6500);
+  }
+  BGM.step = (BGM.step + 1) % tr.lead.length;
+  BGM.timer = setTimeout(bgmTick, tr.stepMs);
+}
+
+function bgmEnsureTimer(){
+  if (BGM.timer || SAVE.mute || APP_HIDDEN || !AUDIO_UNLOCKED) return;
+  var want = bgmDesiredTrack();
+  if (!want) return;
+  BGM.track = want;
+  BGM.timer = setTimeout(bgmTick, 80);
+}
+
+function bgmStop(){
+  if (BGM.timer){ clearTimeout(BGM.timer); BGM.timer = null; }
+  BGM.track = '';
+}
+
+/* 微信 & 浏览器前后台生命周期：切后台自动静音暂停，回前台自动恢复 */
+try {
+  if (typeof wx !== 'undefined' && wx){
+    if (typeof wx.onHide === 'function') wx.onHide(function(){ APP_HIDDEN = true; bgmStop(); try { if (AC && AC.suspend) AC.suspend(); } catch (e) {} });
+    if (typeof wx.onShow === 'function') wx.onShow(function(){ APP_HIDDEN = false; try { if (AC && AC.resume) AC.resume(); } catch (e) {} bgmEnsureTimer(); });
+  }
+  if (typeof document !== 'undefined' && document.addEventListener){
+    document.addEventListener('visibilitychange', function(){
+      APP_HIDDEN = !!document.hidden;
+      if (APP_HIDDEN){ bgmStop(); try { if (AC && AC.suspend) AC.suspend(); } catch (e) {} }
+      else { try { if (AC && AC.resume) AC.resume(); } catch (e) {} bgmEnsureTimer(); }
+    });
+  }
+} catch (e) {}
+
+window.__bgmState = function(){ return { track: BGM.track, step: BGM.step, muted: !!SAVE.mute, unlocked: AUDIO_UNLOCKED, active: !!BGM.timer }; };
+window.__toggleMute = toggleAudioMute;
+
 function blip(freq, toFreq, ms, type, gain, delay){
-  if (SAVE.mute) return;
+  if (SAVE.mute || APP_HIDDEN) return;
   var c = audioCtx();
   if (!c) return;
   try {
@@ -2296,7 +2498,7 @@ function blip(freq, toFreq, ms, type, gain, delay){
 }
 
 function noise(ms, gain, lowpass){
-  if (SAVE.mute) return;
+  if (SAVE.mute || APP_HIDDEN) return;
   var c = audioCtx();
   if (!c || !c.createBuffer) return;
   try {
@@ -2331,33 +2533,59 @@ function sfx(name, opt){
   try { return sfx0(name, opt); } catch (e) { return; }
 }
 function sfx0(name, opt){
-  if (SAVE.mute) return;
+  if (SAVE.mute || APP_HIDDEN) return;
   opt = opt || {};
   if (name === 'tap'){
-    blip(660, 480, 70, 'square', 0.05);
+    blip(660, 480, 65, 'square', 0.048);
   } else if (name === 'swap'){
-    blip(520, 760, 80, 'sine', 0.07);
+    blip(520, 760, 75, 'triangle', 0.07);
   } else if (name === 'invalid'){
     blip(220, 160, 110, 'sawtooth', 0.05);
   } else if (name === 'pop'){
-    /* 消除：一声脆响 + 一点点噪声，连击越高越亮 */
-    var step = Math.min(6, Math.max(0, (opt.round || 1) - 1));
-    blip(560 + step * 90, 900 + step * 110, 110, 'triangle', 0.09);
-    noise(55, 0.045, 2200);
+    /* 消除：五声音阶逐连击上扬 + 清脆爆裂噪声 */
+    var penta = [523, 587, 659, 784, 880, 1047, 1175];
+    var step = Math.min(penta.length - 1, Math.max(0, (opt.round || 1) - 1));
+    var f0 = penta[step];
+    blip(f0, f0 * 1.35, 110, 'triangle', 0.095);
+    blip(f0 * 2, f0 * 2.2, 65, 'sine', 0.035, 0.02);
+    noise(50, 0.04, 2400);
   } else if (name === 'combo'){
-    blip(520, 660, 90, 'triangle', 0.07);
-    blip(780, 980, 110, 'triangle', 0.06, 0.06);
+    blip(587, 784, 85, 'triangle', 0.08);
+    blip(880, 1175, 120, 'triangle', 0.07, 0.055);
+  } else if (name === 'ult'){
+    /* 合击/大招：爆发琶音 + 低频冲击 */
+    var un = [523, 659, 784, 1047, 1319];
+    for (var ui = 0; ui < un.length; ui++) blip(un[ui], un[ui] * 1.05, 130, 'square', 0.065, ui * 0.045);
+    blip(160, 70, 220, 'sawtooth', 0.09, 0.14);
+    noise(180, 0.065, 3400);
+  } else if (name === 'buy' || name === 'coin'){
+    /* 金币叮当双响 */
+    blip(988, 988, 65, 'square', 0.055);
+    blip(1319, 1319, 150, 'triangle', 0.075, 0.06);
+  } else if (name === 'promote'){
+    /* 转职成功：明亮升阶号角 */
+    var pn = [523, 659, 784, 1047, 1319];
+    for (var pi = 0; pi < pn.length; pi++) blip(pn[pi], pn[pi], 170, 'triangle', 0.08, pi * 0.07);
+    blip(1568, 1568, 320, 'sine', 0.05, 0.34);
+  } else if (name === 'bossWarn'){
+    /* Boss 登场警报 */
+    blip(196, 147, 220, 'sawtooth', 0.095);
+    blip(147, 110, 280, 'sawtooth', 0.10, 0.18);
+    noise(240, 0.06, 1400);
   } else if (name === 'tool'){
     blip(180, 940, 200, 'sawtooth', 0.08);
     noise(160, 0.06, 3200);
   } else if (name === 'pick'){
-    blip(720, 720, 90, 'sine', 0.07);
-    blip(960, 960, 130, 'sine', 0.06, 0.08);
+    blip(720, 720, 85, 'triangle', 0.07);
+    blip(960, 960, 125, 'triangle', 0.065, 0.075);
   } else if (name === 'win'){
-    var notes = [523, 659, 784, 1047];
-    for (var i = 0; i < notes.length; i++) blip(notes[i], notes[i], 200, 'triangle', 0.08, i * 0.11);
+    var notes = [523, 659, 784, 1047, 1319];
+    for (var i = 0; i < notes.length; i++) blip(notes[i], notes[i], 210, 'triangle', 0.085, i * 0.10);
+    blip(1047, 1047, 420, 'sine', 0.05, 0.42);
   } else if (name === 'lose'){
-    blip(400, 180, 320, 'sine', 0.08);
+    blip(440, 349, 160, 'triangle', 0.075);
+    blip(349, 261, 180, 'triangle', 0.07, 0.14);
+    blip(261, 174, 340, 'sine', 0.08, 0.28);
   } else if (name === 'reshuffle'){
     blip(300, 620, 160, 'sine', 0.06);
   } else if (name === 'hit'){
@@ -2409,7 +2637,7 @@ function sfx0(name, opt){
     blip(620, 180, 180, 'square', 0.08);
     noise(140, 0.06, 2400);
   } else if (name === 'fuseWin'){
-    /* 炼妖成功：宽厚的大三和弦 */
+    /* 组装成功：宽厚的大三和弦 */
     var fnotes = [523, 659, 784, 1047];
     for (var fi = 0; fi < fnotes.length; fi++) blip(fnotes[fi], fnotes[fi], 260, 'triangle', 0.07, fi * 0.09);
     blip(1568, 1568, 520, 'sine', 0.04, 0.3);
@@ -2521,21 +2749,19 @@ finishLevel = function(){
 
 /* ---------- 5. 标题页：存档回显 + 音效开关 ---------- */
 function toggleMute(){
-  SAVE.mute = !SAVE.mute;
-  saveNow();
-  if (!SAVE.mute) sfx('tap');
+  return toggleAudioMute();
 }
 
 function drawMuteChip(){
-  var w = Math.round(Math.min(100, W * 0.25));
-  var h = Math.round(Math.min(34, Math.max(28, W * 0.082)));
+  var w = Math.round(Math.min(92, W * 0.24));
+  var h = Math.round(Math.min(32, Math.max(26, W * 0.078)));
   var x = W - L.pad - w, y = Math.round(Math.max(14, H * 0.022));
   rr(x, y, w, h, h / 2);
   ctx.fillStyle = SAVE.mute ? 'rgba(24,19,36,.84)' : 'rgba(34,26,48,.88)'; ctx.fill();
   ctx.lineWidth = 1.2;
   ctx.strokeStyle = SAVE.mute ? 'rgba(155,146,180,.5)' : 'rgba(232,172,80,.85)';
   ctx.stroke();
-  txt(SAVE.mute ? '音效 关' : '音效 开', x + w / 2, y + h * 0.65,
+  txt(SAVE.mute ? '声音 关' : '声音 开', x + w / 2, y + h * 0.65,
       Math.max(11, Math.round(W * 0.03)), SAVE.mute ? '#b0a6c6' : '#ffd98a', 'center', true);
   HIT.mute = [x, y, w, h];
 }
@@ -3393,7 +3619,7 @@ function spawnWave(idx){
   if (bossName){
     R.banner = { text: '⚠ BOSS 来袭 · ' + bossName, t0: performance.now(), holdMs: 2200, boss: true };
     juice('hitBig');
-    sfx('elite');
+    sfx('bossWarn');
     pushLog('⚠ BOSS ' + bossName + ' 进场！');
   } else {
     R.banner = { text: '第 ' + (idx + 1) + ' / ' + R.waveTotal + ' 波', t0: performance.now() };
@@ -9839,7 +10065,7 @@ drawHeader = function(){
   var p = L.pad, y = Math.round(L.headerH * 0.66);
   txt('第 ' + S.level + ' 关 · ' + CHAPTER.name, p, y, Math.round(W * 0.041), C.ink, 'left', true);
 
-  /* 右上角极简「重开」胶囊（原底部道具栏已移除） */
+  /* 右上角极简「重开」胶囊 + 声音开关 */
   var rw = 44, rh = 22;
   var rx = W - p - rw, ry = Math.round((L.headerH - rh) / 2) + 2;
   rr(rx, ry, rw, rh, 11);
@@ -9848,7 +10074,11 @@ drawHeader = function(){
   txt('重开', rx + rw / 2, ry + 15, 10, C.muted, 'center', true);
   HIT.restart = [rx, ry, rw, rh];
 
-  txt('消除 ' + (S.swapCount || 0) + ' 次', rx - 8, y, Math.round(W * 0.030), C.muted, 'right', true);
+  var ms = 22, mx = rx - ms - 6;
+  if (typeof drawMuteBtn === 'function') drawMuteBtn(mx, ry, ms);
+  HIT.mute = [mx, ry, ms, ms];
+
+  txt('消除 ' + (S.swapCount || 0) + ' 次', mx - 8, y, Math.round(W * 0.029), C.muted, 'right', true);
 };
 
 /* ---------- 18. 结算卡片：换成 RPG 数据 ---------- */
@@ -9934,15 +10164,21 @@ function useUlt(){
   R.ultFlash = now + 520;
   R.comboBanner = { text: '全厂爆产!', sub: '全屏穿透重击 ' + dmg, color: '#ffd466', t0: now, dur: 1100 };
   juice('crit');
-  sfx('combo', { round: 3 });
+  sfx('ult');
   checkBattleEnd();
   return true;
 }
 
 canvas.addEventListener('pointerdown', function(e){
   try {
+    if (typeof unlockAudio === 'function') unlockAudio();
     var rect = canvas.getBoundingClientRect();
     var pt = [e.clientX - rect.left, e.clientY - rect.top - SAFE_TOP];
+    if (S.phase === 'play' && HIT.mute && inRect(pt, HIT.mute)){
+      if (typeof toggleAudioMute === 'function') toggleAudioMute();
+      e.preventDefault(); e.stopImmediatePropagation();
+      return;
+    }
     if (HIT.ult && inRect(pt, HIT.ult)){
       var blockedNow = explainUlt();          /* 停电关：先说清原因 */
       if (blockedNow || useUlt()){ e.preventDefault(); e.stopImmediatePropagation(); }
@@ -14418,7 +14654,11 @@ function drawShop(){
   txt('图鉴', cdX + cdW / 2, cdY + 15, 10, '#d5c8ff', 'center', true);
   shopHit(cdX, cdY, cdW, cdH, function(){ SHOP.codex = true; sfx('tap'); });
 
-  txt('金币 ' + SHOP.coins, cdX - 10, hY, Math.round(W * 0.039), '#ffd166', 'right', true);
+  var ms = 22, mx = cdX - ms - 6;
+  if (typeof drawMuteBtn === 'function') drawMuteBtn(mx, cdY, ms);
+  shopHit(mx, cdY, ms, ms, function(){ if (typeof toggleAudioMute === 'function') toggleAudioMute(); });
+
+  txt('金币 ' + SHOP.coins, mx - 8, hY, Math.round(W * 0.038), '#ffd166', 'right', true);
 
   /* 顶部精简为 3 个宽大主导航：队伍 / 组装 / 商店（一步直达） */
   var barN = 3, barGap = 8, barH2 = 34;
@@ -15214,7 +15454,7 @@ function gearUse(ratIdx, key){
   }
   rebuildUnitsIfShop();
   shopSave();
-  sfx('pick');
+  sfx('promote');
   return true;
 }
 
@@ -15268,7 +15508,7 @@ function buyOffer(idx){
   o.sold = true;
   rebuildUnitsIfShop();
   shopSave();
-  sfx('pick');
+  sfx('buy');
 }
 
 /* ---------- 摇奖机：花 20 金币摇一次，出货率明示 + 五连保底 ---------- */
@@ -15374,6 +15614,7 @@ function rebuildUnitsIfShop(){
 /* ---------- 10. 商店与封面输入（捕获阶段，先于棋盘） ---------- */
 canvas.addEventListener('pointerdown', function(e){
   if (S.phase !== 'shop' && S.phase !== 'title') return;
+  if (typeof unlockAudio === 'function') unlockAudio();
   try {
     var rect = canvas.getBoundingClientRect();
     var pt = [e.clientX - rect.left, e.clientY - rect.top - SAFE_TOP];
@@ -15760,12 +16001,40 @@ drawTitle = function(){
     });
   }
 
+  /* 微信合规：左上角「适龄提示 8+」像素徽标 + 右上角音乐/音效开关 */
+  var ageX = 14, ageY = 14, ageW = 36, ageH = 42;
+  ctx.save();
+  rr(ageX, ageY, ageW, ageH, 6);
+  ctx.fillStyle = '#1f9e55'; ctx.fill();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = '#eafff0'; ctx.stroke();
+  rr(ageX + 2, ageY + 2, ageW - 4, 12, 4);
+  ctx.fillStyle = '#136b38'; ctx.fill();
+  txt('CADPA', ageX + ageW / 2, ageY + 11, 7, '#d8ffe8', 'center', true);
+  txt('8+', ageX + ageW / 2, ageY + 29, 14, '#ffffff', 'center', true);
+  txt('适龄提示', ageX + ageW / 2, ageY + 39, 7, '#eafff0', 'center', true);
+  ctx.restore();
+  shopHit(ageX, ageY, ageW, ageH, function(){
+    sfx('tap');
+    toast('适龄提示 8+：本游戏为轻度益智策略小游戏，适合 8 岁及以上玩家');
+  });
+
+  if (HIT.mute){
+    shopHit(HIT.mute[0], HIT.mute[1], HIT.mute[2], HIT.mute[3], function(){
+      if (typeof toggleAudioMute === 'function') toggleAudioMute();
+    });
+  }
+
   /* 底部简洁存档提示（有存档时展示最高关与金币） */
   if (saved){
-    txt('最高第 ' + SHOP.best + ' 关  ·  金币 ' + SHOP.coins, W / 2, sy + sh + 26, 11, '#bfb5d6', 'center', true);
+    txt('最高第 ' + SHOP.best + ' 关  ·  金币 ' + SHOP.coins, W / 2, sy + sh + 22, 11, '#bfb5d6', 'center', true);
   }
+  /* 微信提审必备：《健康游戏忠告》 */
+  var advY = H - 24;
+  txt('抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。', W / 2, advY, 8, 'rgba(182,172,208,0.68)', 'center');
+  txt('适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。', W / 2, advY + 12, 8, 'rgba(182,172,208,0.68)', 'center');
   if (window.BUILD_TAG){
-    txt(window.BUILD_TAG, W - 14, H - 14, Math.max(9, Math.round(W * 0.023)), '#7d7396', 'right');
+    var tagY = HIT.mute ? (HIT.mute[1] + HIT.mute[3] + 14) : 58;
+    txt(window.BUILD_TAG, W - 14, tagY, Math.max(8.5, Math.round(W * 0.022)), '#7d7396', 'right');
   }
   if (SHOP.resetConfirm) drawTitleResetModal();
 };

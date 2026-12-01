@@ -117,6 +117,7 @@ try {
     } catch (_e2) {}
   }
 
+  require('./js/asset-manifest.js');
   require('./js/core-game.js');
   win.__dshWxBootOk = true;
 } catch (bootErr) {

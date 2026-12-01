@@ -1,20 +1,3 @@
-/* Auto-generated WeChat WASubContext sandbox bridge — edit root game.js instead */
-var __wxRoot = (typeof GameGlobal !== "undefined") ? GameGlobal : ((typeof globalThis !== "undefined") ? globalThis : this);
-var window = __wxRoot.window || __wxRoot;
-var self = __wxRoot.self || window;
-var document = __wxRoot.document;
-var navigator = __wxRoot.navigator;
-var performance = __wxRoot.performance;
-var localStorage = __wxRoot.__wxStorage;
-try { if (!localStorage) localStorage = __wxRoot.localStorage; } catch (_e) {}
-var Image = __wxRoot.Image;
-var AudioContext = __wxRoot.AudioContext || window.AudioContext;
-var webkitAudioContext = __wxRoot.webkitAudioContext || window.webkitAudioContext || AudioContext;
-var HTMLCanvasElement = __wxRoot.HTMLCanvasElement;
-var FinalizationRegistry = __wxRoot.FinalizationRegistry;
-var CustomEvent = __wxRoot.CustomEvent;
-var requestAnimationFrame = function (cb) { return (__wxRoot.requestAnimationFrame || window.requestAnimationFrame).call(window, cb); };
-var cancelAnimationFrame = function (id) { return (__wxRoot.cancelAnimationFrame || window.cancelAnimationFrame).call(window, id); };
 (function(){
 'use strict';
 
@@ -44,7 +27,7 @@ var SAFE_TOP = 0, SAFE_BOT = 0;
 var TYPES = [
   { name:'花生', base:'#e8ac50', dark:'#a9762c', glyph:'peanut' },
   { name:'饼干', base:'#d96d55', dark:'#a34834', glyph:'cookie' },
-  { name:'瓜子', base:'#69a69c', dark:'#3f7368', glyph:'seed'   }
+  { name:'瓜子', base:'#6da373', dark:'#447049', glyph:'seed'   }
 ];
 
 /* ---------- 礼盒图案（先手工做三张） ---------- */
@@ -737,16 +720,17 @@ function layout(){
   W = canvas.clientWidth || 390;
   H = (canvas.clientHeight || 844) - SAFE_TOP - SAFE_BOT;
   var pad = Math.round(W * 0.045);
-  var headerH = Math.max(54, Math.round(H * 0.088));
-  var bottomH = Math.max(48, Math.round(H * 0.068));
+  var headerH = Math.max(36, Math.round(H * 0.048));
+  var bottomH = 14;
   var cs = Math.floor(Math.min((W - pad * 2) / N, (H * 0.46) / N));
   var boardW = cs * N;
   var boardY, giftY, giftH;
 
+  var colBarH = 44;
   for (var guard = 0; guard < 12; guard++){
     boardY = H - bottomH - boardW - Math.round(H * 0.02);
     giftY = headerH + Math.round(H * 0.01);
-    giftH = boardY - Math.round(H * 0.014) - giftY;
+    giftH = boardY - colBarH - 10 - giftY;
     if (giftH >= 96 || cs <= 26) break;
     cs--; boardW = cs * N;
   }
@@ -755,6 +739,7 @@ function layout(){
     pad: pad, headerH: headerH, bottomH: bottomH,
     cs: cs, boardW: boardW,
     boardX: Math.round((W - boardW) / 2), boardY: boardY,
+    colBarY: boardY - colBarH - 4, colBarH: colBarH,
     giftY: giftY, giftH: Math.max(60, giftH)
   };
 }
@@ -799,14 +784,46 @@ function txt(s, x, y, size, color, align, bold){
 function drawTile(x, y, size, t, dim){
   var ty = TYPES[t];
   if (!ty) return;
-  rr(x, y, size, size, size * 0.26);
+  var rad = Math.max(5, Math.round(size * 0.16));
+  var bevel = Math.max(3, Math.round(size * 0.065));
+  /* 底部暗厚边：做出实体方块按压感 */
+  rr(x, y, size, size, rad);
+  ctx.fillStyle = dim ? '#1e182a' : ty.dark;
+  ctx.fill();
+  /* 主体表面（略上移 bevel） */
+  rr(x, y, size, size - bevel, rad);
   ctx.fillStyle = dim ? '#2a2338' : ty.base;
   ctx.fill();
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = dim ? '#38304d' : ty.dark;
+  /* 顶部高光细边 */
+  if (!dim){
+    ctx.save();
+    rr(x + 1, y + 1, size - 2, size - bevel - 2, Math.max(3, rad - 1));
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,.24)';
+    ctx.fillRect(x, y, size, 3);
+    ctx.restore();
+  }
+  rr(x, y, size, size, rad);
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = dim ? '#38304d' : 'rgba(28,20,38,.55)';
   ctx.stroke();
 
-  var cx = x + size / 2, cy = y + size / 2, s = size;
+  var cx = x + size / 2, cy = y + (size - bevel) / 2, s = size;
+  /* 棋子贴图（Codex 生成的零食图 → 96px 四色调色板）：有图就画图，没图退回矢量形状 */
+  var TILE_ART_KEYS = ['tile-peanut-0', 'tile-cookie-0', 'tile-seed-0'];
+  var tileImg = null;
+  if (typeof artFromMap === "function"){
+    tileImg = artFromMap(unitArtMap(), [TILE_ART_KEYS[t] || TILE_ART_KEYS[0]]);
+  }
+  if (tileImg){
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (dim) ctx.globalAlpha = 0.5;
+    var side = Math.round(size * 0.80);
+    ctx.drawImage(tileImg, Math.round(cx - side / 2), Math.round(cy - side / 2), side, side);
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = ty.dark;
   if (ty.glyph === 'peanut'){
     ctx.beginPath(); ctx.arc(cx - s * 0.11, cy, s * 0.135, 0, Math.PI * 2); ctx.fill();
@@ -1087,65 +1104,7 @@ function drawParts(){
 }
 
 function drawBottom(){
-  var y = H - L.bottomH;
-  var hb = L.bottomH - Math.round(L.bottomH * 0.18);
-  rr(L.pad, y, W - L.pad * 2, hb, 10);
-  ctx.fillStyle = C.panel; ctx.fill();
-  ctx.lineWidth = 1; ctx.strokeStyle = C.line; ctx.stroke();
-
-  // 重开
-  var bw = Math.round(W * 0.15), bh = Math.round(hb * 0.62);
-  var bx = W - L.pad - 8 - bw, byy = y + Math.round((hb - bh) / 2);
-  rr(bx, byy, bw, bh, bh / 2);
-  ctx.fillStyle = C.panel2; ctx.fill();
-  ctx.lineWidth = 1; ctx.strokeStyle = C.line; ctx.stroke();
-  txt('重开', bx + bw / 2, byy + bh * 0.68, Math.max(10, Math.round(W * 0.032)), C.muted, 'center', true);
-  HIT.restart = [bx, byy, bw, bh];
-
-  // 三个工具：点一下用一次。有库存时亮着，用光变灰；等选格子的那个按下后描边变亮
-  var chip = Math.round(hb * 0.66);
-  var cy = y + Math.round((hb - chip) / 2);
-  var cx = L.pad + 8;
-  var roomW = bx - 8 - cx;
-  var gap = 6;
-  var bw2 = Math.min(Math.round(chip * 2.2), Math.floor((roomW - gap * 2) / 3));
-  var now = performance.now();
-  for (var i = 0; i < TOOLS.length; i++){
-    var t = TOOLS[i], n = S.tools[i] || 0;
-    var tx = cx + i * (bw2 + gap);
-    var on = n > 0, armed = S.arm === i;
-    rr(tx, cy, bw2, chip, 9);
-    ctx.fillStyle = on ? '#4a4160' : '#2a2338';
-    ctx.fill();
-    ctx.lineWidth = armed ? Math.max(2, Math.round(chip * 0.07)) : 1;
-    ctx.strokeStyle = armed ? C.amber : (on ? '#6d6188' : C.line);
-    ctx.stroke();
-    // 图标在左，文字「机 ×2」在右，各自占一块，谁也不压谁
-    var s = Math.round(chip * 0.56);
-    drawToolMark(tx + 7 + s / 2, cy + chip / 2, s, i, on);
-    var fs = Math.max(9, Math.round(chip * 0.34));
-    txt(t.mark + ' ×' + n, tx + bw2 - 7, cy + chip * 0.62, fs, on ? C.ink : '#6a6480', 'right', true);
-    if (armed && now % 900 < 560){
-      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(232,172,80,.6)';
-      rr(tx - 2, cy - 2, bw2 + 4, chip + 4, 10); ctx.stroke();
-    }
-    HIT['tool' + i] = [tx, cy, bw2, chip];
-  }
-  if (S.arm >= 0){
-    // 选了要指定格子的工具：给一句提示，否则玩家不知道下一步点哪儿。
-    // 只能放在礼盒区中间（盘上会盖住方块、盘下只有十几像素、工具条里没位置），
-    // 提示是临时的，压住礼盒剪影不挡任何操作。
-    var tipFs = Math.max(10, Math.round(W * 0.031));
-    ctx.font = '700 ' + tipFs + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
-    var tw = ctx.measureText(TOOLS[S.arm].tip).width;
-    var th = Math.round(tipFs * 2.0);
-    var tbx = Math.round((W - tw) / 2) - 11;
-    var tby = L.giftY + Math.round(L.giftH * 0.5) - Math.round(th / 2);
-    rr(tbx, tby, tw + 22, th, th / 2);
-    ctx.fillStyle = 'rgba(28,23,40,.96)'; ctx.fill();
-    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(232,172,80,.65)'; ctx.stroke();
-    txt(TOOLS[S.arm].tip, W / 2, tby + th * 0.67, tipFs, C.amber, 'center', true);
-  }
+  /* 底部三道具已精简移除，重开按钮移至顶栏右上角 */
 }
 
 /* 工具图标：全是代码画，跟零食方块一个语言 */
@@ -1358,24 +1317,98 @@ function w0(){ return Math.min(W - L.pad * 2, 340); }
 
 function drawTitle(){
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
-  var cy = Math.round(H * 0.3);
-  txt('仓鼠零食工厂', W / 2, cy, Math.round(W * 0.1), C.ink, 'center', true);
-  txt('交换三消 · 掉落连击 · 集齐礼盒', W / 2, cy + Math.round(W * 0.08),
-      Math.max(11, Math.round(W * 0.036)), C.muted, 'center');
+  /* 标题插画（title-art）：宽度铺满 + 底部柔和渐隐进背景，去掉左右硬黑边 */
+  var tArt = (typeof artFromMap === "function") ? artFromMap(unitArtMap(), ["title-art"]) : null;
+  if (tArt){
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    var ty2 = 0;
+    var drawH = Math.round(H * 0.66);
+    var imgW = tArt.naturalWidth || tArt.width || 1;
+    var imgH = tArt.naturalHeight || tArt.height || 1;
+    var srcRatio = imgW / imgH;
+    var dstRatio = W / Math.max(1, drawH);
+    var sx = 0, sy = 0, sw = imgW, sh = imgH;
+    if (srcRatio > dstRatio){
+      sw = Math.round(imgH * dstRatio);
+      sx = Math.round((imgW - sw) * 0.5);
+    } else {
+      sh = Math.round(imgW / dstRatio);
+      sy = Math.round((imgH - sh) * 0.78);
+    }
+    ctx.drawImage(tArt, sx, sy, sw, sh, 0, ty2, W, drawH);
+    /* 顶部与底部柔和渐隐，融入背景 */
+    var tg = ctx.createLinearGradient(0, ty2, 0, ty2 + 44);
+    tg.addColorStop(0, 'rgba(20,16,30,.58)');
+    tg.addColorStop(1, 'rgba(20,16,30,0)');
+    ctx.fillStyle = tg;
+    ctx.fillRect(0, ty2, W, 44);
+    var bgFade = ctx.createLinearGradient(0, ty2 + drawH - 80, 0, ty2 + drawH + 2);
+    bgFade.addColorStop(0, 'rgba(20,16,30,0)');
+    bgFade.addColorStop(1, '#1a1524');
+    ctx.fillStyle = bgFade;
+    ctx.fillRect(0, ty2 + drawH - 80, W, 82);
+    ctx.restore();
+  }
 
-  var hs = Math.round(W * 0.16);
-  for (var i = 0; i < 3; i++)
-    drawHamster(W / 2 - hs * 1.9 + i * hs * 1.4, cy + Math.round(W * 0.16), hs, i % 3, 0);
+  /* 招牌风像素主标题：使用点阵像素字体 px12（整数倍 48px 锐利对齐）+ 暖金渐变 + 硬朗深棕像素描边 */
+  var cy = Math.round(H * 0.278);
+  var titleFs = (W >= 360) ? 48 : 36;
+  var fam = (typeof PIXEL_FONT_OK !== 'undefined' && PIXEL_FONT_OK && typeof PIXEL_FAMILY !== 'undefined')
+    ? (PIXEL_FAMILY + ',-apple-system,"PingFang SC","Microsoft YaHei",sans-serif')
+    : '-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
 
-  var bw = Math.round(W * 0.56), bh = Math.round(Math.min(52, H * 0.07));
-  var bx = W / 2 - bw / 2, by = Math.round(H * 0.68);
-  rr(bx, by, bw, bh, bh / 2);
-  ctx.fillStyle = C.amber; ctx.fill();
-  txt('开一局', bx + bw / 2, by + bh * 0.65, Math.round(W * 0.045), '#241d2e', 'center', true);
-  HIT.start = [bx, by, bw, bh];
+  /* 标题上方像素小签（留足呼吸间距） */
+  var topTagW = 158, topTagH = 22, topTagY = cy - titleFs - 32;
+  var topTagX = Math.round((W - topTagW) / 2);
+  rr(topTagX, topTagY, topTagW, topTagH, 5);
+  ctx.fillStyle = 'rgba(22,15,36,.84)'; ctx.fill();
+  ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(255,212,102,.55)'; ctx.stroke();
+  /* 左右像素星点装饰 */
+  ctx.fillStyle = '#ffd466';
+  ctx.fillRect(topTagX + 7, topTagY + 9, 3, 3);
+  ctx.fillRect(topTagX + topTagW - 10, topTagY + 9, 3, 3);
+  txt('像素三消 · 策略养成', W / 2, topTagY + 14.5, 10.5, '#ffe394', 'center', true);
 
-  txt('五关订单 · 三选一强化 · 一张礼盒图案', W / 2, by + bh + 34,
-      Math.max(10, Math.round(W * 0.031)), C.muted, 'center');
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.font = '700 ' + titleFs + 'px ' + fam;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  /* 像素台阶立体阴影 */
+  ctx.fillStyle = '#180c09';
+  ctx.fillText('仓鼠零食工厂', Math.round(W / 2), cy + 5);
+  ctx.fillText('仓鼠零食工厂', Math.round(W / 2) + 3, cy + 5);
+  /* 深棕像素描边 */
+  ctx.lineWidth = 7;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#2e150e';
+  ctx.strokeText('仓鼠零食工厂', Math.round(W / 2), cy);
+  /* 暖金渐变主体 */
+  var lg = ctx.createLinearGradient(0, cy - titleFs * 0.88, 0, cy + 4);
+  lg.addColorStop(0, '#fffad9');
+  lg.addColorStop(0.50, '#ffd052');
+  lg.addColorStop(1, '#dd7a24');
+  ctx.fillStyle = lg;
+  ctx.fillText('仓鼠零食工厂', Math.round(W / 2), cy);
+  ctx.restore();
+
+  /* 副标题：下移留出舒展间距，半透明深紫底托压住背景货架 */
+  var subY = cy + 44;
+  var subFs = 12;
+  var subW = Math.min(W - L.pad * 2, 264), subH = 26;
+  var subX = Math.round((W - subW) / 2);
+  rr(subX, subY - 18, subW, subH, 6);
+  ctx.fillStyle = 'rgba(18,12,30,.86)'; ctx.fill();
+  ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(255,212,102,.42)'; ctx.stroke();
+  txt('三消供能 · 连消合击 · 仓鼠养成', W / 2, subY, subFs, '#f5ecff', 'center', true);
+
+  if (!tArt){
+    var hs = Math.round(W * 0.16);
+    for (var i = 0; i < 3; i++)
+      drawHamster(W / 2 - hs * 1.9 + i * hs * 1.4, cy + Math.round(W * 0.16), hs, i % 3, 0);
+  }
+  HIT.start = null;
 }
 
 function draw(){
@@ -1385,6 +1418,7 @@ function draw(){
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
   drawHeader();
   drawGiftPanel();
+  if (typeof drawColHamsterBar === 'function') drawColHamsterBar();
   drawBoard();
   drawBottom();
 
@@ -1415,26 +1449,39 @@ function onDown(e){
   var pt = [e.clientX - rect.left, e.clientY - rect.top - SAFE_TOP];
   drag = { start: pt, cell: hitCell(pt[0], pt[1]), done: false };
 
-  // 动画期间不接操作，否则连点会把还没演完的那一步顶掉
+  /* 胜负结算按钮与重开按钮：即使棋盘消除动画还没播完也立刻响应，绝不卡点击 */
+  if ((S.phase === 'win' || S.phase === 'lose') && inRect(pt, HIT.again)){
+    S.anim = null; S.sel = null;
+    if (S.phase === 'win') newRun((Date.now() ^ 0x5f3a) & 0x7fffffff);
+    else startLevel(S.level);
+    drag = null;
+    return;
+  }
+  if (inRect(pt, HIT.restart)){
+    S.anim = null; S.sel = null;
+    newRun((Date.now() ^ 0x1f) & 0x7fffffff);
+    drag = null;
+    return;
+  }
+
+  // 动画期间不接棋盘操作，否则连点会把还没演完的那一步顶掉
   if (S.anim){ drag = null; return; }
+  // 开局特色倒计时期间锁定棋盘，不许提前消除
+  if (S.phase === 'play' && typeof R !== 'undefined' && R.intro && performance.now() < R.intro.t0 + R.intro.dur){
+    drag = null;
+    return;
+  }
   if (S.phase === 'play' && S.hintOpen){
     if (inRect(pt, HIT.ok)){ S.hintOpen = false; drag = null; }
     return;
   }
-  if (S.phase === 'title'){ newRun(Date.now() & 0x7fffffff); drag = null; return; }
+  if (S.phase === 'title'){ if (HIT.start && inRect(pt, HIT.start)) newRun(Date.now() & 0x7fffffff); drag = null; return; }
   if (S.phase === 'pick'){
     for (var i = 0; i < S.cand.length; i++){
       if (inRect(pt, HIT['pick' + i])){ chooseUpgrade(S.cand[i]); drag = null; return; }
     }
     return;
   }
-  if ((S.phase === 'win' || S.phase === 'lose') && inRect(pt, HIT.again)){
-    if (S.phase === 'win') newRun((Date.now() ^ 0x5f3a) & 0x7fffffff);
-    else startLevel(S.level);
-    drag = null;
-    return;
-  }
-  if (inRect(pt, HIT.restart)){ newRun((Date.now() ^ 0x1f) & 0x7fffffff); drag = null; return; }
 
   // 底部三个工具：点一下用一次。需要选格子的按下后进入「待点」状态，再点盘面。
   if (S.phase === 'play'){
@@ -1470,6 +1517,7 @@ function onDown(e){
 
 function onMove(e){
   if (!drag || drag.done || S.phase !== 'play' || S.hintOpen) return;
+  if (typeof R !== 'undefined' && R.intro && performance.now() < R.intro.t0 + R.intro.dur) return;
   var rect = canvas.getBoundingClientRect();
   var px = e.clientX - rect.left, py = e.clientY - rect.top - SAFE_TOP;
   var dx = px - drag.start[0], dy = py - drag.start[1];
@@ -1490,6 +1538,7 @@ function onMove(e){
 function onUp(e){
   if (!drag) return;
   if (S.anim){ drag = null; return; }
+  if (typeof R !== 'undefined' && R.intro && performance.now() < R.intro.t0 + R.intro.dur){ drag = null; return; }
   var rect = canvas.getBoundingClientRect();
   var pt = [e.clientX - rect.left, e.clientY - rect.top - SAFE_TOP];
   if (!drag.done && S.phase === 'play' && !S.hintOpen){
@@ -1838,9 +1887,7 @@ window.__testRun = function(games, seed0, useTools){
 };
 
 
-/* ============================================================
-   dsh-game-studio 接入层（收编时追加，上面的原逻辑一行未改）
-   ============================================================ */
+/* ===== adapter.js ===== */
 /* ---------- 0. 工程清单：关卡、工具都从 game.json 的 rules 来 ---------- */
 var GAME = (typeof window !== 'undefined' && window.GAME) || {};
 var RULES = GAME.rules || {};
@@ -1865,6 +1912,54 @@ if (RULES.levels && RULES.levels.length){
 var SAVE_KEY = 'hamsterSnackFactory.save.v2';
 var SAVE = { best: 1, bestGain: 0, plays: 0, wins: 0, mute: false };
 
+/* ---------- 像素字体（12px 点阵，构建时以 base64 注入 window.PIXEL_FONT） ----------
+   目的：整个 UI 的文字也变成像素风。字体是「缝合像素字体 Fusion Pixel 12px」的 zh_hans 子集，
+   只保留游戏里真正用到的 1199 个字符（约 36 KB woff2），许可证 SIL OFL 1.1（见 tools/_font/x/OFL.txt）。 */
+var PIXEL_FAMILY = 'px12';
+var PIXEL_FONT_OK = false;
+
+function loadPixelFont(done){
+  try {
+    /* 微信小游戏：用 wx.loadFont 加载包内独立 TTF 文件 */
+    if (typeof wx !== 'undefined' && wx && typeof wx.loadFont === 'function' && window.PIXEL_FONT_PATH){
+      var wxFam = wx.loadFont(window.PIXEL_FONT_PATH);
+      if (wxFam){
+        PIXEL_FAMILY = wxFam;
+        PIXEL_FONT_OK = true;
+        if (done) done(true);
+        return;
+      }
+    }
+    if (typeof window === 'undefined' || !window.PIXEL_FONT || typeof FontFace === 'undefined'){
+      if (done) done(false);
+      return;
+    }
+    var face = new FontFace(PIXEL_FAMILY, 'url(' + window.PIXEL_FONT + ')');
+    face.load().then(function(f){
+      try { document.fonts.add(f); } catch (e) {}
+      PIXEL_FONT_OK = true;
+      if (done) done(true);
+    }).catch(function(){ if (done) done(false); });
+  } catch (e) { if (done) done(false); }
+}
+loadPixelFont();
+
+/* 文字统一走像素字体：字号取整（配合 2× DPR，笔画正好落在整数设备像素上） */
+var _txtBase = txt;
+txt = function(str, x, y, size, color, align, bold){
+  if (!PIXEL_FONT_OK){
+    _txtBase(str, x, y, size, color, align, bold);
+    return;
+  }
+  var px = Math.max(7, Math.round(size));
+  ctx.font = (bold ? '700 ' : '400 ') + px + 'px ' + PIXEL_FAMILY
+    + ',-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillStyle = color;
+  ctx.textAlign = align || 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(str, Math.round(x), Math.round(y));
+};
+
 function loadSave(){
   try {
     var raw = localStorage.getItem(SAVE_KEY);
@@ -1886,13 +1981,18 @@ function saveNow(){
 
 loadSave();
 
-/* ---------- 2. 音效：WebAudio 现场合成，不占包体，微信也能出声 ---------- */
-var AC = null, AC_DEAD = false, SFX_GAIN = 0.11;
+/* ---------- 2. 音乐 & 音效：WebAudio / 微信 WebAudio 实时芯片合成，零额外包体 ---------- */
+var AC = null, AC_DEAD = false, SFX_GAIN = 0.11, BGM_GAIN = 0.042;
+var AUDIO_UNLOCKED = false, APP_HIDDEN = false;
 
 function audioCtx(){
   if (AC || AC_DEAD) return AC;
   try {
     var Ctor = window.AudioContext || window.webkitAudioContext;
+    if (!Ctor && typeof wx !== 'undefined' && wx && typeof wx.createWebAudioContext === 'function'){
+      AC = wx.createWebAudioContext();
+      return AC;
+    }
     if (!Ctor){ AC_DEAD = true; return null; }
     AC = new Ctor();
   } catch (e) { AC_DEAD = true; AC = null; }
@@ -1900,13 +2000,200 @@ function audioCtx(){
 }
 
 function unlockAudio(){
+  AUDIO_UNLOCKED = true;
   var c = audioCtx();
   if (!c) return;
   try { if (c.state === 'suspended' && c.resume) c.resume(); } catch (e) {}
+  bgmEnsureTimer();
 }
 
+function toggleAudioMute(){
+  SAVE.mute = !SAVE.mute;
+  saveNow();
+  if (SAVE.mute){
+    bgmStop();
+  } else {
+    unlockAudio();
+    sfx('tap');
+  }
+  return SAVE.mute;
+}
+
+/* 像素小喇叭图标按钮（通用绘制：封面/商店/战斗都能直接用） */
+function drawMuteBtn(x, y, size){
+  var muted = !!SAVE.mute;
+  ctx.save();
+  rr(x, y, size, size, 8);
+  ctx.fillStyle = muted ? 'rgba(42,32,56,.88)' : 'rgba(56,44,82,.92)';
+  ctx.fill();
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = muted ? 'rgba(180,166,204,.38)' : 'rgba(255,214,102,.65)';
+  ctx.stroke();
+  /* 像素小喇叭轮廓 */
+  var cx = Math.round(x + size * 0.38), cy = Math.round(y + size * 0.50);
+  ctx.fillStyle = muted ? '#8f84a8' : '#ffd98a';
+  ctx.fillRect(cx - 5, cy - 3, 4, 6);
+  ctx.beginPath();
+  ctx.moveTo(cx - 1, cy - 3);
+  ctx.lineTo(cx + 4, cy - 7);
+  ctx.lineTo(cx + 4, cy + 7);
+  ctx.lineTo(cx - 1, cy + 3);
+  ctx.closePath();
+  ctx.fill();
+  if (muted){
+    ctx.strokeStyle = '#ff7b6b';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(cx + 6, cy - 4); ctx.lineTo(cx + 11, cy + 4);
+    ctx.moveTo(cx + 11, cy - 4); ctx.lineTo(cx + 6, cy + 4);
+    ctx.stroke();
+  } else {
+    ctx.strokeStyle = '#ffd98a';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(cx + 5, cy, 4, -0.7, 0.7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx + 5, cy, 7.5, -0.65, 0.65); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* 3 首原声像素芯片 BGM（封面/商店欢快烘焙风 · 普通战斗轻快闯关风 · Boss 燃系压迫风） */
+var NOTE_HZ = {
+  0: 0,
+  C3: 130.81, D3: 146.83, Eb3: 155.56, E3: 164.81, F3: 174.61, G3: 196.00, Ab3: 207.65, A3: 220.00, Bb3: 233.08, B3: 246.94,
+  C4: 261.63, D4: 293.66, Eb4: 311.13, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392.00, Ab4: 415.30, A4: 440.00, Bb4: 466.16, B4: 493.88,
+  C5: 523.25, D5: 587.33, Eb5: 622.25, E5: 659.25, F5: 698.46, Fs5: 739.99, G5: 783.99, A5: 880.00, Bb5: 932.33, B5: 987.77,
+  C6: 1046.50, D6: 1174.66
+};
+
+var BGM_TRACKS = {
+  /* 轻松暖心烘焙工厂风（C 大调，118 BPM） */
+  shop: {
+    stepMs: 254,
+    lead: ['E5',0,'G5','A5','G5',0,'E5','C5', 'D5',0,'E5','G5','E5',0,0,0,
+           'A5',0,'G5','E5','F5',0,'E5','D5', 'E5','G5','C6','G5','E5',0,'D5',0],
+    bass: ['C3',0,'G3',0,'C3',0,'G3',0, 'F3',0,'C4',0,'G3',0,'D3',0,
+           'A3',0,'E3',0,'F3',0,'C3',0, 'G3',0,'B3',0,'C3',0,'G3',0],
+    leadType: 'triangle', bassType: 'sine', hat: false
+  },
+  /* 轻快三消战斗风（G 大调，138 BPM） */
+  battle: {
+    stepMs: 217,
+    lead: ['G5','B5','D6',0,'B5','A5','G5',0, 'E5','G5','A5','B5','A5',0,'G5',0,
+           'G5','B5','D6','B5','C6',0,'A5','Fs5', 'G5','A5','B5','D6','G5',0,0,0],
+    bass: ['G3','G3','D3','G3','E3','E3','B3','E3', 'C3','C3','G3','C3','D3','D3','A3','D3',
+           'G3','G3','D3','G3','C3','C3','D3','D3', 'E3','G3','D3','A3','G3',0,'D3',0],
+    leadType: 'square', bassType: 'triangle', hat: true
+  },
+  /* Boss 燃系紧迫风（D 小调，152 BPM） */
+  boss: {
+    stepMs: 197,
+    lead: ['D5',0,'F5','A5','Bb5','A5','G5','F5', 'E5',0,'G5','A5','G5','F5','E5','D5',
+           'D5','F5','A5','D6','C6','Bb5','A5','G5', 'A5',0,'Bb5','A5','F5','E5','D5',0],
+    bass: ['D3','D3','A3','D3','Bb3','Bb3','F3','Bb3', 'C3','C3','G3','C3','A3','A3','E3','A3',
+           'D3','D3','A3','D3','G3','G3','D3','G3', 'A3','A3','E3','A3','D3','A3','D3',0],
+    leadType: 'sawtooth', bassType: 'triangle', hat: true
+  }
+};
+
+var BGM = { track: '', step: 0, timer: null };
+
+function bgmDesiredTrack(){
+  if (SAVE.mute || APP_HIDDEN || !AUDIO_UNLOCKED) return '';
+  if (typeof S === 'undefined' || !S) return 'shop';
+  if (S.phase === 'win' || S.phase === 'lose') return '';
+  if (S.phase === 'play'){
+    if (typeof R !== 'undefined' && R && Array.isArray(R.enemies)){
+      for (var i = 0; i < R.enemies.length; i++){
+        if (R.enemies[i] && R.enemies[i].alive && R.enemies[i].boss) return 'boss';
+      }
+    }
+    return 'battle';
+  }
+  return 'shop';
+}
+
+function bgmPlayNote(freq, durSec, type, gainVal){
+  if (!freq || SAVE.mute || APP_HIDDEN) return;
+  var c = audioCtx();
+  if (!c || c.state === 'suspended') return;
+  try {
+    var t0 = c.currentTime || 0;
+    var osc = c.createOscillator();
+    var env = c.createGain();
+    osc.type = type || 'triangle';
+    osc.frequency.setValueAtTime(freq, t0);
+    env.gain.setValueAtTime(0.0001, t0);
+    env.gain.linearRampToValueAtTime(gainVal, t0 + 0.012);
+    env.gain.exponentialRampToValueAtTime(0.0001, t0 + Math.max(0.04, durSec));
+    osc.connect(env);
+    env.connect(c.destination);
+    osc.start(t0);
+    osc.stop(t0 + durSec + 0.03);
+  } catch (e) {}
+}
+
+function bgmTick(){
+  var want = bgmDesiredTrack();
+  if (!want){
+    bgmStop();
+    return;
+  }
+  if (want !== BGM.track){
+    BGM.track = want;
+    BGM.step = 0;
+  }
+  var tr = BGM_TRACKS[BGM.track];
+  if (!tr) return;
+  var idx = BGM.step % tr.lead.length;
+  var dur = (tr.stepMs / 1000) * 0.85;
+  var lNote = tr.lead[idx];
+  var bNote = tr.bass[idx];
+  if (lNote && NOTE_HZ[lNote]){
+    bgmPlayNote(NOTE_HZ[lNote], dur, tr.leadType, tr.leadType === 'sawtooth' ? BGM_GAIN * 0.55 : (tr.leadType === 'square' ? BGM_GAIN * 0.62 : BGM_GAIN));
+  }
+  if (bNote && NOTE_HZ[bNote]){
+    bgmPlayNote(NOTE_HZ[bNote], dur * 0.92, tr.bassType, BGM_GAIN * 0.95);
+  }
+  if (tr.hat && (idx % 2 === 1)){
+    noise(26, 0.012, 6500);
+  }
+  BGM.step = (BGM.step + 1) % tr.lead.length;
+  BGM.timer = setTimeout(bgmTick, tr.stepMs);
+}
+
+function bgmEnsureTimer(){
+  if (BGM.timer || SAVE.mute || APP_HIDDEN || !AUDIO_UNLOCKED) return;
+  var want = bgmDesiredTrack();
+  if (!want) return;
+  BGM.track = want;
+  BGM.timer = setTimeout(bgmTick, 80);
+}
+
+function bgmStop(){
+  if (BGM.timer){ clearTimeout(BGM.timer); BGM.timer = null; }
+  BGM.track = '';
+}
+
+/* 微信 & 浏览器前后台生命周期：切后台自动静音暂停，回前台自动恢复 */
+try {
+  if (typeof wx !== 'undefined' && wx){
+    if (typeof wx.onHide === 'function') wx.onHide(function(){ APP_HIDDEN = true; bgmStop(); try { if (AC && AC.suspend) AC.suspend(); } catch (e) {} });
+    if (typeof wx.onShow === 'function') wx.onShow(function(){ APP_HIDDEN = false; try { if (AC && AC.resume) AC.resume(); } catch (e) {} bgmEnsureTimer(); });
+  }
+  if (typeof document !== 'undefined' && document.addEventListener){
+    document.addEventListener('visibilitychange', function(){
+      APP_HIDDEN = !!document.hidden;
+      if (APP_HIDDEN){ bgmStop(); try { if (AC && AC.suspend) AC.suspend(); } catch (e) {} }
+      else { try { if (AC && AC.resume) AC.resume(); } catch (e) {} bgmEnsureTimer(); }
+    });
+  }
+} catch (e) {}
+
+window.__bgmState = function(){ return { track: BGM.track, step: BGM.step, muted: !!SAVE.mute, unlocked: AUDIO_UNLOCKED, active: !!BGM.timer }; };
+window.__toggleMute = toggleAudioMute;
+
 function blip(freq, toFreq, ms, type, gain, delay){
-  if (SAVE.mute) return;
+  if (SAVE.mute || APP_HIDDEN) return;
   var c = audioCtx();
   if (!c) return;
   try {
@@ -1927,7 +2214,7 @@ function blip(freq, toFreq, ms, type, gain, delay){
 }
 
 function noise(ms, gain, lowpass){
-  if (SAVE.mute) return;
+  if (SAVE.mute || APP_HIDDEN) return;
   var c = audioCtx();
   if (!c || !c.createBuffer) return;
   try {
@@ -1954,34 +2241,67 @@ function noise(ms, gain, lowpass){
   } catch (e) {}
 }
 
+/* 调试口：逐个音色试一遍，确认合成器不抛错（无头环境听不到声音，只验通路） */
+window.__sfxProbe = function(name){
+  try { sfx(name); return 'ok'; } catch (e) { return 'ERR ' + e.message; }
+};
 function sfx(name, opt){
-  if (SAVE.mute) return;
+  try { return sfx0(name, opt); } catch (e) { return; }
+}
+function sfx0(name, opt){
+  if (SAVE.mute || APP_HIDDEN) return;
   opt = opt || {};
   if (name === 'tap'){
-    blip(660, 480, 70, 'square', 0.05);
+    blip(660, 480, 65, 'square', 0.048);
   } else if (name === 'swap'){
-    blip(520, 760, 80, 'sine', 0.07);
+    blip(520, 760, 75, 'triangle', 0.07);
   } else if (name === 'invalid'){
     blip(220, 160, 110, 'sawtooth', 0.05);
   } else if (name === 'pop'){
-    /* 消除：一声脆响 + 一点点噪声，连击越高越亮 */
-    var step = Math.min(6, Math.max(0, (opt.round || 1) - 1));
-    blip(560 + step * 90, 900 + step * 110, 110, 'triangle', 0.09);
-    noise(55, 0.045, 2200);
+    /* 消除：五声音阶逐连击上扬 + 清脆爆裂噪声 */
+    var penta = [523, 587, 659, 784, 880, 1047, 1175];
+    var step = Math.min(penta.length - 1, Math.max(0, (opt.round || 1) - 1));
+    var f0 = penta[step];
+    blip(f0, f0 * 1.35, 110, 'triangle', 0.095);
+    blip(f0 * 2, f0 * 2.2, 65, 'sine', 0.035, 0.02);
+    noise(50, 0.04, 2400);
   } else if (name === 'combo'){
-    blip(520, 660, 90, 'triangle', 0.07);
-    blip(780, 980, 110, 'triangle', 0.06, 0.06);
+    blip(587, 784, 85, 'triangle', 0.08);
+    blip(880, 1175, 120, 'triangle', 0.07, 0.055);
+  } else if (name === 'ult'){
+    /* 合击/大招：爆发琶音 + 低频冲击 */
+    var un = [523, 659, 784, 1047, 1319];
+    for (var ui = 0; ui < un.length; ui++) blip(un[ui], un[ui] * 1.05, 130, 'square', 0.065, ui * 0.045);
+    blip(160, 70, 220, 'sawtooth', 0.09, 0.14);
+    noise(180, 0.065, 3400);
+  } else if (name === 'buy' || name === 'coin'){
+    /* 金币叮当双响 */
+    blip(988, 988, 65, 'square', 0.055);
+    blip(1319, 1319, 150, 'triangle', 0.075, 0.06);
+  } else if (name === 'promote'){
+    /* 转职成功：明亮升阶号角 */
+    var pn = [523, 659, 784, 1047, 1319];
+    for (var pi = 0; pi < pn.length; pi++) blip(pn[pi], pn[pi], 170, 'triangle', 0.08, pi * 0.07);
+    blip(1568, 1568, 320, 'sine', 0.05, 0.34);
+  } else if (name === 'bossWarn'){
+    /* Boss 登场警报 */
+    blip(196, 147, 220, 'sawtooth', 0.095);
+    blip(147, 110, 280, 'sawtooth', 0.10, 0.18);
+    noise(240, 0.06, 1400);
   } else if (name === 'tool'){
     blip(180, 940, 200, 'sawtooth', 0.08);
     noise(160, 0.06, 3200);
   } else if (name === 'pick'){
-    blip(720, 720, 90, 'sine', 0.07);
-    blip(960, 960, 130, 'sine', 0.06, 0.08);
+    blip(720, 720, 85, 'triangle', 0.07);
+    blip(960, 960, 125, 'triangle', 0.065, 0.075);
   } else if (name === 'win'){
-    var notes = [523, 659, 784, 1047];
-    for (var i = 0; i < notes.length; i++) blip(notes[i], notes[i], 200, 'triangle', 0.08, i * 0.11);
+    var notes = [523, 659, 784, 1047, 1319];
+    for (var i = 0; i < notes.length; i++) blip(notes[i], notes[i], 210, 'triangle', 0.085, i * 0.10);
+    blip(1047, 1047, 420, 'sine', 0.05, 0.42);
   } else if (name === 'lose'){
-    blip(400, 180, 320, 'sine', 0.08);
+    blip(440, 349, 160, 'triangle', 0.075);
+    blip(349, 261, 180, 'triangle', 0.07, 0.14);
+    blip(261, 174, 340, 'sine', 0.08, 0.28);
   } else if (name === 'reshuffle'){
     blip(300, 620, 160, 'sine', 0.06);
   } else if (name === 'hit'){
@@ -2013,6 +2333,30 @@ function sfx(name, opt){
     /* 阵亡：下滑 + 噪声 */
     blip(300, 90, 280, 'sawtooth', 0.07);
     noise(200, 0.04, 900);
+
+  } else if (name === 'elite'){
+    /* 精英登场：低音冲击 + 金属尾 */
+    blip(140, 90, 260, 'sawtooth', 0.10);
+    noise(200, 0.07, 1600);
+    blip(520, 780, 160, 'triangle', 0.06, 0.10);
+  } else if (name === 'gachaFlip'){
+    /* 翻牌：短促的"唰" */
+    noise(60, 0.035, 5200);
+    blip(880, 1200, 60, 'sine', 0.05);
+  } else if (name === 'gachaGold'){
+    /* Ⅲ 级：上行琶音 + 长尾泛音 */
+    var gnotes = [784, 988, 1175, 1568];
+    for (var gi = 0; gi < gnotes.length; gi++) blip(gnotes[gi], gnotes[gi], 220, 'triangle', 0.09, gi * 0.075);
+    blip(2093, 2093, 420, 'sine', 0.05, 0.28);
+  } else if (name === 'fuseClash'){
+    /* 撞合：两段下坠 + 噪声 */
+    blip(620, 180, 180, 'square', 0.08);
+    noise(140, 0.06, 2400);
+  } else if (name === 'fuseWin'){
+    /* 组装成功：宽厚的大三和弦 */
+    var fnotes = [523, 659, 784, 1047];
+    for (var fi = 0; fi < fnotes.length; fi++) blip(fnotes[fi], fnotes[fi], 260, 'triangle', 0.07, fi * 0.09);
+    blip(1568, 1568, 520, 'sine', 0.04, 0.3);
   }
 }
 
@@ -2121,32 +2465,27 @@ finishLevel = function(){
 
 /* ---------- 5. 标题页：存档回显 + 音效开关 ---------- */
 function toggleMute(){
-  SAVE.mute = !SAVE.mute;
-  saveNow();
-  if (!SAVE.mute) sfx('tap');
+  return toggleAudioMute();
 }
 
 function drawMuteChip(){
-  var w = Math.round(Math.min(96, W * 0.24));
-  var h = Math.round(Math.min(30, Math.max(22, W * 0.072)));
+  var w = Math.round(Math.min(92, W * 0.24));
+  var h = Math.round(Math.min(32, Math.max(26, W * 0.078)));
   var x = W - L.pad - w, y = Math.round(Math.max(14, H * 0.022));
   rr(x, y, w, h, h / 2);
-  ctx.fillStyle = C.panel2; ctx.fill();
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = SAVE.mute ? C.line : C.amber;
+  ctx.fillStyle = SAVE.mute ? 'rgba(24,19,36,.84)' : 'rgba(34,26,48,.88)'; ctx.fill();
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = SAVE.mute ? 'rgba(155,146,180,.5)' : 'rgba(232,172,80,.85)';
   ctx.stroke();
-  txt(SAVE.mute ? '音效 关' : '音效 开', x + w / 2, y + h * 0.66,
-      Math.max(10, Math.round(W * 0.029)), SAVE.mute ? C.muted : C.amber, 'center', true);
+  txt(SAVE.mute ? '声音 关' : '声音 开', x + w / 2, y + h * 0.65,
+      Math.max(11, Math.round(W * 0.03)), SAVE.mute ? '#b0a6c6' : '#ffd98a', 'center', true);
   HIT.mute = [x, y, w, h];
 }
 
 var _drawTitle = drawTitle;
 drawTitle = function(){
   _drawTitle();
-  var fs = Math.max(10, Math.round(W * 0.03));
-  var yb = Math.round(H * 0.68) + Math.round(Math.min(52, H * 0.07)) + 58;
-  txt('最高第 ' + SAVE.best + ' 关 · 最大单次 +' + SAVE.bestGain + ' · 通关 ' + SAVE.wins + ' 次',
-      W / 2, Math.min(H - 16, yb), fs, C.muted, 'center');
+  /* 最高关/金币那行改由 shop.js 的标题覆盖层统一出一行，这里不再重复打印 */
   drawMuteChip();
 };
 
@@ -2276,9 +2615,7 @@ window.__wxSharePayload = function(){
 /* 安全区变了（比如折叠屏/旋转）重新排一次版 */
 resize();
 
-/* ============================================================
-   RPG 战斗层（M2）：三资源 → 仓鼠小队 / 尖牙帮
-   ============================================================ */
+/* ===== rpg.js ===== */
 /* ============================================================
    RPG 战斗层（M2：三资源 → 我方仓鼠小队 / 敌方鼠群）
    ------------------------------------------------------------
@@ -2305,7 +2642,7 @@ var SZ = {
   stripH: 7,       // 底部资源条高
   ult: 44,         // 大招按钮直径
   title: 11,       // 舞台标题字号
-  float: 13,       // 伤害飘字字号
+  float: 11,       // 伤害飘字字号（13 太大，会盖住相邻精灵）
   log: 9           // 战斗日志字号
 };
 
@@ -2315,7 +2652,7 @@ var RPGR = RULES.rpg || {};
 var CFG = {
   hp: 100, armorMax: 60, partsMax: 30, energyMax: 100,
   // 每格产出（花生→能量 / 饼干→护甲 / 瓜子→零件）
-  yieldPer: { energy: 4, armor: 2, parts: 1 },
+  yieldPer: { energy: 4, armor: 3, parts: 1 },
   cascade: [1, 1.5, 2, 3],
   turret: { cost: 10, dmg: 6 },       // 公共炮台：余量零件自动开火
   ult: { cost: 100, dmg: 25 },        // 大招：消耗全部能量，全体伤害
@@ -2392,19 +2729,43 @@ var ROSTER = {
   }
 })();
 
+/* rules.classes：职业数值覆盖（舞台编辑器里改的"职业数值"写在这里，不用动代码）
+   形如 { "tank-2": { hp: 150, atkMs: 2800, baseDmg: 6, need: 0, dmg: 8 } } */
+(function(){
+  var ov = (RULES && RULES.classes) ? RULES.classes : null;
+  if (!ov) return;
+  for (var key in ov){
+    var r = ROSTER[key], o = ov[key];
+    if (!r || !o) continue;
+    if (typeof o.hp === 'number') r.hp = o.hp;
+    if (typeof o.atkMs === 'number') r.atkMs = o.atkMs;
+    if (typeof o.baseDmg === 'number') r.baseDmg = o.baseDmg;
+    if (typeof o.need === 'number') r.need = o.need;
+    if (typeof o.dmg === 'number' && r.act) r.act.dmg = o.dmg;
+  }
+})();
+
 /* ---------- 4. 敌方（尖牙帮） ---------- */
+/* 基础血量：玩家侧现在有"5 鼠 + 倍率 + 天赋"三重增幅，所以基数抬到这里的量级，
+   关卡表里的 hpMul 就能回到 1.x（P4）。改这里 = 改全游戏敌人血量基准。 */
 var FOES = {
-  crate: { name: '纸箱鼠', hp: 18, charge: 3, atk: 8,  box: 1, cls: 'tank',  tier: 2, range: 'melee' },
-  shell: { name: '抛壳鼠', hp: 22, charge: 3, atk: 10, pierce: 1, cls: 'blade', tier: 2, range: 'melee' },
-  thief: { name: '拾荒鼠', hp: 26, charge: 4, atk: 0, cls: 'shot',  tier: 2, range: 'far' },
-  boss:  { name: '质检机', hp: 90, charge: 4, atk: 18, boss: 1, cls: 'hex', tier: 2, range: 'mid' },
-  glue:  { name: '喷胶鼠', hp: 30, charge: 4, atk: 4,  cls: 'care',  tier: 2, range: 'far' }
+  crate: { name: '纸箱鼠', hp: 62,  charge: 3, atk: 19,  box: 1, cls: 'tank',  tier: 2, range: 'melee' },
+  shell: { name: '抛壳鼠', hp: 74,  charge: 3, atk: 24, pierce: 1, cls: 'blade', tier: 2, range: 'melee' },
+  thief: { name: '拾荒鼠', hp: 80,  charge: 4, atk: 0, cls: 'shot',  tier: 2, range: 'far' },
+  boss:  { name: '质检机', hp: 280, charge: 4, atk: 44, boss: 1, cls: 'hex', tier: 2, range: 'mid' },
+  glue:  { name: '喷胶鼠', hp: 92,  charge: 4, atk: 11, cls: 'care',  tier: 2, range: 'far' },
+  blast: { name: '引信鼠', hp: 60,  charge: 4, atk: 12, blast: 1, cls: 'blade', tier: 2, range: 'melee' },
 };
 (function(){
   var src = RPGR.foes || {};
   for (var k in src){
     FOES[k] = FOES[k] || {};
     for (var f in src[k]) FOES[k][f] = src[k][f];
+  }
+  /* 方案 B 难度提升：移除了底部道具与波间三选一，并整体上调敌方血量与攻击 */
+  for (var ek in FOES){
+    if (FOES[ek].hp) FOES[ek].hp = Math.round(FOES[ek].hp * 1.32);
+    if (FOES[ek].atk) FOES[ek].atk = Math.round(FOES[ek].atk * 1.28);
   }
 })();
 
@@ -2417,8 +2778,95 @@ var WAVES_DEFAULT = [
 ];
 var CHAPTER = RPGR.chapter || { name: '工厂开张', steps: 14, waves: WAVES_DEFAULT, tools: [1, 2, 1], onField: 2 };
 
-var LEVELS_TABLE = (RPGR.levels && RPGR.levels.length) ? RPGR.levels : [CHAPTER];
-var ROUND_SCALE = RPGR.roundScale || 1.15;   // 关卡表循环一圈后，整体强度 ×这个数
+var EXTRA_LEVELS = [
+  /* 第3章 · 低温冷库（7~9关） */
+  { name: '冷库启封', chapter: '低温冷库', onField: 4, tools: [1,1,1], enemyTier: 2,
+    brief: '低温冷库：敌方护甲更厚',
+    mod: { hpMul: 1.25, atkMul: 1.12, cold: true, note: '低温冷库：敌人更耐打' },
+    waves: [
+      [{ type: 'crate' }, { type: 'glue' }, { type: 'shell' }],
+      [{ type: 'crate' }, { type: 'crate' }, { type: 'thief' }, { type: 'glue' }],
+      [{ type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'crate' }],
+      [{ type: 'boss' }, { type: 'glue' }, { type: 'shell' }]
+    ] },
+  { name: '冰霜货运', chapter: '低温冷库', onField: 4, tools: [1,1,1], enemyTier: 3,
+    brief: '冷库激战：引信与胶水双压',
+    mod: { hpMul: 1.32, atkMul: 1.20, cold: true, note: '引信与胶水齐上阵' },
+    waves: [
+      [{ type: 'blast' }, { type: 'glue' }, { type: 'crate' }, { type: 'shell' }],
+      [{ type: 'thief' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }],
+      [{ type: 'crate' }, { type: 'blast' }, { type: 'blast' }, { type: 'shell' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }]
+    ] },
+  { name: '极寒质检', chapter: '低温冷库', onField: 5, tools: [1,1,1], enemyTier: 3,
+    brief: '冷库首领：双质检机镇守',
+    mod: { hpMul: 1.40, atkMul: 1.25, cold: true, note: '双质检机高压验收' },
+    waves: [
+      [{ type: 'crate' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'glue' }, { type: 'shell' }, { type: 'blast' }],
+      [{ type: 'shell' }, { type: 'blast' }, { type: 'crate' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'glue' }, { type: 'shell' }]
+    ] },
+  /* 第4章 · 总部流水线（10~12关） */
+  { name: '总部总闸', chapter: '总部流水线', onField: 5, tools: [1,1,1], enemyTier: 3,
+    brief: '总部攻防：高频鼠潮来袭',
+    mod: { hpMul: 1.48, atkMul: 1.30, chargeMul: 0.86, hq: true, note: '敌方出手大幅加快' },
+    waves: [
+      [{ type: 'crate' }, { type: 'shell' }, { type: 'shell' }, { type: 'blast' }, { type: 'thief' }],
+      [{ type: 'glue' }, { type: 'blast' }, { type: 'shell' }, { type: 'crate' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'shell' }, { type: 'crate' }]
+    ] },
+  { name: '停电危机', chapter: '总部流水线', onField: 5, tools: [1,1,1], enemyTier: 3,
+    brief: '高压停电：大招停用，靠合击破局',
+    mod: { hpMul: 1.54, atkMul: 1.34, noUlt: true, hq: true, note: '大招停用，多打连消合击！' },
+    waves: [
+      [{ type: 'crate' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }, { type: 'thief' }],
+      [{ type: 'shell' }, { type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'crate' }],
+      [{ type: 'boss' }, { type: 'thief' }, { type: 'blast' }, { type: 'glue' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'shell' }]
+    ] },
+  { name: '终极验收', chapter: '总部流水线', onField: 5, tools: [1,1,1], enemyTier: 4,
+    brief: '终局 Boss：满编质检机军团',
+    mod: { hpMul: 1.65, atkMul: 1.42, hq: true, note: '终局大战：全员迎战质检军团！' },
+    waves: [
+      [{ type: 'crate' }, { type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'shell' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'boss' }, { type: 'glue' }, { type: 'blast' }]
+    ] }
+];
+var LEVELS_TABLE = ((RPGR.levels && RPGR.levels.length) ? RPGR.levels.slice() : [CHAPTER]).concat(EXTRA_LEVELS);
+/* 强化第 1–6 关的「一关一特色」机制，让每关在棋盘/战场上都有一眼可见的差异 */
+var LV16_OVERRIDES = [
+  { chapter: '烘焙车间', name: '工厂开张', brief: '新手热身 · 列直连与连消合击' },
+  { chapter: '烘焙车间', name: '急速传送带', brief: '底行每7秒右移1格 · 双方攻速加快',
+    mod: { gimmick: 'conveyor', conveyorMs: 7000, chargeMul: 0.84, hpMul: 0.95, atkMul: 1, note: '急速传送带：底行零食每 7 秒右移 1 格！' } },
+  { chapter: '烘焙车间', name: '金饼干特供', brief: '消除饼干额外+18技力与1.5倍护盾',
+    mod: { gimmick: 'gold_cookie', hpMul: 1.0, atkMul: 1.0, note: '金饼干特供：红饼干泛金光，消除狂涨技力与护盾！' } },
+  { chapter: '物流仓库', name: '鼠海狂潮', brief: '敌血0.65× · 击杀溅射邻敌并爆+2金币',
+    mod: { gimmick: 'swarm', hpMul: 0.65, atkMul: 0.90, note: '鼠海狂潮：敌群脆皮，击杀引发溅射并爆金币！' } },
+  { chapter: '物流仓库', name: '质检聚光灯', brief: '每8秒锁定1列聚光 · 该列消除产出×2',
+    mod: { gimmick: 'spotlight', spotlightMs: 8000, hpMul: 1.22, atkMul: 1.12, note: '质检聚光灯：追着亮光列消除，产出翻倍！' } },
+  { chapter: '物流仓库', name: '断电夜班', brief: '大招停用 · 合击伤害×1.35且QTE+1.5秒',
+    mod: { gimmick: 'blackout', noUlt: true, hpMul: 1.0, atkMul: 1.22, note: '断电夜班：大招停用，备用电大幅强化合击！' } }
+];
+for (var lvi = 0; lvi < LV16_OVERRIDES.length && lvi < LEVELS_TABLE.length; lvi++){
+  var ov = LV16_OVERRIDES[lvi];
+  LEVELS_TABLE[lvi] = Object.assign({}, LEVELS_TABLE[lvi], {
+    chapter: ov.chapter, name: ov.name, brief: ov.brief,
+    mod: ov.mod ? Object.assign({}, ov.mod) : LEVELS_TABLE[lvi].mod
+  });
+}
+/* 同步回 RULES.rpg.levels，让商店的「下一关预告」直接读到全部 12 关 */
+if (RULES && RULES.rpg) RULES.rpg.levels = LEVELS_TABLE;
+var ROUND_SCALE = RPGR.roundScale || 1.15;   // 12 关通关后进入无尽夜班，每轮整体强度 ×1.15
+var ENDLESS_AFFIXES = [
+  { name: '狂热订单', brief: '无尽词条：双方攻速加快', chargeMul: 0.85 },
+  { name: '低温加班', brief: '无尽词条：冷库高压厚甲', hpMul: 1.18, cold: true },
+  { name: '高压鼠潮', brief: '无尽词条：敌方攻强更高', atkMul: 1.15, hq: true },
+  { name: '紧急停电', brief: '无尽词条：大招停用，靠合击', noUlt: true, hq: true }
+];
 
 /* 当前关的配置：名字 / 波次 / 同屏上限 / 修饰符 / 工具次数 */
 function levelCfgFor(level){
@@ -2428,31 +2876,35 @@ function levelCfgFor(level){
   var round = Math.floor((lv - 1) / LEVELS_TABLE.length);
   var scale = Math.pow(ROUND_SCALE, round);
   var mod = base.mod || {};
+  var affix = round > 0 ? ENDLESS_AFFIXES[(lv - 1) % ENDLESS_AFFIXES.length] : null;
   function mul(a, b){ return (a === undefined ? 1 : a) * b; }
   return {
-    name: base.name || '工厂开张',
+    name: affix ? ('无尽夜班 · ' + affix.name) : (base.name || '工厂开张'),
+    chapter: round > 0 ? '无尽夜班' : (base.chapter || (lv <= 3 ? '烘焙车间' : '物流仓库')),
     level: lv,
     waves: base.waves || WAVES_DEFAULT,
-    onField: base.onField || 2,
-    enemyTier: base.enemyTier || 1,
-    /* 本关开场提示（教学用），显示成横幅 + 记一条战况 */
+    onField: round > 0 ? 5 : (base.onField || 2),
+    enemyTier: Math.min(4, (base.enemyTier || 1) + round),
     tip: base.tip || '',
-    /* 开场简报：本关会遇到什么困难（开战前整屏显示，点一下才开打） */
-    brief: base.brief || '',
-    tut: !!base.tut,
-    /* 本关我方最多能上几只：第一轮 2→3→4→5 循序渐进；第二轮起一律 5 只（玩家已经熟了） */
+    brief: affix ? affix.brief : (base.brief || ''),
+    tut: round === 0 && !!base.tut,
     slots: round > 0 ? (CFG.slots || 5) : (base.slots || (CFG.slots || 5)),
     tools: base.tools || [1, 1, 1],
     round: round,
     mod: {
-      hpMul: mul(mod.hpMul, scale),
-      atkMul: mul(mod.atkMul, scale),
-      chargeMul: mod.chargeMul === undefined ? 1 : mod.chargeMul,
+      hpMul: mul(mod.hpMul, scale * ((affix && affix.hpMul) || 1)),
+      atkMul: mul(mod.atkMul, scale * ((affix && affix.atkMul) || 1)),
+      chargeMul: (mod.chargeMul === undefined ? 1 : mod.chargeMul) * ((affix && affix.chargeMul) || 1),
       armorMaxDelta: mod.armorMaxDelta || 0,
       yieldMul: mod.yieldMul || {},
-      noUlt: !!mod.noUlt,
+      noUlt: !!(mod.noUlt || (affix && affix.noUlt)),
+      gimmick: mod.gimmick || null,
+      conveyorMs: mod.conveyorMs || 7000,
+      spotlightMs: mod.spotlightMs || 8000,
+      cold: !!(mod.cold || (affix && affix.cold)),
+      hq: !!(mod.hq || (affix && affix.hq)),
       stealBonus: mod.stealBonus || 0,
-      note: mod.note || ''
+      note: (affix && affix.brief) || mod.note || ''
     }
   };
 }
@@ -2461,6 +2913,7 @@ function levelCfgFor(level){
 function applyLevelCfg(level){
   var cfg = levelCfgFor(level);
   CHAPTER.name = cfg.name;
+  CHAPTER.chapter = cfg.chapter;
   CHAPTER.waves = cfg.waves;
   CHAPTER.onField = cfg.onField;
   CHAPTER.enemyTier = cfg.enemyTier;
@@ -2515,6 +2968,13 @@ function shakeOffset(now){
 
 function pushLog(text){ R.log.push(text); if (R.log.length > 40) R.log.shift(); }
 
+/* 技能飘字：图标 + 名字（图标由 drawStage 渲染，这里是数据） */
+function skillFloat(id, name, x, y, col){
+  R.floats.push({ text: name, icon: id, x: x, y: y, t0: performance.now(),
+                  max: 820, col: col || '#ffd166', big: false, kind: 'skill' });
+  if (R.floats.length > 24) R.floats.shift();
+}
+
 function floatText(text, x, y, col, big, kind){
   R.floats.push({ text: text, x: x, y: y, t0: performance.now(), max: 760, col: col || C.ink, big: !!big, kind: kind || '' });
   if (R.floats.length > 24) R.floats.shift();
@@ -2522,7 +2982,7 @@ function floatText(text, x, y, col, big, kind){
 
 /* 伤害飘字：按类型分色 + 同一目标短时间内的多次伤害合并成一个数
    —— 5v5 打起来一堆数字会糊成一片，合并后只看得到"这一下打了多少"。 */
-var FLOAT_COLOR = { hit: '#ff9d8a', crit: '#ffd166', pierce: '#c7b6ff' };
+var FLOAT_COLOR = { hit: '#ff9d8a', crit: '#ffd166', pierce: '#c7b6ff' , mag: '#8fb8ff', magBig: '#b7d3ff' };
 function damageFloat(n, x, y, kind, big){
   var now = performance.now();
   var col = FLOAT_COLOR[kind] || FLOAT_COLOR.hit;
@@ -2579,7 +3039,15 @@ function updateShots(dtMs){
     var tgt = s.target;
     if (!tgt) continue;
     if (s.hostile){
-      if (tgt.alive) applyUnitDamage(tgt, s.dmg, s.pierce);
+      /* 法术型敌人（质检机/粘胶/自爆）走魔法，其余物理 */
+  function foeMagicKind(type){ return (type === 'boss' || type === 'glue' || type === 'blast') ? 'mag' : 'phys'; }
+  s.kind = s.kind || foeMagicKind(o && o.type);
+  if (o && o.type === 'glue'){
+    tgt.slowAtkPct = 0.15;
+    tgt.slowAtkUntil = performance.now() + 3000;
+  }
+  if (tgt.alive) applyUnitDamage(tgt, s.dmg, s.pierce, s.kind || 'phys');
+  if (typeof thiefSteal === 'function') thiefSteal(o);
     } else if (tgt.alive){
       hurtFoe(tgt, s.dmg, s.pierce);
     }
@@ -2599,6 +3067,7 @@ function releaseUnit(u){
     var foe = weakestEnemy();
     if (!foe){ u.timerMs = STAGE.windupMs; return; }
     var dmg = wasEmpowered ? act.dmg : (u.baseDmg || 0);
+    if (dmg > 0) dmg = Math.round(dmg * colAtkFactor(u));
     if (dmg > 0){
       spawnShot(u, foe, dmg, !!act.pierce, false);
       if (wasEmpowered) floatText('强化', stageXOf(u, false), stageYOf(u, false) - 14, C.amber);
@@ -2627,13 +3096,18 @@ function makeUnit(id, slot){
     eats: def.eats || null, need: need,
     hp: def.hp + hpBonus, hpMax: def.hp + hpBonus,
     charge: 0, ready: false, alive: true, slot: slot,
+    /* 花生充的技能能量：满 100 → 额外放一次技能（冷却保底仍在） */
+    skillEng: 0,
+    /* 个人护盾（第 1 步只做数据与显示） */
+    shield: 0,
+    shieldMax: Math.max(8, Math.round((def.hp + hpBonus) * ((def.cls === "tank") ? 0.55 : (def.cls === "hex" || def.cls === "care") ? 0.30 : 0.45))),
     act: def.act || null, tank: !!def.tank, thorns: def.thorns || 0,
     atkMs: def.atkMs || 0, baseDmg: def.baseDmg || 0,
     timerMs: 0, empowered: false,
     /* 位置化战斗：dx = 相对站位卡中心的横移；range 决定走多远、要不要发弹。
        近战/肉盾一建出来就站在贴身位（只是站位，不走位动画）。 */
     dx: range === 'melee' ? STAGE.gapMelee : 0, windup: 0, range: range,
-    x: homeX(slot, false), yo: (slot % 2 ? 0 : -STAGE2.jitter),
+    /* x / y 由 ensurePos() 在入场时按地面矩形算（2D 站位，不再只有一条地面线） */
     /* 职业与阶：决定手里那把武器（WEAPON_NAME / drawWeapon） */
     cls: def.cls || def.line || 'none', tier: def.tier || 1,
     cascade: def.cascade || 0, cap: def.cap || 0,
@@ -2673,15 +3147,37 @@ function rpgResetBattle(){
   R.armor = 0; R.parts = 0; R.energy = 0;
   R.enemies = []; R.queue = []; R.wave = 0;
   R.shots = []; R.fx = [];
+  R.comboQte = null; R.comboScene = null; R.comboBanner = null;
+  R.battleEvt = null; R.battleEvtDone = false;
   R.hitstopUntil = 0; R.shakeUntil = 0; R.shakeMag = 0;
   R.dmgDealt = 0; R.kills = 0; R.floats = []; R.pending = { energy: 0, armor: 0, parts: 0 };
+  R.pendingCol = [
+    { energy: 0, armor: 0, parts: 0 },
+    { energy: 0, armor: 0, parts: 0 },
+    { energy: 0, armor: 0, parts: 0 },
+    { energy: 0, armor: 0, parts: 0 },
+    { energy: 0, armor: 0, parts: 0 }
+  ];
+  R.colFlash = [null, null, null, null, null];
+  R.stars = []; R.starBursts = [];
+  R.dragCol = -1; R.frenzyUntil = 0; R.frenzyLv = 0; R.comboBanner = null;
   R.cursor = { parts: 0, energy: 0 };
   R.ultFlash = 0; R.banner = null; R.log = [];
   R.outOfStock = false; R.graceUntil = 0;
   // 波间补给只在本关有效：开新关时清空
-  R.buffArmorMax = 0; R.buffDmgMul = 1; R.buffAtkMul = 1; R.pick = null;
+  R.buffArmorMax = 0; R.buffDmgMul = 1; R.buffAtkMul = (R.mod && R.mod.gimmick === 'conveyor') ? 1.20 : 1; R.pick = null;
+  R.conveyorT0 = performance.now(); R.conveyorFlash = 0;
+  R.spotCol = 2; R.spotT0 = performance.now();
+  /* 列直连模式取代旧拖动绑定 */
+  R.feed = { energy: -1, armor: -1, parts: -1 };
+
   buildSquad();
   applyPassives();
+  /* 第 1 步：开局给每只鼠半管个人护盾（公共盾仍在，等于多一层底） */
+  for (var ri = 0; ri < R.units.length; ri++){
+    var ru = R.units[ri];
+    if (ru && ru.shieldMax) ru.shield = Math.round(ru.shieldMax * 0.5);
+  }
   R.waveTotal = (CHAPTER.waves || []).length || 1;
   spawnWave(0);
 }
@@ -2729,24 +3225,59 @@ function enemyTierForLevel(){
       if (u && u.alive && (u.tier || 1) > maxAllyTier) maxAllyTier = u.tier || 1;
     }
     if (maxAllyTier - base >= gap) base = Math.min(4, base + 1);
+    /* 天赋追赶：队里出现"三天赋"的鼠，敌人整体升一阶（只在开关打开时） */
+    if (cfg.talentTier !== false){
+      var maxTalentCount = 0;
+      for (var ti = 0; ti < R.units.length; ti++){
+        var tu = R.units[ti];
+        if (tu && tu.alive && tu.talents && tu.talents.length > maxTalentCount) maxTalentCount = tu.talents.length;
+      }
+      if (maxTalentCount >= 3) base = Math.min(4, base + 1);
+    }
   }
   return Math.max(1, Math.min(4, base));
 }
 
-function foeMake(type, tier){
+/* 天赋追赶（P4c）：按全队最多天赋条数给敌人一个连续倍率 ——
+   0 条时敌人弱一点（0.85），1 条持平，2 条 ×1.15，3 条 ×1.32。不整阶跳，避免超调。 */
+function talentCatchUpScale(){
+  var cfg = (RULES.rpg && RULES.rpg.catchUp) || {};
+  var table = cfg.talentScale;
+  if (!table) return 1;
+  var maxTal = 0;
+  for (var i = 0; i < R.units.length; i++){
+    var u = R.units[i];
+    if (!u || !u.alive || !u.talents) continue;
+    if (u.talents.length > maxTal) maxTal = u.talents.length;
+  }
+  var v = table[String(Math.min(4, maxTal))];
+  return (typeof v === 'number' && v > 0) ? v : 1;
+}
+
+function foeMake(type, tier, elite){
   var def = FOES[type] || FOES.crate;
   var t = Math.max(1, Math.min(4, tier || enemyTierForLevel()));
   var tm = foeTierOf(t);
   var chargeMs = def.chargeMs || ((def.charge || 3) * 1500);
   var mod = R.mod || {};
-  var hpMul = (mod.hpMul || 1) * tm.hp * (FOE_SCALE.hp || 1);
-  var atkMul = (mod.atkMul || 1) * tm.atk * (FOE_SCALE.atk || 1);
+  var tScale = talentCatchUpScale();
+  var hpMul = (mod.hpMul || 1) * tm.hp * (FOE_SCALE.hp || 1) * tScale;
+  /* 精英：血 ×1.6、攻 ×1.25、赏金 ×2（给高天赋玩家的目标） */
+  if (elite){
+    hpMul *= 1.6;
+    atkMul *= 1.25;
+  }
+  var atkMul = (mod.atkMul || 1) * tm.atk * (FOE_SCALE.atk || 1) * (1 + (tScale - 1) * 0.6);
   var chargeMul = (mod.chargeMul || 1) * tm.charge;
   return {
-    type: type, name: foeNameOf(type, t), baseName: def.name,
+    type: type, elite: elite ? 1 : 0, name: foeNameOf(type, t), baseName: def.name,
     hp: Math.round(def.hp * hpMul), hpMax: Math.round(def.hp * hpMul),
     charge: 0, chargeMax: def.charge || 3, atk: Math.round((def.atk || 8) * atkMul * 10) / 10,
     chargeMs: Math.round(chargeMs * chargeMul), timerMs: 0,
+    skillAt: 0,
+    skills: rollFoeSkills(),   /* 和我们共用技能表，随机 0–3 个 */
+    talents: rollFoeTalents(),   /* 天赋同样共用同一张表 */
+    superRat: 0,
     pierce: !!def.pierce, box: def.box || 0, boss: !!def.boss,
     steal: (def.steal || 0) + (mod.stealBonus || 0),
     range: def.range || 'melee',
@@ -2756,50 +3287,714 @@ function foeMake(type, tier){
   };
 }
 
+/* 生成后统一标记超级老鼠（3 个技能） */
+function markSuperFoes(){
+  for (var i = 0; i < R.enemies.length; i++) markSuperRat(R.enemies[i]);
+  for (var j = 0; j < R.queue.length; j++) markSuperRat(R.queue[j]);
+}
+
 function spawnWave(idx){
   R.wave = idx;
+  R.mult = R.multLocked ? Math.max(1, R.multLocked) : 1;   /* 波间锁过就沿用，否则重来 */
+  R.multLocked = 0;
   var list = (CHAPTER.waves || [])[idx] || [];
   var onField = CHAPTER.onField || 2;
   R.enemies = [];
   R.queue = [];
+  /* 每波最多一个精英；第 1 关第 1 波不刷，先让新手熟悉 */
+  var eliteCfg = (RULES.rpg && RULES.rpg.eliteChance);
+  var eliteP = (typeof eliteCfg === 'number') ? eliteCfg : 0.12;
+  var eliteWave = !(S.level <= 1 && idx === 0) && Math.random() < eliteP;
+  var eliteTaken = false;
+
+  R.bossCells = {};
+  var bossName = '';
   for (var i = 0; i < list.length; i++){
-    var foe = foeMake(list[i].type);
+    var wantElite = eliteWave && !eliteTaken && i === list.length - 1;
+    if (wantElite) eliteTaken = true;
+    var foe = foeMake(list[i].type, undefined, wantElite);
+    markSuperRat(foe);
+    if (foe && foe.boss) bossName = foe.name || 'Boss';
+    if (wantElite && foe){
+      foe.elite = 1;
+      pushLog('精英 ' + foe.name + ' 登场');
+      R.banner = { text: '精英 ' + foe.name + ' 登场', t0: performance.now(), holdMs: 2000 };
+      sfx('elite');
+    }
     if (R.enemies.length < onField) R.enemies.push(foe);
     else R.queue.push(foe);
   }
   for (var j = 0; j < R.enemies.length; j++){
     R.enemies[j].slot = j;
-    if (typeof R.enemies[j].x !== 'number') R.enemies[j].x = homeX(j, true);
-    if (typeof R.enemies[j].yo !== 'number') R.enemies[j].yo = (j % 2 ? 0 : -STAGE2.jitter);
+    ensurePos(R.enemies[j], j, true, R.enemies.length);
   }
-  R.banner = { text: '第 ' + (idx + 1) + ' / ' + R.waveTotal + ' 波', t0: performance.now() };
-  pushLog('第 ' + (idx + 1) + ' 波进场');
+  warmUnitArt(R.enemies, true);
+  warmUnitArt(R.queue, true);
+  if (bossName){
+    R.banner = { text: '⚠ BOSS 来袭 · ' + bossName, t0: performance.now(), holdMs: 2200, boss: true };
+    juice('hitBig');
+    sfx('bossWarn');
+    pushLog('⚠ BOSS ' + bossName + ' 进场！');
+  } else {
+    R.banner = { text: '第 ' + (idx + 1) + ' / ' + R.waveTotal + ' 波', t0: performance.now() };
+    pushLog('第 ' + (idx + 1) + ' 波进场');
+  }
+  /* 第 2 关起，在第 2 或第 3 波随机触发一次局内突发事件 */
+  if (S.level >= 2 && !R.battleEvtDone && (idx === 1 || idx === 2) && Math.random() < (idx === 1 ? 0.55 : 0.90)){
+    triggerBattleSuddenEvent(performance.now());
+  }
 }
 
-/* ---------- 9. 资源产出：包装 commitClear 采集每格类型 ---------- */
+/* ---------- 局内突发随机事件（烤箱暴走 / 加急订单 / 补给空投 / 金鼠快递） ---------- */
+function triggerBattleSuddenEvent(now){
+  if (R.battleEvt || R.battleEvtDone) return;
+  R.battleEvtDone = true;
+  var pool = ['oven', 'rush_order', 'airdrop', 'golden_rat'];
+  var kind = pool[Math.floor(Math.random() * pool.length)];
+
+  if (kind === 'oven'){
+    R.battleEvt = {
+      kind: 'oven', title: '突发 · 烤箱暴走', desc: '8.5秒内全盘零食产出 ×1.6！',
+      col: '#ff944d', t0: now, dur: 8500, cur: 0, target: 0
+    };
+    pushLog('突发事件：烤箱暴走！全盘零食产出 ×1.6');
+  } else if (kind === 'rush_order'){
+    var want = Math.floor(Math.random() * 3); /* 0=花生 1=饼干 2=瓜子 */
+    var wName = ['花生', '饼干', '瓜子'][want];
+    R.battleEvt = {
+      kind: 'rush_order', want: want, title: '突发 · 紧急加急单',
+      desc: '消除 4 颗' + wName + ' → 全队回血+技力+15金币',
+      col: '#ffd466', t0: now, dur: 9500, cur: 0, target: 4
+    };
+    pushLog('突发事件：紧急加急单（需 4 颗' + wName + '）');
+  } else if (kind === 'airdrop'){
+    R.battleEvt = {
+      kind: 'airdrop', title: '突发 · 补给空投箱',
+      desc: '打出 2 连消或消 6 颗零食拆箱 → 全队厚盾+爆产',
+      col: '#7de0ff', t0: now, dur: 9500, cur: 0, target: 6
+    };
+    pushLog('突发事件：补给空投箱降落！连消即可拆箱');
+  } else {
+    /* 金色快递鼠乱入（血薄不伤人，10秒内击杀爆金币与全队护盾） */
+    var gf = foeMake('thief', Math.max(1, (CHAPTER.enemyTier || 1)), false);
+    if (gf){
+      gf.name = '金鼠快递';
+      gf.hpMax = Math.max(24, Math.round(gf.hpMax * 0.65));
+      gf.hp = gf.hpMax;
+      gf.atk = 0;
+      gf.goldRat = true;
+      gf.slot = R.enemies.length;
+      R.enemies.push(gf);
+      ensurePos(gf, gf.slot, true, R.enemies.length);
+      R.battleEvt = {
+        kind: 'golden_rat', title: '突发 · 金鼠快递乱入',
+        desc: '10秒内击杀爆 +35 金币 + 全队厚盾！',
+        col: '#ffe680', t0: now, dur: 10000, cur: 0, target: 1, foe: gf
+      };
+      pushLog('突发事件：金鼠快递乱入！速杀领赏金');
+    }
+  }
+  sfx('pick');
+}
+
+function completeBattleEvent(){
+  var ev = R.battleEvt;
+  if (!ev) return;
+  R.battleEvt = null;
+  var now = performance.now();
+  var allies = aliveUnits();
+  if (ev.kind === 'rush_order'){
+    for (var i = 0; i < allies.length; i++){
+      var u = allies[i];
+      u.hp = Math.min(u.hpMax, u.hp + Math.max(12, Math.round(u.hpMax * 0.22)));
+      skillEngGive(u, 40);
+      spawnFx('blessing', stageXOf(u, false), stageYOf(u, false), { delay: i * 40, scale: 0.72 });
+    }
+    if (typeof SHOP !== 'undefined' && SHOP){ SHOP.coins = (SHOP.coins | 0) + 15; if (typeof shopSave === 'function') shopSave(); }
+    R.comboBanner = { text: '加急单达成!', sub: '全队回血+40技 · 金币 +15', color: '#ffd466', t0: now, dur: 1200 };
+    pushLog('加急单达成！全队回复并获得 15 金币');
+  } else if (ev.kind === 'airdrop'){
+    for (var j = 0; j < allies.length; j++){
+      shieldGive(allies[j], 26);
+      spawnFx('shield', stageXOf(allies[j], false), stageYOf(allies[j], false), { delay: j * 40, scale: 0.72 });
+    }
+    R.energy = clamp((R.energy || 0) + Math.round((R.energyMax || 130) * 0.45), 0, R.energyMax || 130);
+    R.comboBanner = { text: '空投拆箱成功!', sub: '全队 +26 厚盾 · 爆产 +45%', color: '#7de0ff', t0: now, dur: 1200 };
+    pushLog('空投补给拆箱！全队获得厚盾与爆产充能');
+  } else if (ev.kind === 'golden_rat'){
+    for (var k = 0; k < allies.length; k++){
+      shieldGive(allies[k], 22);
+      spawnFx('blessing', stageXOf(allies[k], false), stageYOf(allies[k], false), { delay: k * 40, scale: 0.72 });
+    }
+    if (typeof SHOP !== 'undefined' && SHOP){ SHOP.coins = (SHOP.coins | 0) + 35; if (typeof shopSave === 'function') shopSave(); }
+    R.comboBanner = { text: '击杀金鼠快递!', sub: '赏金 +35 金币 · 全队 +22 护盾', color: '#ffe680', t0: now, dur: 1300 };
+    pushLog('击杀金鼠快递！获得 35 金币与全队护盾');
+  }
+  juice('crit'); sfx('combo', { round: 2 });
+}
+
+/* ---------- 9. 资源产出：包装 commitClear 采集每格类型与列号 ---------- */
+function ensurePendingCol(){
+  if (!R.pendingCol || R.pendingCol.length < 5){
+    R.pendingCol = [
+      { energy: 0, armor: 0, parts: 0 },
+      { energy: 0, armor: 0, parts: 0 },
+      { energy: 0, armor: 0, parts: 0 },
+      { energy: 0, armor: 0, parts: 0 },
+      { energy: 0, armor: 0, parts: 0 }
+    ];
+  }
+  return R.pendingCol;
+}
+
+function colTargetUnit(col){
+  var units = R.units || [];
+  if (units[col] && units[col].alive) return units[col];
+  var best = null, bestD = 99;
+  for (var i = 0; i < units.length; i++){
+    var u = units[i];
+    if (!u || !u.alive) continue;
+    var d = Math.abs((u.slot !== undefined ? u.slot : i) - col);
+    if (d < bestD){ bestD = d; best = u; }
+  }
+  return best;
+}
+
+function colAtkFactor(u){
+  if (!u || !u.colAtkUntil) return 1;
+  return (performance.now() < u.colAtkUntil) ? (u.colAtkMul || 1.25) : 1;
+}
+
+function activePreviewCol(){
+  if (S.phase !== 'play') return -1;
+  if (R.dragCol !== undefined && R.dragCol >= 0 && R.dragCol < N) return R.dragCol;
+  if (S.sel && S.sel.length >= 2) return S.sel[1];
+  return -1;
+}
+
+function activePreviewUnit(){
+  var c = activePreviewCol();
+  return c >= 0 ? colTargetUnit(c) : null;
+}
+
+/* 合击系统：按参与仓鼠数量（1~5 只）区分名称、作用单位范围、附加效果与专属特效
+/* 判定仓鼠所属职业（tank/blade/shot/hex/care） */
+function comboClsOf(u){
+  if (!u) return 'blade';
+  var c = u.cls || u.line || '';
+  if (c === 'tank' || c === 'blade' || c === 'shot' || c === 'hex' || c === 'care') return c;
+  if (u.tank) return 'tank';
+  if (u.act && u.act.kind === 'heal') return 'care';
+  if (u.act && u.act.kind === 'aoe') return 'hex';
+  return u.range === 'melee' ? 'blade' : 'shot';
+}
+
+/* 11 套职业合击对应的手势轨道（归一化舞台坐标 [0..1, 0..1]，单笔连划即可触发） */
+var COMBO_GESTURES = {
+  cross:         { title: '近战合击 · 十字裂空斩', hint: '划出「×」交叉斩',     col: '#ffbe55', dur: 3200, pts: [[0.20,0.28],[0.80,0.78],[0.80,0.28],[0.20,0.78]] },
+  shield_snipe:  { title: '盾射合击 · 盾墙狙击',   hint: '向右划出贯穿直线 →', col: '#7de0ff', dur: 3000, pts: [[0.16,0.56],[0.50,0.56],[0.86,0.56]] },
+  lava_slam:     { title: '盾法合击 · 熔岩震地',   hint: '向下重划砸地 ↓',     col: '#ff8a4c', dur: 3000, pts: [[0.52,0.24],[0.52,0.54],[0.52,0.82]] },
+  barrage_slash: { title: '刃射合击 · 弹幕追击斩', hint: '划出「Z」字疾风斩',   col: '#6ef2d6', dur: 3400, pts: [[0.22,0.30],[0.80,0.30],[0.24,0.76],[0.82,0.76]] },
+  flame_vortex:  { title: '刃法合击 · 炎刃龙卷',   hint: '画圈卷起炎刃龙卷 ○', col: '#ff7043', dur: 3400, pts: [[0.52,0.26],[0.76,0.54],[0.52,0.80],[0.28,0.54],[0.52,0.26]] },
+  star_barrage:  { title: '射法合击 · 星火陨弹',   hint: '划出「V」字召唤陨弹', col: '#c48aff', dur: 3100, pts: [[0.20,0.30],[0.52,0.80],[0.84,0.30]] },
+  holy_burst:    { title: '圣光合击 · 圣光加护',   hint: '划出「∧」圣光拱弧',  col: '#74f2a8', dur: 3100, pts: [[0.20,0.78],[0.52,0.26],[0.84,0.78]] },
+  tri_holy:      { title: '铁三角合击 · 圣盾三角阵', hint: '划出「△」三角法阵', col: '#ffd466', dur: 3400, pts: [[0.52,0.24],[0.80,0.76],[0.24,0.76],[0.52,0.24]] },
+  meteor:        { title: '输出团合击 · 乱舞火雨阵', hint: '向右下斜划火流星 ↘', col: '#ffae5c', dur: 3000, pts: [[0.18,0.26],[0.52,0.54],[0.86,0.80]] },
+  allout:        { title: '满编合击 · 全军总攻',   hint: '划出冲锋箭矢 →',     col: '#ffd466', dur: 3200, pts: [[0.16,0.56],[0.50,0.30],[0.86,0.56]] },
+  star5:         { title: '五职齐聚 · 五色五芒星', hint: '连划「☆」五芒星阵',  col: '#ffe680', dur: 4000, pts: [[0.52,0.22],[0.74,0.78],[0.22,0.44],[0.82,0.44],[0.30,0.78],[0.52,0.22]] }
+};
+
+/* 单次移动触发连消（Cascade >= 2）合击：
+   - 单鼠无法合击（需至少 2 只存活仓鼠参与）
+   - 严格统计本次移动所有连消命中的列对应的存活仓鼠职业，按职业组合触发对应手势轨道与合击演出
+   - 若单次移动触发 4 连消及以上，直接号召全队存活仓鼠共同参战（轻松触发五鼠合击） */
+function triggerBigClearCombo(cascadeRounds, colScores){
+  if ((cascadeRounds | 0) < 2) return;
+  var foes = aliveEnemies();
+  if (!foes.length) return;
+  var aliveAll = aliveUnits();
+  if (aliveAll.length < 2) return; /* 单鼠无法合击 */
+  var now = performance.now();
+  R.comboBeams = R.comboBeams || [];
+
+  var strikers = [];
+  var leadUnit = null;
+  var bestColScore = -1;
+  var seen = {};
+  for (var c0 = 0; c0 < 5; c0++){
+    var sc0 = (colScores && colScores[c0]) ? colScores[c0] : 0;
+    if (sc0 <= 0) continue;
+    var uCol = colTargetUnit(c0);
+    if (uCol && uCol.alive){
+      if (sc0 > bestColScore){ bestColScore = sc0; leadUnit = uCol; }
+      if (!seen[uCol.slot]){
+        seen[uCol.slot] = true;
+        strikers.push(uCol);
+      }
+    }
+  }
+  /* 4 连消及以上超强连锁：全队存活仓鼠共同响应参战 */
+  if (cascadeRounds >= 4){
+    strikers = aliveAll.slice(0, 5);
+  }
+  var n = Math.min(5, strikers.length);
+  if (n < 2) return; /* 参与仓鼠不足 2 只，不触发合击 */
+
+  /* 汇总参与仓鼠的总攻击基数（连消段数越高威力越强） */
+  var cascadeBonus = 1 + Math.min(0.60, Math.max(0, cascadeRounds - 2) * 0.15);
+  var teamPower = 0;
+  var hpSum = 0, hpMaxSum = 0;
+  var clsMap = { tank: [], blade: [], shot: [], hex: [], care: [] };
+  for (var si = 0; si < strikers.length; si++){
+    var su = strikers[si];
+    var baseP = (su.act && su.act.dmg) ? su.act.dmg : (su.baseDmg || 8);
+    teamPower += Math.round(baseP * colAtkFactor(su) * cascadeBonus);
+    hpSum += su.hp || 0;
+    hpMaxSum += su.hpMax || 1;
+    clsMap[comboClsOf(su)].push(su);
+  }
+  var avgHpPct = hpMaxSum > 0 ? (hpSum / hpMaxSum) : 1;
+
+  /* 挑选羁绊类型与出镜主角 */
+  var recipe = '';
+  var castUnits = strikers.slice();
+
+  var has5Cls = clsMap.tank.length && clsMap.blade.length && clsMap.shot.length && clsMap.hex.length && clsMap.care.length;
+  var dpsList = clsMap.blade.concat(clsMap.shot, clsMap.hex);
+
+  if (n >= 5 && has5Cls){
+    recipe = 'star5';
+    castUnits = [clsMap.tank[0], clsMap.blade[0], clsMap.shot[0], clsMap.hex[0], clsMap.care[0]];
+  } else if (n >= 5){
+    recipe = 'allout';
+    castUnits = strikers.slice(0, 5);
+  } else if (n >= 3 && clsMap.tank.length && clsMap.care.length && dpsList.length){
+    recipe = 'tri_holy';
+    castUnits = [clsMap.tank[0], dpsList[0], clsMap.care[0]];
+  } else if (n >= 3 && dpsList.length >= 3 && avgHpPct >= 0.55){
+    recipe = 'meteor';
+    castUnits = dpsList.slice(0, 4);
+  } else if (n >= 3 && clsMap.tank.length && clsMap.hex.length && (clsMap.blade.length || clsMap.shot.length)){
+    /* 盾+刃+法 / 盾+射+法 等 3 职攻防法组合：触发熔岩震地/火雨三鼠合击 */
+    recipe = clsMap.blade.length ? 'lava_slam' : 'meteor';
+    castUnits = [clsMap.tank[0], clsMap.hex[0], clsMap.blade[0] || clsMap.shot[0]];
+  } else {
+    var uA = (leadUnit && strikers.indexOf(leadUnit) >= 0) ? leadUnit : strikers[0];
+    var uB = null;
+    if (avgHpPct < 0.65 && clsMap.care.length){
+      if (comboClsOf(uA) !== 'care') uB = clsMap.care[0];
+    }
+    if (!uB){
+      for (var pi = 0; pi < strikers.length; pi++){
+        if (strikers[pi] !== uA && comboClsOf(strikers[pi]) !== comboClsOf(uA)){ uB = strikers[pi]; break; }
+      }
+    }
+    if (!uB){
+      for (var pj = 0; pj < strikers.length; pj++){
+        if (strikers[pj] !== uA){ uB = strikers[pj]; break; }
+      }
+    }
+    castUnits = [uA, uB];
+    var cA = comboClsOf(uA), cB = comboClsOf(uB);
+    var pairHas = function(x, y){ return (cA === x && cB === y) || (cA === y && cB === x); };
+    var isMelee = function(x){ return x === 'tank' || x === 'blade'; };
+
+    if (cA === 'care' || cB === 'care'){
+      recipe = 'holy_burst';
+      castUnits = cA === 'care' ? [uA, uB] : [uB, uA];
+    } else if (isMelee(cA) && isMelee(cB)){
+      recipe = 'cross';
+    } else if (pairHas('tank', 'shot')){
+      recipe = 'shield_snipe';
+      castUnits = cA === 'tank' ? [uA, uB] : [uB, uA];
+    } else if (pairHas('tank', 'hex')){
+      recipe = 'lava_slam';
+      castUnits = cA === 'tank' ? [uA, uB] : [uB, uA];
+    } else if (pairHas('blade', 'shot')){
+      recipe = 'barrage_slash';
+      castUnits = cA === 'blade' ? [uA, uB] : [uB, uA];
+    } else if (pairHas('blade', 'hex')){
+      recipe = 'flame_vortex';
+      castUnits = cA === 'blade' ? [uA, uB] : [uB, uA];
+    } else if (pairHas('shot', 'hex')){
+      recipe = 'star_barrage';
+      castUnits = cA === 'shot' ? [uA, uB] : [uB, uA];
+    } else if (cA === 'hex' && cB === 'hex'){
+      recipe = 'meteor';
+    } else {
+      recipe = 'barrage_slash';
+    }
+  }
+
+  /* 若当前已有手势在划，且新合击人数不高于当前，则保留当前手势不打断玩家 */
+  if (R.comboQte && now < R.comboQte.t0 + R.comboQte.dur && R.comboQte.n >= n) return;
+
+  var gDef = COMBO_GESTURES[recipe] || COMBO_GESTURES.cross;
+  R.comboQte = {
+    recipe: recipe,
+    n: n,
+    castUnits: castUnits,
+    teamPower: teamPower,
+    title: gDef.title,
+    hint: gDef.hint,
+    col: gDef.col,
+    pts: gDef.pts,
+    t0: now,
+    dur: gDef.dur + ((R.mod && R.mod.gimmick === 'blackout') ? 1500 : 0),
+    step: 0,
+    drawing: false,
+    trail: []
+  };
+  sfx('tap');
+  pushLog('合击就绪！限时划出「' + gDef.hint + '」触发 ' + gDef.title);
+}
+
+/* 玩家在限时内划完对应轨道后，真正执行合击演出与实战伤害 */
+function executeComboRecipe(qte){
+  if (!qte) return;
+  var foes = aliveEnemies();
+  if (!foes.length) return;
+  var aliveAll = aliveUnits();
+  if (aliveAll.length < 2) return;
+  var now = performance.now();
+  tryInterruptBossWeak(now);
+  var recipe = qte.recipe;
+  var castUnits = (qte.castUnits || []).filter(function(u){ return u && u.alive; });
+  if (castUnits.length < 2) castUnits = aliveAll.slice(0, Math.min(5, qte.n || 2));
+  for (var si = 0; si < castUnits.length; si++) castUnits[si].animStrike = now;
+  var teamPower = qte.teamPower || 24;
+  if (R.mod && R.mod.gimmick === 'blackout') teamPower = Math.round(teamPower * 1.35);
+  var sortedFoes = foes.slice().sort(function(a, b){ return a.hp - b.hp; });
+
+  if (recipe === 'cross'){
+    var tgtsC = sortedFoes.slice(0, 2);
+    var dmgC = Math.max(12, Math.round(teamPower * 0.78));
+    R.comboScene = { kind: 'cross', t0: now, dur: 580, units: castUnits.slice(0, 2) };
+    for (var ic = 0; ic < castUnits.length; ic++){
+      shieldGive(castUnits[ic], 14);
+      spawnFx('shield', stageXOf(castUnits[ic], false), stageYOf(castUnits[ic], false), { delay: 170 + ic * 50, scale: 0.66 });
+    }
+    for (var jc = 0; jc < tgtsC.length; jc++){
+      var ftC = tgtsC[jc];
+      spawnFx('slash', stageXOf(ftC, true), stageYOf(ftC, true) - 8, { delay: 150 + jc * 60, scale: 0.74 });
+      spawnFx('crit', stageXOf(ftC, true), stageYOf(ftC, true) - 12, { delay: 210 + jc * 60, scale: 0.56 });
+      hurtFoe(ftC, dmgC, true, castUnits[0], 'phys');
+    }
+    R.comboBanner = { text: '近战合击 · 十字裂空斩!', sub: '对角破甲斩 · 双鼠+14盾', color: '#ffbe55', t0: now, dur: 1080 };
+    juice('crit'); sfx('combo', { round: 2 });
+    pushLog('近战合击·十字裂空斩！破甲重创 ' + tgtsC.length + ' 敌');
+
+  } else if (recipe === 'shield_snipe'){
+    var dmgSS = Math.max(12, Math.round(teamPower * 0.72));
+    R.comboScene = { kind: 'shield_snipe', t0: now, dur: 620, units: castUnits.slice(0, 2) };
+    for (var is = 0; is < aliveAll.length; is++){
+      shieldGive(aliveAll[is], 16);
+      spawnFx('shield', stageXOf(aliveAll[is], false), stageYOf(aliveAll[is], false), { delay: 110 + is * 35, scale: 0.64 });
+    }
+    for (var js = 0; js < sortedFoes.length; js++){
+      var ftS = sortedFoes[js];
+      spawnFx('crit', stageXOf(ftS, true), stageYOf(ftS, true) - 8, { delay: 220 + js * 45, scale: 0.62 });
+      hurtFoe(ftS, dmgSS, true, castUnits[1] || castUnits[0], 'phys');
+    }
+    R.comboBanner = { text: '盾射合击 · 盾墙狙击!', sub: '全队+16厚盾 · 贯穿破甲激光', color: '#7de0ff', t0: now, dur: 1100 };
+    juice('crit'); sfx('combo', { round: 2 });
+    pushLog('盾射合击·盾墙狙击！全队加盾并穿透狙杀');
+
+  } else if (recipe === 'lava_slam'){
+    var dmgLS = Math.max(13, Math.round(teamPower * 0.66));
+    R.comboScene = { kind: 'lava_slam', t0: now, dur: 640, units: castUnits.slice(0, 2) };
+    for (var jl = 0; jl < sortedFoes.length; jl++){
+      var ftL = sortedFoes[jl];
+      ftL.slowPct = Math.max(ftL.slowPct || 0, 0.28);
+      ftL.slowUntil = Math.max(ftL.slowUntil || 0, now + 2000);
+      ftL.x = clamp(ftL.x + 14, floorRect().left + 12, floorRect().right - 12);
+      if (typeof applySkillBurn === 'function') applySkillBurn(ftL, 5, 3200, now);
+      spawnFx('slam', stageXOf(ftL, true), stageYOf(ftL, true) + 4, { delay: 200 + jl * 50, scale: 0.54 });
+      spawnFx('boom', stageXOf(ftL, true), stageYOf(ftL, true) - 8, { delay: 250 + jl * 50, scale: 0.62 });
+      hurtFoe(ftL, dmgLS, false, castUnits[0], 'mag');
+    }
+    R.comboBanner = { text: '盾法合击 · 熔岩震地!', sub: '全屏灼烧 · 震退减速', color: '#ff8a4c', t0: now, dur: 1100 };
+    juice('hitBig'); sfx('combo', { round: 2 });
+    pushLog('盾法合击·熔岩震地！全屏灼烧震退');
+
+  } else if (recipe === 'barrage_slash'){
+    var tgtsB = sortedFoes.slice(0, 3);
+    var dmgB = Math.max(12, Math.round(teamPower * 0.74));
+    R.comboScene = { kind: 'barrage_slash', t0: now, dur: 600, units: castUnits.slice(0, 2) };
+    for (var jb = 0; jb < tgtsB.length; jb++){
+      var ftB = tgtsB[jb];
+      spawnFx('slash', stageXOf(ftB, true), stageYOf(ftB, true) - 8, { delay: 140 + jb * 65, scale: 0.70 });
+      spawnFx('crit', stageXOf(ftB, true), stageYOf(ftB, true) - 14, { delay: 220 + jb * 65, scale: 0.56 });
+      hurtFoe(ftB, dmgB, false, castUnits[0], 'phys');
+    }
+    R.comboBanner = { text: '刃射合击 · 弹幕追击斩!', sub: '弹雨压制 · Z字疾风连斩', color: '#6ef2d6', t0: now, dur: 1080 };
+    juice('crit'); sfx('combo', { round: 2 });
+    pushLog('刃射合击·弹幕追击斩！疾风连斩 ' + tgtsB.length + ' 敌');
+
+  } else if (recipe === 'flame_vortex'){
+    var dmgFV = Math.max(13, Math.round(teamPower * 0.68));
+    R.comboScene = { kind: 'flame_vortex', t0: now, dur: 640, units: castUnits.slice(0, 2) };
+    for (var af = 0; af < aliveAll.length; af++){
+      aliveAll[af].colAtkMul = Math.max(aliveAll[af].colAtkMul || 1, 1.30);
+      aliveAll[af].colAtkUntil = Math.max(aliveAll[af].colAtkUntil || 0, now + 4000);
+    }
+    for (var jf = 0; jf < sortedFoes.length; jf++){
+      var ftF = sortedFoes[jf];
+      if (typeof applySkillBurn === 'function') applySkillBurn(ftF, 4, 3000, now);
+      spawnFx('cleave', stageXOf(ftF, true), stageYOf(ftF, true) - 6, { delay: 150 + jf * 55, scale: 0.68 });
+      hurtFoe(ftF, dmgFV, false, castUnits[0], 'mag');
+    }
+    R.comboBanner = { text: '刃法合击 · 炎刃龙卷!', sub: '烈焰横扫灼烧 · 全队攻+30%', color: '#ff7043', t0: now, dur: 1100 };
+    juice('crit'); sfx('combo', { round: 2 });
+    pushLog('刃法合击·炎刃龙卷！烈焰横扫全队攻+30%');
+
+  } else if (recipe === 'star_barrage'){
+    var dmgSB = Math.max(13, Math.round(teamPower * 0.70));
+    R.comboScene = { kind: 'star_barrage', t0: now, dur: 660, units: castUnits.slice(0, 2) };
+    for (var jsb = 0; jsb < sortedFoes.length; jsb++){
+      var ftSB = sortedFoes[jsb];
+      spawnFx('boom', stageXOf(ftSB, true), stageYOf(ftSB, true) - 8, { delay: 180 + jsb * 55, scale: 0.64 });
+      spawnFx('zap', stageXOf(ftSB, true), stageYOf(ftSB, true) - 10, { delay: 230 + jsb * 55, scale: 0.58 });
+      hurtFoe(ftSB, dmgSB, false, castUnits[1] || castUnits[0], 'mag');
+    }
+    R.comboBanner = { text: '射法合击 · 星火陨弹!', sub: '裂隙星弹轰炸全屏', color: '#c48aff', t0: now, dur: 1100 };
+    juice('crit'); sfx('combo', { round: 2 });
+    pushLog('射法合击·星火陨弹！裂隙流星弹轰炸全场');
+
+  } else if (recipe === 'holy_burst'){
+    var dmgHB = Math.max(10, Math.round(teamPower * 0.58));
+    R.comboScene = { kind: 'holy_burst', t0: now, dur: 640, units: castUnits.slice(0, 2) };
+    for (var ah = 0; ah < aliveAll.length; ah++){
+      var auh = aliveAll[ah];
+      var healH = Math.max(10, Math.round(auh.hpMax * 0.16));
+      auh.hp = Math.min(auh.hpMax, auh.hp + healH);
+      shieldGive(auh, 12);
+      spawnFx('blessing', stageXOf(auh, false), stageYOf(auh, false), { delay: 100 + ah * 40, scale: 0.66 });
+    }
+    for (var jh = 0; jh < sortedFoes.length; jh++){
+      var ftH = sortedFoes[jh];
+      spawnFx('crit', stageXOf(ftH, true), stageYOf(ftH, true) - 8, { delay: 200 + jh * 50, scale: 0.56 });
+      hurtFoe(ftH, dmgHB, true, castUnits[1] || castUnits[0], 'mag');
+    }
+    R.comboBanner = { text: '圣光合击 · 圣光加护!', sub: '全队回血+12盾 · 净化冲击', color: '#74f2a8', t0: now, dur: 1120 };
+    juice('hitBig'); sfx('combo', { round: 2 });
+    pushLog('圣光合击·圣光加护！全队回复并净化敌阵');
+
+  } else if (recipe === 'tri_holy'){
+    var dmgTH = Math.max(13, Math.round(teamPower * 0.62));
+    R.comboScene = { kind: 'tri_holy', t0: now, dur: 660, units: castUnits.slice(0, 3) };
+    for (var at = 0; at < aliveAll.length; at++){
+      var aut = aliveAll[at];
+      aut.hp = Math.min(aut.hpMax, aut.hp + Math.max(8, Math.round(aut.hpMax * 0.12)));
+      shieldGive(aut, 15);
+      skillEngGive(aut, 18);
+      spawnFx('blessing', stageXOf(aut, false), stageYOf(aut, false), { delay: 90 + at * 35, scale: 0.62 });
+    }
+    for (var jt = 0; jt < sortedFoes.length; jt++){
+      var ftT = sortedFoes[jt];
+      spawnFx('zap', stageXOf(ftT, true), stageYOf(ftT, true) - 8, { delay: 160 + jt * 55, scale: 0.66 });
+      hurtFoe(ftT, dmgTH, false, castUnits[1] || castUnits[0], 'mag');
+    }
+    R.comboBanner = { text: '铁三角合击 · 圣盾三角阵!', sub: '攻防奶全能 · 回血+15盾+18技', color: '#ffd466', t0: now, dur: 1150 };
+    juice('crit'); sfx('combo', { round: 3 });
+    pushLog('铁三角合击·圣盾三角阵！攻防奶全能爆发');
+
+  } else if (recipe === 'meteor'){
+    var dmgM = Math.max(14, Math.round(teamPower * 0.62));
+    R.comboScene = { kind: 'meteor', t0: now, dur: 680, units: castUnits.slice(0, 4) };
+    for (var am = 0; am < aliveAll.length; am++){
+      aliveAll[am].colAtkMul = Math.max(aliveAll[am].colAtkMul || 1, 1.25);
+      aliveAll[am].colAtkUntil = Math.max(aliveAll[am].colAtkUntil || 0, now + 4000);
+    }
+    for (var jm = 0; jm < sortedFoes.length; jm++){
+      var ftM = sortedFoes[jm];
+      ftM.slowPct = Math.max(ftM.slowPct || 0, 0.28);
+      ftM.slowUntil = Math.max(ftM.slowUntil || 0, now + 2200);
+      ftM.x = clamp(ftM.x + 12, floorRect().left + 12, floorRect().right - 12);
+      spawnFx('slam', stageXOf(ftM, true), stageYOf(ftM, true) + 4, { delay: 140 + jm * 60, scale: 0.50 });
+      spawnFx('boom', stageXOf(ftM, true), stageYOf(ftM, true) - 8, { delay: 200 + jm * 60, scale: 0.64 });
+      hurtFoe(ftM, dmgM, false, castUnits[0], 'phys');
+    }
+    R.ultAnim = { t0: now, dur: 480, col: '#ff944d', soft: true };
+    R.comboBanner = { text: '输出团合击 · 乱舞火雨阵!', sub: '天降流星清场 · 全队攻+25%', color: '#ffae5c', t0: now, dur: 1150 };
+    juice('crit'); sfx('combo', { round: 3 });
+    pushLog('输出团合击·乱舞火雨阵！天降流星轰炸全场');
+
+  } else if (recipe === 'allout'){
+    var dmgA = Math.max(16, Math.round(teamPower * 0.65));
+    R.comboScene = { kind: 'allout', t0: now, dur: 760, units: castUnits.slice(0, 5) };
+    for (var aa = 0; aa < aliveAll.length; aa++){
+      shieldGive(aliveAll[aa], 14);
+      aliveAll[aa].colAtkMul = Math.max(aliveAll[aa].colAtkMul || 1, 1.25);
+      aliveAll[aa].colAtkUntil = Math.max(aliveAll[aa].colAtkUntil || 0, now + 4200);
+    }
+    for (var ja = 0; ja < sortedFoes.length; ja++){
+      var ftA = sortedFoes[ja];
+      spawnFx('cleave', stageXOf(ftA, true), stageYOf(ftA, true) - 8, { delay: 140 + ja * 55, scale: 0.70 });
+      spawnFx('boom', stageXOf(ftA, true), stageYOf(ftA, true) - 6, { delay: 210 + ja * 55, scale: 0.68 });
+      hurtFoe(ftA, dmgA, false, castUnits[0], 'phys');
+    }
+    R.ultAnim = { t0: now, dur: 600, col: '#ffbe55', soft: true };
+    R.frenzyUntil = Math.max(R.frenzyUntil || 0, now + 4000);
+    R.comboBanner = { text: '满编合击 · 全军总攻!', sub: '五鼠楔阵齐射 · 全队狂热加速', color: '#ffd466', t0: now, dur: 1200 };
+    juice('crit'); sfx('combo', { round: 3 });
+    pushLog('满编合击·全军总攻！五鼠齐射全队狂热');
+
+  } else {
+    var dmg5 = Math.max(20, Math.round(teamPower * 0.74));
+    R.comboScene = { kind: 'star5', t0: now, dur: 840, units: castUnits.slice(0, 5) };
+    for (var a5 = 0; a5 < aliveAll.length; a5++){
+      var au5 = aliveAll[a5];
+      var heal5 = Math.max(10, Math.round(au5.hpMax * 0.18));
+      au5.hp = Math.min(au5.hpMax, au5.hp + heal5);
+      shieldGive(au5, 22);
+      skillEngGive(au5, 20);
+      spawnFx('blessing', stageXOf(au5, false), stageYOf(au5, false), { delay: 110 + a5 * 35, scale: 0.68 });
+    }
+    for (var j5 = 0; j5 < sortedFoes.length; j5++){
+      var ft5 = sortedFoes[j5];
+      var fx5 = stageXOf(ft5, true), fy5 = stageYOf(ft5, true);
+      spawnFx('cleave', fx5, fy5 - 8, { delay: 140 + j5 * 60, scale: 0.74 });
+      spawnFx('boom', fx5, fy5 - 6, { delay: 210 + j5 * 60, scale: 0.76 });
+      spawnFx('zap', fx5, fy5 - 10, { delay: 260 + j5 * 60, scale: 0.68 });
+      hurtFoe(ft5, dmg5, true, castUnits[0], 'phys');
+    }
+    R.ultAnim = { t0: now, dur: 720, col: '#ffd466', soft: false };
+    R.frenzyUntil = Math.max(R.frenzyUntil || 0, now + 4800);
+    R.comboBanner = { text: '五职齐聚 · 五色五芒星!', sub: '全屏穿透毁灭 · 全队回血满盾充能', color: '#ffe680', t0: now, dur: 1280 };
+    juice('crit'); sfx('combo', { round: 3 });
+    pushLog('五职齐聚·五色五芒星！终极奥义全屏毁灭');
+  }
+}
+
 var _rpgCommitClear = commitClear;
 commitClear = function(cells, round, log, rec, label){
-  var i, k, t;
+  var i, k, r0, c0, t;
   var cnt = { energy: 0, armor: 0, parts: 0 };
+  var colCnt = [
+    { energy: 0, armor: 0, parts: 0 },
+    { energy: 0, armor: 0, parts: 0 },
+    { energy: 0, armor: 0, parts: 0 },
+    { energy: 0, armor: 0, parts: 0 },
+    { energy: 0, armor: 0, parts: 0 }
+  ];
+  var starCells = [];
   for (i = 0; i < cells.length; i++){
     k = cells[i].split(',');
-    t = S.board[+k[0]][+k[1]];
-    if (t === 0) cnt.energy++;
-    else if (t === 1) cnt.armor++;
-    else if (t === 2) cnt.parts++;
+    r0 = +k[0]; c0 = +k[1];
+    t = S.board[r0][c0];
+    var cc = (c0 >= 0 && c0 < 5) ? colCnt[c0] : null;
+    if (t === 0){ cnt.energy++; if (cc) cc.energy++; starCells.push([r0, c0, 0]); }
+    else if (t === 1){ cnt.armor++; if (cc) cc.armor++; starCells.push([r0, c0, 1]); }
+    else if (t === 2){ cnt.parts++; if (cc) cc.parts++; starCells.push([r0, c0, 2]); }
   }
   var gain = _rpgCommitClear.apply(null, arguments);
   var inTool = R.inTool !== null && R.inTool !== undefined;
   if (gain > 0 && !inTool && (cnt.energy + cnt.armor + cnt.parts) > 0){
     var r = Math.max(1, round || 1);
-    var mult = (CFG.cascade[r - 1] !== undefined ? CFG.cascade[r - 1] : CFG.cascade[CFG.cascade.length - 1])
-             + (R.cascadeBonus || 0);
-    addYield(cnt, mult);
+    var mult = ((CFG.cascade[r - 1] !== undefined ? CFG.cascade[r - 1] : CFG.cascade[CFG.cascade.length - 1])
+             + (R.cascadeBonus || 0)) * multYield();
+    var nowEvt = performance.now();
+    if (R.battleEvt && nowEvt < R.battleEvt.t0 + R.battleEvt.dur){
+      if (R.battleEvt.kind === 'oven'){
+        mult *= 1.6;
+      } else if (R.battleEvt.kind === 'rush_order'){
+        var addWant = R.battleEvt.want === 0 ? cnt.energy : (R.battleEvt.want === 1 ? cnt.armor : cnt.parts);
+        if (addWant > 0){
+          R.battleEvt.cur += addWant;
+          if (R.battleEvt.cur >= R.battleEvt.target) completeBattleEvent();
+        }
+      } else if (R.battleEvt.kind === 'airdrop'){
+        R.battleEvt.cur += (cnt.energy + cnt.armor + cnt.parts);
+        if (r >= 2 || R.battleEvt.cur >= R.battleEvt.target) completeBattleEvent();
+      }
+    }
+    /* 第 5 关「质检聚光灯」：聚光列消除产出翻倍 */
+    if (R.mod && R.mod.gimmick === 'spotlight' && typeof R.spotCol === 'number'){
+      var sc = colCnt[R.spotCol];
+      if (sc && (sc.energy + sc.armor + sc.parts) > 0){
+        cnt.energy += sc.energy; cnt.armor += sc.armor; cnt.parts += sc.parts;
+        sc.energy *= 2; sc.armor *= 2; sc.parts *= 2;
+        if (L && L.cs) floatText('聚光 ×2!', L.boardX + (R.spotCol + 0.5) * L.cs, L.boardY + 12, '#7de0ff', true);
+      }
+    }
+    addYield(cnt, mult, colCnt);
+    /* 第 3 关「金饼干特供」：消除红色饼干额外为对应列仓鼠注入技力与厚盾 */
+    if (R.mod && R.mod.gimmick === 'gold_cookie' && cnt.armor > 0){
+      for (var gc = 0; gc < 5; gc++){
+        var gck = colCnt[gc] ? colCnt[gc].armor : 0;
+        if (gck <= 0) continue;
+        var gu = colTargetUnit(gc);
+        var gTargets = gu ? [gu] : aliveUnits();
+        if (!gTargets.length) continue;
+        var gEng = Math.max(10, Math.round((18 * gck / 3) / gTargets.length));
+        var gShd = Math.max(4, Math.round((6 * gck) / gTargets.length));
+        for (var gi = 0; gi < gTargets.length; gi++){
+          skillEngGive(gTargets[gi], gEng);
+          shieldGive(gTargets[gi], gShd);
+        }
+      }
+      if (L) floatText('金饼干 +技盾!', W * 0.5, L.boardY - 8, '#ffd466', false);
+    }
+    /* 章节关底 Boss 特色格结算：纸箱格（命中/邻格震碎反伤+3金）、冰冻格（破冰全队+12盾+10技） */
+    if (R.bossCells && cells && cells.length){
+      var dirsB = [[0,0],[1,0],[-1,0],[0,1],[0,-1]];
+      for (var ciB = 0; ciB < cells.length; ciB++){
+        var crB = cells[ciB][0], ccB = cells[ciB][1];
+        var kSelf = crB + ',' + ccB;
+        if (R.bossCells[kSelf] === 'ice'){
+          delete R.bossCells[kSelf];
+          var alI = aliveUnits();
+          for (var aiI = 0; aiI < alI.length; aiI++) shieldGive(alI[aiI], 12);
+          var cuI = colTargetUnit(ccB) || alI[0];
+          if (cuI) skillEngGive(cuI, 10);
+          if (L) floatText('破冰! 全队+12盾', L.boardX + (ccB + 0.5) * L.cs, L.boardY + (crB + 0.3) * L.cs, '#9cf0ff', true);
+        }
+        for (var diB = 0; diB < dirsB.length; diB++){
+          var nrB = crB + dirsB[diB][0], ncB = ccB + dirsB[diB][1];
+          var kAdj = nrB + ',' + ncB;
+          if (R.bossCells[kAdj] === 'crate'){
+            delete R.bossCells[kAdj];
+            var bTgt = null;
+            for (var fiB = 0; fiB < (R.enemies || []).length; fiB++){
+              if (R.enemies[fiB] && R.enemies[fiB].alive && R.enemies[fiB].boss){ bTgt = R.enemies[fiB]; break; }
+            }
+            if (!bTgt) bTgt = (R.enemies || []).find(function(e){ return e && e.alive; });
+            if (bTgt) hitEnemy(bTgt, 28, true);
+            if (typeof addCoins === 'function') addCoins(3);
+            if (L) floatText('破箱反伤 -28! +3金', L.boardX + (ncB + 0.5) * L.cs, L.boardY + (nrB + 0.3) * L.cs, '#ffd466', true);
+          }
+        }
+      }
+    }
+    if (typeof spawnStarGuides === 'function' && starCells.length) spawnStarGuides(starCells);
+    /* 累计本次移动的连消段数与各列消除量，在 trySwap 结束时统一判定合击 */
+    if (R.moveCombo){
+      R.moveCombo.rounds = Math.max(R.moveCombo.rounds, r);
+      R.moveCombo.cells += cells.length;
+      for (var mc = 0; mc < 5; mc++){
+        var mcc = colCnt[mc];
+        R.moveCombo.colScores[mc] += (mcc.energy + mcc.armor + mcc.parts);
+      }
+    }
+    /* 连消（Cascade >= 2）触发狂热加速（全队攻速 +45%） */
+    if (r >= 2){
+      var nowF = performance.now();
+      var durF = Math.min(5500, 3600 + (r - 2) * 800);
+      var wasFrenzy = R.frenzyUntil && nowF < R.frenzyUntil;
+      R.frenzyUntil = Math.max(R.frenzyUntil || 0, nowF + durF);
+      R.frenzyLv = Math.max(R.frenzyLv || 0, r);
+      if (!wasFrenzy){
+        floatText('狂热加速! 攻速+45%', W * 0.5, L.giftY + 72, '#ffd466', false);
+        pushLog(r + '连消！触发全队狂热加速');
+      }
+    }
+    multBump(r);
   }
   return gain;
 };
 
-function addYield(cnt, mult){
+function addYield(cnt, mult, colCnt){
   var ym = (R.mod && R.mod.yieldMul) || {};
   var ye = ym.energy === undefined ? 1 : ym.energy;
   var ya = ym.armor === undefined ? 1 : ym.armor;
@@ -2807,6 +4002,16 @@ function addYield(cnt, mult){
   R.pending.energy += cnt.energy * CFG_YIELD.energy * mult * ye;
   R.pending.armor  += cnt.armor  * CFG_YIELD.armor  * mult * ya;
   R.pending.parts  += cnt.parts  * CFG_YIELD.parts  * mult * yp;
+  if (colCnt){
+    var pc = ensurePendingCol();
+    for (var c = 0; c < 5; c++){
+      var cc = colCnt[c];
+      if (!cc) continue;
+      pc[c].energy += cc.energy * CFG_YIELD.energy * mult * ye;
+      pc[c].armor  += cc.armor  * CFG_YIELD.armor  * mult * ya;
+      pc[c].parts  += cc.parts  * CFG_YIELD.parts  * mult * yp;
+    }
+  }
   R.cellsThisTurn = (R.cellsThisTurn || 0) + cnt.energy + cnt.armor + cnt.parts;
   R.lastYield = { energy: cnt.energy, armor: cnt.armor, parts: cnt.parts, mult: mult };
 }
@@ -2832,8 +4037,88 @@ function eatersOf(res){
   return out;
 }
 
+/* 饼干 → 个人护盾：绑定了某只就全给它，否则全队平均分 */
+function shieldGive(u, amount){
+  if (!u || !u.alive) return 0;
+  var room = Math.max(0, (u.shieldMax || 0) - (u.shield || 0));
+  if (room <= 0.01) return 0;
+  var put = Math.min(room, amount);
+  u.shield = (u.shield || 0) + put;
+  return put;
+}
+function distributeArmor(amount){
+  if (amount <= 0) return;
+  var left = amount;
+  if (R.feed && R.feed.armor >= 0){
+    var bu = R.units[R.feed.armor];
+    if (bu && bu.alive) left -= shieldGive(bu, left);
+  }
+  for (var pass = 0; pass < 4 && left > 0.01; pass++){
+    var list = [];
+    for (var i = 0; i < R.units.length; i++){
+      var u = R.units[i];
+      if (u && u.alive && (u.shield || 0) < (u.shieldMax || 0) - 0.01) list.push(u);
+    }
+    if (!list.length) break;
+    var share = left / list.length, moved = 0;
+    for (var k = 0; k < list.length && left > 0.01; k++){
+      var give = Math.min(share, left);
+      var put2 = shieldGive(list[k], give);
+      left -= put2; moved += put2;
+    }
+    if (moved <= 0.001) break;
+  }
+}
+
+/* 花生 → 技能能量：绑定了某只就全给它，否则全队平均 */
+function skillEngGive(u, amount){
+  if (!u || !u.alive) return 0;
+  var room = Math.max(0, 100 - (u.skillEng || 0));
+  if (room <= 0.01) return 0;
+  var put = Math.min(room, amount);
+  u.skillEng = (u.skillEng || 0) + put;
+  return put;
+}
+function distributeSkillEnergy(amount){
+  if (amount <= 0) return;
+  var left = amount;
+  if (R.feed && R.feed.energy >= 0){
+    var bu = R.units[R.feed.energy];
+    if (bu && bu.alive) left -= skillEngGive(bu, left);
+  }
+  for (var pass = 0; pass < 3 && left > 0.01; pass++){
+    var list = [];
+    for (var i = 0; i < R.units.length; i++){
+      var u = R.units[i];
+      if (u && u.alive && (u.skillEng || 0) < 99.99 && unitSkills(u).length) list.push(u);
+    }
+    if (!list.length) break;
+    var share = left / list.length, moved = 0;
+    for (var k = 0; k < list.length && left > 0.01; k++){
+      var give = Math.min(share, left);
+      var put2 = skillEngGive(list[k], give);
+      left -= put2; moved += put2;
+    }
+    if (moved <= 0.001) break;
+  }
+}
+
 function distributeResource(res, amount){
   if (amount <= 0) return;
+  /* 绑定优先：这一色绑了某只鼠，就先把它灌满 */
+  if (R.feed && R.feed[res] >= 0){
+    var bu = R.units[R.feed[res]];
+    if (bu && bu.alive && bu.need > 0){
+      var room = Math.max(0, bu.need - bu.charge);
+      if (room > 0.01){
+        var give0 = Math.min(room, amount);
+        bu.charge += give0;
+        amount -= give0;
+        if (bu.charge >= bu.need - 0.001){ bu.charge = bu.need; bu.ready = true; }
+      }
+    }
+    if (amount <= 0.01) return;
+  }
   var eaters = eatersOf(res);
   var bank = res === 'parts' ? 'parts' : 'energy';
   if (!eaters.length){
@@ -2867,25 +4152,185 @@ function weakestEnemy(){
   return best;
 }
 
-function hurtFoe(foe, dmg, pierce){
+/* ---------- 倍率滚雪球（B） ----------
+   · 每打出一段连锁就涨：+0.10 × 连锁层数（上限 ×4）
+   · 敌人打穿护甲、真的掉血 → 衰减 25%（不清零，避免一崩到底）
+   · 每波开始归 1（波间可以花钱锁一半带进下一波）
+   倍率作用于伤害 100%，作用于资源产出只有 50%（免得棋盘被喂爆）。 */
+var MULT_CAP = 3.2;
+var MULT_DECAY = 0.75;
+var MULT_PER_CHAIN = 0.08;
+var MULT_RES_RATIO = 0.5;
+
+function multNow(){ return (R.mult === undefined || R.mult === null) ? 1 : R.mult; }
+
+function multBump(chainLevel){
+  var before = multNow();
+  var add = MULT_PER_CHAIN * Math.max(1, chainLevel || 1);
+  R.mult = Math.min(MULT_CAP, before + add);
+  if (R.mult > before) R.multPop = performance.now() + 260;
+  return R.mult;
+}
+
+function multBreak(){
+  var before = multNow();
+  if (before <= 1) return;
+  R.mult = Math.max(1, before * MULT_DECAY);
+  R.multHurt = performance.now() + 420;
+  if (before - R.mult > 0.15) floatText('倍率 −', W / 2, floorRect().top + 52, C.bad);
+}
+
+function multYield(){ return 1 + (multNow() - 1) * MULT_RES_RATIO; }
+
+/* ---------- 天赋（P0） ----------
+   一只仓鼠最多 3 条天赋，每条 1–3 级；数值全部来自 game.json 的 rules.talents。
+   设计约束：不参与乘区叠加（减伤加法、穿甲按比例无视护甲）。 */
+var TALENT_DEF = (RULES && RULES.talents) ? RULES.talents : {};
+
+function talentOf(u, id){
+  if (!u || !u.talents) return 0;
+  for (var i = 0; i < u.talents.length; i++){
+    if (u.talents[i] && u.talents[i].id === id) return u.talents[i].lv || 1;
+  }
+  return 0;
+}
+
+/* 取某条天赋在当前等级的数值对象 */
+function talentData(u, id){
+  var lv = talentOf(u, id);
+  if (!lv) return null;
+  var def = TALENT_DEF[id];
+  if (!def || !def.levels) return null;
+  return def.levels[Math.min(def.levels.length, lv) - 1];
+}
+
+/* 该单位自己对某类效果的取值（供 combat 各点调用） */
+function talentSum(u, id, field){
+  var d = talentData(u, id);
+  return (d && typeof d[field] === 'number') ? d[field] : 0;
+}
+
+/* ---------- 属性层（S1）：物攻 / 法强 / 物抗 / 魔抗 ----------
+   物理：先扣护甲（我方）或先破箱（敌方），再按物抗减伤
+   魔法：绕过护甲与箱子，按魔抗减伤 */
+function statCfg(line){
+  var t = (RULES && RULES.ratStats) || {};
+  return t[line] || t.none || { magMul: 0.8, resP: 0, resM: 0 };
+}
+
+/* 我方单位：法强 = 基础伤害 × 职业法强倍率 */
+function unitMag(u){
+  if (!u) return 0;
+  var line = (u.line || (u.rat && u.rat.line) || 'none');
+  return Math.max(1, Math.round((u.baseDmg || 0) * statCfg(line).magMul));
+}
+
+/* 我方抗性（物理 / 魔法） */
+function unitRes(u, kind){
+  var cfg = statCfg((u && u.line) || 'none');
+  return kind === 'mag' ? (cfg.resM || 0) : (cfg.resP || 0);
+}
+
+/* 敌方抗性 */
+function foeRes(foe, kind){
+  var tbl = (RULES && RULES.foeRes) || {};
+  var r = tbl[(foe && foe.type) || 'crate'] || {};
+  var base = kind === 'mag' ? (r.resM || 0) : (r.resP || 0);
+  if (foe && foe.resPDelta && kind !== 'mag') base += foe.resPDelta;
+  return Math.max(-0.5, Math.min(0.9, base));
+}
+
+function hurtFoe(foe, dmg, pierce, attacker, kind){
   if (!foe || !foe.alive) return;
-  var left = Math.round(dmg * (R.buffDmgMul || 1));   // 波间补给：本关伤害加成
-  if (foe.box > 0 && !pierce){          // 纸箱：第一下只破箱
+  kind = kind || 'phys';
+  /* 穿甲：按比例无视护甲；Ⅱ级起附带暴击 */
+  if (attacker){
+    var pi = talentSum(attacker, 'shot', 'pierce');
+    if (pi > 0) pierce = pierce || (Math.random() < pi);
+    var cr = talentSum(attacker, 'shot', 'crit')
+           + ((attacker.critUntil && performance.now() < attacker.critUntil) ? (attacker.critPct || 0) : 0);
+    if (cr > 0 && Math.random() < cr){
+      dmg = dmg * 1.6;
+      floatText('暴击!', stageXOf(foe, true), stageYOf(foe, true) - 16, C.amber, true);
+    }
+  }
+  var left = Math.round(dmg * (R.buffDmgMul || 1) * multNow());
+  var foeDr = talentSum(foe, 'tank', 'dr');
+  if (foeDr > 0) left = Math.round(left * (1 - Math.min(0.6, foeDr)));
+  /* 受击反馈：闪白 + 后坐（下面扣血后统一触发） */   // 波间补给 + 倍率（B）
+  if (foe.box > 0 && !pierce && kind !== 'mag'){   // 纸箱：只挡物理；魔法直接穿过
     foe.box--;
+    /* 破箱即「急躁」：出手间隔 −13% */
+    foe.chargeMs = Math.round(foe.chargeMs * 0.87);
+    foe.rage = 1;
     floatText('破箱', stageXOf(foe, true), stageYOf(foe, true), C.amber);
     juice('break');
     return;
   }
+  /* 抗性减伤 */
+  left = Math.max(1, Math.round(left * (1 - foeRes(foe, kind))));
   foe.hp -= left;
   R.dmgDealt += left;
+  R.kindSeen = kind;
+  applyEmber(attacker, foe, performance.now());
   foe.flash = performance.now() + 180;
+  nudgeUnit(foe, 1);
   damageFloat(Math.round(left), stageXOf(foe, true), stageYOf(foe, true),
-              left >= 20 ? 'crit' : (pierce ? 'pierce' : 'hit'), left >= 10);
+              kind === 'mag' ? 'mag' : (left >= 20 ? 'crit' : (pierce ? 'pierce' : 'hit')), left >= 10);
   juice(left >= 20 ? 'crit' : (left >= 10 ? 'hitBig' : 'hit'));
   if (foe.hp <= 0){
     foe.alive = false;
     R.kills++;
     pushLog(foe.name + ' 被击退');
+    if (foe.goldRat && R.battleEvt && R.battleEvt.kind === 'golden_rat'){
+      completeBattleEvent();
+    }
+    /* 第 4 关「鼠海狂潮」：击杀爆 +2 金币并对相邻敌鼠溅射 25% 血量伤害 */
+    if (R.mod && R.mod.gimmick === 'swarm'){
+      if (typeof addCoins === 'function'){
+        addCoins(2);
+        floatText('+2金', stageXOf(foe, true), stageYOf(foe, true) - 18, '#ffd466', false);
+      }
+      if (!R._inSwarmSplash){
+        R._inSwarmSplash = true;
+        try {
+          var splashDmg = Math.max(4, Math.round((foe.hpMax || 20) * 0.25));
+          var others = aliveEnemies().filter(function(o){ return o !== foe && o.alive; }).slice(0, 2);
+          for (var si2 = 0; si2 < others.length; si2++){
+            var ot = others[si2];
+            spawnFx('fire_hit', stageXOf(ot, true), stageYOf(ot, true) - 6, { scale: 0.52 });
+            floatText('溅射', stageXOf(ot, true), stageYOf(ot, true) - 16, '#ff944d', false);
+            hurtFoe(ot, splashDmg, true, attacker, 'phys');
+          }
+        } finally {
+          R._inSwarmSplash = false;
+        }
+      }
+    }
+    if (foe.type === 'blast' && typeof detonateBlastFoe === 'function'){
+      detonateBlastFoe(foe, performance.now(), true);
+    }
+    /* 稀有掉落（C）：boss 必掉，其它 10% */
+    var dropChance = foe.boss ? 1 : 0.10;
+    if (Math.random() < dropChance && typeof addCoins === 'function'){
+      var gain = (foe.boss ? 40 : 25) * (foe.elite ? 2 : 1);
+      addCoins(gain);
+      floatText('掉落 +' + gain, stageXOf(foe, true), stageYOf(foe, true) - 12, C.amber, true);
+      sfx('pick');
+    }
+    /* 嗜血：击杀回血（溢出转护盾，避免浪费） */
+    if (attacker){
+      var leech = talentSum(attacker, 'blade', 'heal');
+      if (leech > 0 && attacker.alive){
+        var healed2 = Math.min(attacker.hpMax - attacker.hp, leech);
+        if (healed2 > 0){
+          attacker.hp += healed2;
+          floatText('+' + Math.round(healed2), stageXOf(attacker, false), stageYOf(attacker, false), '#8ee0a8');
+        }
+        var spill2 = leech - healed2;
+        if (spill2 > 0) R.armor = clamp(R.armor + spill2, 0, R.armorMax);
+      }
+    }
     sfx('down');
     promoteFromQueue();
   }
@@ -2923,24 +4368,51 @@ function weakestAlly(){
 function unitStrike(u, empowered){
   if (!u || !u.alive) return;
   var now = performance.now();
-  u.actFlash = now + 220;
+  u.actFlash = now + 22
+  u.animStrike = now;
   var act = u.act || null;
   var dmg = empowered && act ? act.dmg : (u.baseDmg || 0);
+  if (dmg > 0 && (!act || act.kind !== 'heal')) dmg = Math.round(dmg * colAtkFactor(u));
   if (dmg <= 0) return;
   if (act && act.kind === 'heal'){
     var ally = weakestAlly();
     if (ally){
       var before = ally.hp;
+      var overflowRate = talentSum(u, 'care', 'overflow');
       ally.hp = Math.min(ally.hpMax, ally.hp + dmg);
-      if (ally.hp > before) floatText('+' + Math.round(ally.hp - before), stageXOf(ally, false), stageYOf(ally, false), '#8ee0a8');
+      var healed = ally.hp - before;
+      if (healed > 0) floatText('+' + Math.round(healed), stageXOf(ally, false), stageYOf(ally, false), '#8ee0a8');
+      /* 复苏：治疗溢出按比例转护盾 */
+      if (overflowRate > 0){
+        var spill = (dmg - healed) * overflowRate;
+        if (spill > 0.5){
+          R.armor = clamp(R.armor + spill, 0, R.armorMax);
+          floatText('盾 +' + Math.round(spill), stageXOf(ally, false), stageYOf(ally, false) - 12, '#9fc6ff');
+        }
+      }
     }
     if (empowered && act.armor) R.armor = clamp(R.armor + act.armor, 0, R.armorMax);
   } else if (act && act.kind === 'aoe' && empowered){
     var list = aliveEnemies();
-    for (var i = 0; i < list.length; i++) hurtFoe(list[i], dmg, false);
+    var aoeKind = (u && u.line === 'hex') ? 'mag' : 'phys';
+    var aoeDmg = (aoeKind === 'mag') ? Math.round(unitMag(u) * (dmg / Math.max(1, u.baseDmg || 1))) : dmg;
+    for (var i = 0; i < list.length; i++) hurtFoe(list[i], aoeDmg, false, u, aoeKind);
   } else {
     var foe = weakestEnemy();
-    if (foe) hurtFoe(foe, dmg, !!(act && act.pierce));
+    /* 魔法系（hex）用强化弹时按魔法结算，伤害走"法强"换算；其余按物理 */
+    var atkKind = (u && u.line === 'hex' && empowered) ? 'mag' : 'phys';
+    var finalDmg = dmg;
+    if (atkKind === 'mag'){
+      finalDmg = Math.round(unitMag(u) * (dmg / Math.max(1, u.baseDmg || 1)));
+    }
+    if (foe){
+      if (typeof rangeBandOf === 'function' && rangeBandOf(u) === 'melee'){
+        var mx = Math.round((stageXOf(u, false) + stageXOf(foe, true)) * 0.5);
+        var my = Math.round((stageYOf(u, false) + stageYOf(foe, true)) * 0.5);
+        spawnFx('hit', mx, my, { scale: empowered ? 0.56 : 0.44, flip: false });
+      }
+      hurtFoe(foe, finalDmg, !!(act && act.pierce), u, atkKind);
+    }
   }
   if (empowered) floatText('强化', stageXOf(u, false), stageYOf(u, false) - 14, C.amber);
   /* 治疗走专用音，攻击还是走消除/连击音（打得响就等于打中了） */
@@ -2955,14 +4427,382 @@ function unitAct(u){
 }
 
 /* 我方自动战斗：每个单位按自己的 atkMs 出手，与玩家消不消无关 */
+/* ---------- 技能（S4：物理系先落地） ----------
+   每只鼠的技能各自冷却；到点从"就绪列表"里挑一个（伤害优先、等级高优先）。
+   一次只放一个；技能与普攻是两套独立计时。 */
+function skillTable(){
+  return (RULES.skills && RULES.skills.list) || {};
+}
+function skillsEnabled(){
+  return !!(RULES.skills && RULES.skills.enable);
+}
+function unitSkills(u){
+  if (!u) return [];
+  if (!u.skills){
+    var src = (u.rat && u.rat.skills) || [];
+    u.skills = src.map(function(t){ return { id: t.id, lv: t.lv || 1, readyAt: 0 }; });
+  }
+  return u.skills;
+}
+function skillCfg(id){ return skillTable()[id] || null; }
+function skillLvVal(arr, lv){ return arr ? (arr[Math.min(arr.length, Math.max(1, lv)) - 1] || arr[0]) : 0; }
+
+/* 物理技能的目标挑选 */
+/* 增益技能的目标：先自己，再按血量从低到高（范围随等级 1 / 2 / 5） */
+function pickBuffTargets(u, n){
+  var list = [];
+  for (var i = 0; i < R.units.length; i++){
+    var a = R.units[i];
+    if (a && a.alive) list.push(a);
+  }
+  list.sort(function(a, b){
+    if (a === u) return -1;
+    if (b === u) return 1;
+    return (a.hp / Math.max(1, a.hpMax)) - (b.hp / Math.max(1, b.hpMax));
+  });
+  return list.slice(0, Math.max(1, n));
+}
+
+/* 放增益技能 */
+function castBuffSkill(u, sk, def, lv){
+  var n = skillLvVal(def.targets, lv);
+  var pct = skillLvVal(def.mul, lv);
+  var now = performance.now();
+  var targets = pickBuffTargets(u, n);
+  if (!targets.length) return false;
+
+  /* 特效：按增益类型给每个受增益队友播放专属 pixelfx（治疗/圣盾/疾风/祝福） */
+  var buffFx = sk.id === 'tangfen' ? 'heal'
+             : sk.id === 'huangyou' ? 'shield'
+             : sk.id === 'jiaban' ? 'haste'
+             : sk.id === 'xingyun' ? 'blessing' : 'heal';
+  var buffScale = buffFx === 'blessing' ? 0.72 : (buffFx === 'haste' ? 0.78 : 0.85);
+  for (var fi = 0; fi < targets.length; fi++){
+    spawnFx(buffFx, stageXOf(targets[fi], false), stageYOf(targets[fi], false), {
+      delay: fi * 60, scale: buffScale
+    });
+  }
+
+  for (var i = 0; i < targets.length; i++){
+    var t = targets[i];
+    if (sk.id === 'huangyou'){
+      /* 黄油护甲：直接为目标仓鼠叠加个体护盾 + 4 秒减伤 */
+      var addSh = Math.max(12, Math.round((t.hpMax || 100) * pct * 1.4));
+      shieldGive(t, addSh);
+      t.armorUntil = now + 4000;
+      t.armorPct = pct;
+    } else if (sk.id === 'jiaban'){
+      t.asUntil = now + 5000;
+      t.asPct = pct;
+    } else if (sk.id === 'xingyun'){
+      t.critUntil = now + 5000;
+      t.critPct = pct;
+    } else if (sk.id === 'tangfen'){
+      var heal = Math.round(t.hpMax * pct);
+      var before = t.hp;
+      t.hp = Math.min(t.hpMax, t.hp + heal);
+      if (t.hp > before){
+        floatText('+' + Math.round(t.hp - before), stageXOf(t, false), stageYOf(t, false), '#8ee0a8');
+      }
+      t.ember = null;
+    }
+  }
+
+  floatText((def.name || sk.id) + '!', stageXOf(u, false), stageYOf(u, false) - 18, '#79c98a', true);
+  var cx = stageXOf(u, false), cy = stageYOf(u, false);
+  R.skillFx = R.skillFx || [];
+  R.skillFx.push({ t0: now, x: cx, y: cy, dur: 420, col: '#79c98a' });
+  sfx('heal');
+  return true;
+}
+
+function pickSkillTargets(u, sk, n){
+  var foes = aliveEnemies();
+  if (!foes.length) return [];
+  var me = { x: unitX(u), y: unitY(u) };
+  var scored = foes.map(function(f){
+    var dx = unitX(f) - me.x, dy = unitY(f) - me.y;
+    return { f: f, d: Math.sqrt(dx * dx + dy * dy), dy: Math.abs(dy), hp: f.hp };
+  });
+  if (sk === 'duantou'){
+    scored.sort(function(a, b){ return a.hp - b.hp; });        /* 打血最少的 */
+  } else if (sk === 'chuanjia'){
+    scored.sort(function(a, b){ return a.dy - b.dy || a.d - b.d; }); /* 一条线：纵向最接近 */
+  } else {
+    scored.sort(function(a, b){ return a.d - b.d; });          /* 最近的 */
+  }
+  return scored.slice(0, Math.max(1, n)).map(function(o){ return o.f; });
+}
+
+/* 放技能 */
+/* ---------- pixelfx 特效播放（atlas 由构建注入到 window.FX_ART / FX_META） ---------- */
+var FX_IMG = {};
+function fxMeta(id){ return (window.FX_META || {})[id] || null; }
+function fxAtlas(id){
+  var m = fxMeta(id);
+  if (!m) return null;
+  var e = FX_IMG[id];
+  if (!e){
+    e = new Image(); e.__ready = false;
+    e.onload = function(){ e.__ready = true; };
+    e.src = (window.FX_ART || {})[id];
+    FX_IMG[id] = e;
+  }
+  return e.__ready ? e : null;
+}
+/* 播放一个特效：x,y 是枢轴落点；给了 to 就做"从施法者飞到目标"的位移 */
+function spawnFx(id, x, y, opt){
+  if (!window.FX_ART || !window.FX_ART[id]) return;
+  R.fx = R.fx || [];
+  var o = opt || {};
+  R.fx.push({ id: id, x: x, y: y, t0: performance.now() + (o.delay || 0),
+              toX: o.toX, toY: o.toY, moveMs: o.moveMs || 0, flip: !!o.flip, scale: o.scale || 1 });
+  if (R.fx.length > 20) R.fx.shift();
+}
+window.__spawnFx = spawnFx;   /* 调试钩子 */
+function drawFeedOverlay(){
+  /* 已改为"5列直连5只仓鼠"，不再需要跨屏拖动指示层 */
+}
+
+function drawFxLayer(now){
+  if (!R.fx || !R.fx.length) return;
+  for (var i = R.fx.length - 1; i >= 0; i--){
+    var f = R.fx[i];
+    var m = fxMeta(f.id);
+    if (!m){ R.fx.splice(i, 1); continue; }
+    var age = now - f.t0;
+    if (age < 0) continue;
+    var durMs = m.frames / m.fps * 1000;
+    var lifeMs = Math.max(durMs, f.moveMs || 0);
+    if (age > lifeMs){ R.fx.splice(i, 1); continue; }
+    var img = fxAtlas(f.id);
+    if (!img) continue;
+    var fi = Math.floor(age / 1000 * m.fps);
+    if (fi >= m.frames) fi = m.frames - 1;
+    var px = f.x, py = f.y;
+    if (f.toX !== undefined && f.moveMs){
+      var k = Math.min(1, age / f.moveMs);
+      px = f.x + (f.toX - f.x) * k;
+      py = f.y + (f.toY - f.y) * k;
+    }
+    var fw = m.frameSize[0], fh = m.frameSize[1];
+    var sx = (fi % m.cols) * fw, sy = Math.floor(fi / m.cols) * fh;
+    var sc = f.scale || 1;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (f.flip){
+      ctx.translate(px, py); ctx.scale(-1, 1);
+      ctx.drawImage(img, sx, sy, fw, fh, -m.pivot[0] * sc, -m.pivot[1] * sc, fw * sc, fh * sc);
+    } else {
+      ctx.drawImage(img, sx, sy, fw, fh, px - m.pivot[0] * sc, py - m.pivot[1] * sc, fw * sc, fh * sc);
+    }
+    ctx.restore();
+  }
+}
+
+function castSkill(u, sk){
+  var def = skillCfg(sk.id);
+  if (!def) return false;
+  var lv0 = Math.max(1, Math.min(3, sk.lv || 1));
+  if (def.kind === 'buff') return castBuffSkill(u, sk, def, lv0);
+  var lv = Math.max(1, Math.min(3, sk.lv || 1));
+  var mul = skillLvVal(def.mul, lv);
+  var tgtN = skillLvVal(def.targets, lv);
+  var targets = pickSkillTargets(u, sk.id, tgtN);
+  if (!targets.length) return false;
+
+  var kind = def.kind || 'phys';
+  /* 物理走物攻，魔法走法强（魔法职业法强高，物理职业放魔法就很弱） */
+  var power = kind === 'mag' ? unitMag(u) : (u.baseDmg || 1);
+  var base = Math.round(power * mul);
+  var pierce = (sk.id === 'chuanjia');
+  var now2 = performance.now();
+  tryInterruptBossWeak(now2);
+  var jumpMul = 1;
+  for (var i = 0; i < targets.length; i++){
+    var foe = targets[i];
+    var dmg = Math.round(base * jumpMul);
+    if (sk.id === 'duantou' && foe.hp / Math.max(1, foe.hpMax) < 0.30) dmg = Math.round(dmg * 1.5);
+    hurtFoe(foe, dmg, pierce, u, kind);
+
+    /* 魔法附加效果 */
+    if (sk.id === 'huoqiu'){
+      applySkillBurn(foe, 2 + (lv - 1), 3000, now2);            /* 灼烧 2/3/4 每秒 */
+    } else if (sk.id === 'bingshuang'){
+      foe.slowPct = 0.05 + (lv - 1) * 0.035;                     /* −5% / −8.5% / −12% */
+      foe.slowUntil = now2 + 3000;
+    } else if (sk.id === 'shandian'){
+      jumpMul *= 0.85;                                           /* 每跳 −15% */
+    }
+    /* 冲击钻：击退 8px */
+    if (sk.id === 'chongya'){
+      var dir = unitX(foe) >= unitX(u) ? 1 : -1;
+      foe.x = clamp(foe.x + dir * 8, floorRect().left + 12, floorRect().right - 12);
+    }
+  }
+
+  /* 表现：技能名 + 一圈冲击环 */
+  /* ---- 特效演出：起手 → 飞行 → 命中（pixelfx 原图默认朝右，目标在左侧时才 flip） ---- */
+  var tgt0 = targets[0];
+  var cxs = stageXOf(u, false), cys = stageYOf(u, false);
+  var txs = tgt0 ? stageXOf(tgt0, true) : cxs + 90;
+  var tys = tgt0 ? stageYOf(tgt0, true) : cys;
+  var flipX = txs < cxs;
+  if (sk.id === "chuanjia"){
+    spawnFx("arrow", cxs + 8, cys - 24, { toX: txs, toY: tys - 20, moveMs: 240, flip: flipX, scale: 0.88 });
+    spawnFx("crit", txs, tys - 14, { delay: 230, scale: 0.56 });
+  } else if (sk.id === "huoqiu"){
+    spawnFx("charge", cxs, cys - 22, { scale: 0.65 });
+    spawnFx("fireball", cxs + 12, cys - 22, { delay: 170, toX: txs, toY: tys - 18, moveMs: 280, flip: flipX, scale: 0.85 });
+    spawnFx("boom", txs, tys - 10, { delay: 430, scale: 0.62 });
+  } else if (sk.id === "shandian"){
+    spawnFx("chain", cxs + 10, cys - 18, { flip: flipX, scale: 0.78 });
+    for (var zi = 0; zi < targets.length; zi++){
+      spawnFx("zap", stageXOf(targets[zi], true), stageYOf(targets[zi], true) - 8, { delay: 60 + zi * 90, scale: 0.68 });
+    }
+  } else if (sk.id === "bingshuang"){
+    spawnFx("charge", cxs, cys - 22, { scale: 0.62 });
+    for (var bi2 = 0; bi2 < targets.length; bi2++){
+      spawnFx("frost", stageXOf(targets[bi2], true), stageYOf(targets[bi2], true), { delay: 180 + bi2 * 70, scale: 0.68 });
+    }
+  } else if (sk.id === "chongya"){
+    spawnFx("slam", txs, tys + 6, { scale: 0.50 });
+  } else if (sk.id === "qiexiao"){
+    spawnFx("slash", txs, tys - 8, { flip: flipX, scale: 0.72 });
+  } else if (sk.id === "duantou"){
+    spawnFx("cleave", txs, tys - 6, { flip: flipX, scale: 0.70 });
+    spawnFx("crit", txs, tys - 14, { delay: 140, scale: 0.58 });
+  } else {
+    spawnFx("crit", txs, tys - 12, { scale: 0.55 });
+  }
+
+  var name = def.name || sk.id;  var name = def.name || sk.id;
+  floatText(name, stageXOf(u, false), stageYOf(u, false) - 12, '#ffd166', false);
+  var cx = stageXOf(u, false), cy = stageYOf(u, false);
+  R.skillFx = R.skillFx || [];
+  R.skillFx.push({ t0: performance.now(), x: cx, y: cy, dur: 320, col: def.kind === 'mag' ? '#8fb8ff' : '#ffd166' });
+  juice('crit');
+  return true;
+}
+
+/* 满能量（100%）释放技能：支持玩家主动点头像卡时机，也支持 2.8s 自动保底 */
+function triggerUnitBurstSkill(u, isManual){
+  if (!u || !u.alive || (u.skillEng || 0) < 99.99) return false;
+  var now = performance.now();
+  var casted = false;
+  if (skillsEnabled()){
+    var blist = unitSkills(u);
+    for (var bk = 0; bk < blist.length; bk++){
+      if (!skillCfg(blist[bk].id)) continue;
+      if (castSkill(u, blist[bk])){ casted = true; break; }
+    }
+  }
+  /* 兜底：无主动技能的仓鼠（如初期/白板）也能点放「满能爆发」强化出手 + 个人护盾 */
+  if (!casted){
+    if (!aliveEnemies().length) return false;
+    var foe0 = weakestEnemy();
+    unitStrike(u, true);
+    shieldGive(u, 12);
+    spawnFx('shield', stageXOf(u, false), stageYOf(u, false), { scale: 0.78 });
+    if (foe0) spawnFx('crit', stageXOf(foe0, true), stageYOf(foe0, true) - 12, { scale: 0.60 });
+    floatText('满能爆发!', stageXOf(u, false), stageYOf(u, false) - 18, '#ffd466', false);
+    juice('crit');
+    casted = true;
+  }
+  if (casted){
+    u.skillEng = 0;
+    u.skillReadyAt = 0;
+    if (isManual){
+      sfx('combo', { round: 2 });
+      floatText('卡点放技!', stageXOf(u, false), stageYOf(u, false) - 34, '#fff099', false);
+      if (R.colFlash && u.slot >= 0 && u.slot < 5){
+        R.colFlash[u.slot] = { color: '#ffd466', tag: '⚡放技!', t0: now };
+      }
+      pushLog((u.name || '仓鼠') + ' 主动释放满能技能！');
+    }
+  }
+  return casted;
+}
+
+/* 每帧推进技能冷却 */
+function skillTick(dtMs, now){
+  /* 花生能量满 100% → 有敌方在场时立刻自动释放技能（波间无怪时自动攒住，下波进场瞬间秒放） */
+  var hasFoes = aliveEnemies().length > 0;
+  for (var bi = 0; bi < R.units.length; bi++){
+    var bu = R.units[bi];
+    if (!bu || !bu.alive || (bu.skillEng || 0) < 99.99){
+      if (bu) bu.skillReadyAt = 0;
+      continue;
+    }
+    if (!hasFoes) continue;
+    triggerUnitBurstSkill(bu, false);
+  }
+  if (!skillsEnabled()) return;
+  var cdMul = (RULES.skills && typeof RULES.skills.cdMul === 'number') ? RULES.skills.cdMul : 1;
+  for (var i = 0; i < R.units.length; i++){
+    var u = R.units[i];
+    if (!u || !u.alive) continue;
+    var list = unitSkills(u);
+    for (var k = 0; k < list.length; k++){
+      var sk = list[k];
+      var def = skillCfg(sk.id);
+      if (!def) continue;
+      if (sk.readyAt === 0 || sk.readyAt === undefined) sk.readyAt = now + 900;   /* 开场稍等 */
+      if (now < sk.readyAt) continue;
+      if (castSkill(u, sk)){
+        var cd = skillLvVal(def.cd, Math.max(1, Math.min(3, sk.lv || 1))) * cdMul;
+        sk.readyAt = now + cd;
+        break;                                  /* 一次只放一个 */
+      }
+    }
+  }
+}
+
 function unitTick(dtMs){
+  var nowTick = performance.now();
+  /* 关卡机制计时器：第 2 关「急速传送带」底行右移 / 第 5 关「质检聚光灯」切换亮列 */
+  if (R.mod && R.mod.gimmick && S.phase === 'play' && !R.intro && !R.tut){
+    if (R.mod.gimmick === 'conveyor'){
+      var cMs = R.mod.conveyorMs || 7000;
+      if (!R.conveyorT0) R.conveyorT0 = nowTick;
+      if (nowTick - R.conveyorT0 >= cMs && !R.comboQte && !R.comboScene && !S.anim && S.board && S.board[N - 1]){
+        R.conveyorT0 = nowTick;
+        R.conveyorFlash = nowTick + 460;
+        var bRow = S.board[N - 1];
+        bRow.unshift(bRow.pop());
+        sfx('tap');
+        if (L && L.cs) floatText('传送带移位 ▶', L.boardX + L.boardW * 0.5, L.boardY + (N - 0.45) * L.cs, '#ffd466', false);
+        if (typeof resolveAll === 'function'){
+          var autoRec = [];
+          var autoGain = resolveAll([], autoRec, 0);
+          if (autoGain > 0){
+            if (L && L.cs) floatText('传送带白嫖连消!', L.boardX + L.boardW * 0.5, L.boardY + (N - 1.1) * L.cs, '#ffe88a', true);
+            sfx('pick');
+          }
+        }
+      }
+    } else if (R.mod.gimmick === 'spotlight'){
+      var sMs = R.mod.spotlightMs || 8000;
+      if (!R.spotT0) R.spotT0 = nowTick;
+      if (nowTick - R.spotT0 >= sMs){
+        R.spotT0 = nowTick;
+        var prevS = typeof R.spotCol === 'number' ? R.spotCol : 2;
+        var nextS = (prevS + 1 + Math.floor(Math.random() * (N - 1))) % N;
+        R.spotCol = nextS;
+        sfx('tap');
+      }
+    }
+  }
+  var frenzyMul = (R.frenzyUntil && nowTick < R.frenzyUntil) ? 1.45 : 1;
   for (var i = 0; i < R.units.length; i++){
     var u = R.units[i];
     if (!u || !u.alive || !u.atkMs) continue;
     ensurePos(u, i, false);
     /* 抬手/冷却的算法不变，但近战必须先走到够得着；够不着时时间照样走，
        只是不进入抬手 —— 走位由 walkTick 负责，所以不会白等太久。 */
-    var budget = dtMs * (R.buffAtkMul || 1);
+    var asMul = (u.asUntil && nowTick < u.asUntil) ? (1 - (u.asPct || 0)) : 1;
+    if (u.slowAtkUntil && nowTick < u.slowAtkUntil) asMul *= (1 + (u.slowAtkPct || 0));
+    var budget = dtMs * (R.buffAtkMul || 1) * frenzyMul / Math.max(0.4, asMul);
     var guard = 0;
     while (budget > 0 && u.alive && guard++ < 6){
       if (u.windup > 0){
@@ -2995,28 +4835,22 @@ function turretTick(){
 /* ---------- 12. 敌方行动 ----------
    伤害只落在仓鼠身上：没有核心血池。全队阵亡就是输。 */
 function hurtTeam(dmg, pierce){
-  var alive = [];
-  var tank = null, front = null;
-  for (var i = 0; i < R.units.length; i++){
-    var u = R.units[i];
-    if (!u || !u.alive) continue;
-    alive.push(u);
-    if (!tank && u.tank) tank = u;
-    if (!front && !u.tank) front = u;
-  }
+  var alive = aliveUnits();
   if (!alive.length){ loseTeam(); return; }
-
+  /* 敌人打"血最少"的那只（和 targetOf 保持一致）：这样个人护盾/绑定才有意义 */
+  var target = weakestAlly() || alive[0];
+  /* 肉盾把一部分伤害拉到自己身上 */
+  var tank = null;
+  for (var i = 0; i < alive.length; i++){ if (alive[i].tank){ tank = alive[i]; break; } }
   var rest = dmg;
-  if (tank){
-    var pull = dmg * CFG.tankRedirect;
-    applyUnitDamage(tank, Math.round(pull * (1 - CFG.tankReduce)), pierce);
-    if (tank.thorns){ var foe = weakestEnemy(); if (foe) hurtFoe(foe, tank.thorns, true); }
-    rest = dmg - Math.round(pull * (1 - CFG.tankReduce));
+  if (tank && tank !== target){
+    var pull = Math.round(dmg * (CFG.tankRedirect || 0) * (1 - (CFG.tankReduce || 0)));
+    if (pull > 0){ applyUnitDamage(tank, pull, pierce); rest = dmg - pull; }
   }
-  var target = front || tank;
-  if (target && target.alive) applyUnitDamage(target, rest, pierce);
+  if (target && target.alive && rest > 0) applyUnitDamage(target, rest, pierce);
   if (!aliveUnits().length) loseTeam();
 }
+
 
 function aliveUnits(){
   var out = [];
@@ -3030,24 +4864,45 @@ function aliveUnits(){
 function loseTeam(){
   if (S.phase !== 'play') return;
   S.phase = 'lose';
+  S.anim = null; S.sel = null; R.dragCol = -1;
   pushLog('全队阵亡，工厂失守');
   sfx('lose');
 }
 
-function applyUnitDamage(u, dmg, pierce){
+/* 受击后坐：往后退一点点再弹回来（配合闪白，打击感立起来） */
+function nudgeUnit(o, dir){
+  if (!o) return;
+  o.knockAt = performance.now() + 130;
+  o.knockDir = dir >= 0 ? 1 : -1;
+}
+
+function applyUnitDamage(u, dmg, pierce, kind){
+  kind = kind || 'phys';
   var left = dmg;
-  if (!pierce && R.armor > 0){
-    var absorb = Math.min(R.armor, left);
-    R.armor -= absorb;
-    left -= absorb;
-    if (absorb > 0){
-      floatText('盾 -' + Math.round(absorb), stageXOf(u, false), stageYOf(u, false) - 10, '#9fc6ff');
-      sfx('shield');
+  /* 硬化：直接减伤（加法，不进乘区） */
+  var harden = talentSum(u, 'tank', 'dr');
+  if (harden > 0) left = left * (1 - Math.min(0.6, harden));
+  /* 抗性：物理走物抗、魔法走魔抗 */
+  var res = unitRes(u, kind);
+  if (res > 0) left = left * (1 - Math.min(0.6, res));
+  var pierceAmt = (typeof pierce === 'number') ? pierce : (pierce ? 1 : 0);
+  /* 先扣这只鼠自己的护盾 */
+  if (pierceAmt < 1 && kind !== 'mag' && u.shield > 0){
+    var pAbsorb = Math.min(u.shield, left * (1 - pierceAmt));
+    u.shield -= pAbsorb;
+    left -= pAbsorb;
+    if (pAbsorb > 0){
+      floatText('盾 -' + Math.round(pAbsorb), stageXOf(u, false), stageYOf(u, false) - 10, '#9fc6ff');
     }
   }
   if (left <= 0) return;
+  /* 公共盾已下线：个人护盾在上面扣过了 */
+  if (left <= 0) return;
   u.hp -= left;
+  multBreak();                        /* 真掉血才衰减：护盾吃掉不算 */
   u.flash = performance.now() + 220;
+  nudgeUnit(u, -1);
+  if (left >= 10) R.hitstopUntil = Math.max(R.hitstopUntil || 0, performance.now() + 40);
   damageFloat(Math.round(left), stageXOf(u, false), stageYOf(u, false),
               left >= 12 ? 'crit' : 'hit', left >= 10);
   juice(left >= 12 ? 'hitBig' : 'hit');
@@ -3059,13 +4914,170 @@ function applyUnitDamage(u, dmg, pierce){
   }
 }
 
+/* ---------- 敌方技能：和我们共用同一张技能表，随机组合 ----------
+   组合规则（越稀越强）：
+     0 个技能   —— 30%
+     1 个技能   —— 45%
+     2 个技能   —— 20%
+     3 个技能   —— 5%（"超级老鼠"，技能等级也偏 Ⅱ/Ⅲ）
+   单个技能的等级：普通 Ⅰ/Ⅱ 居多，超级老鼠会滚出 Ⅲ 级 */
+var FOE_SKILL_FX = {
+  chongya: 'slam', qiexiao: 'slash', chuanjia: 'lance', duantou: 'cleave',
+  huoqiu: 'fireball', bingshuang: 'frost', shandian: 'zap',
+  huangyou: 'shield', jiaban: 'haste', xingyun: 'blessing', tangfen: 'heal'
+};
+/* 敌方天赋：同样从我们那张 TALENT_DEF 里随机抽，0–3 条 */
+function rollFoeTalents(){
+  var ids = Object.keys(TALENT_DEF || {});
+  if (!ids.length) return [];
+  var r = Math.random();
+  var n = r < 0.35 ? 0 : (r < 0.78 ? 1 : (r < 0.95 ? 2 : 3));
+  var res = [], pool = ids.slice();
+  for (var i = 0; i < n && pool.length; i++){
+    var k = Math.floor(Math.random() * pool.length);
+    var id = pool.splice(k, 1)[0];
+    var lvRoll = Math.random();
+    res.push({ id: id, lv: lvRoll < 0.6 ? 1 : (lvRoll < 0.9 ? 2 : 3) });
+  }
+  return res;
+}
+
+function rollFoeSkills(superBias){
+  var table = skillTable();
+  var ids = Object.keys(table || {});
+  if (!ids.length) return [];
+  var r = Math.random();
+  var n = r < 0.30 ? 0 : (r < 0.75 ? 1 : (r < 0.95 ? 2 : 3));
+  var outSk = [];
+  var pool = ids.slice();
+  for (var i = 0; i < n && pool.length; i++){
+    var k = Math.floor(Math.random() * pool.length);
+    var id = pool.splice(k, 1)[0];
+    var lvRoll = Math.random();
+    var lv = lvRoll < 0.55 ? 1 : (lvRoll < 0.88 ? 2 : 3);
+    if (n >= 2 && superBias !== false && lv < 2) lv = 2;   /* 多技能的敌人等级更高 */
+    outSk.push({ id: id, lv: lv, readyAt: 0 });
+  }
+  return outSk;
+}
+
+/* 3 个技能 = 超级老鼠：名字后面挂个 ★，血攻也小幅补强 */
+function markSuperRat(foe){
+  if (!foe || !foe.skills) return;
+  foe.superRat = foe.skills.length >= 3 ? 1 : 0;
+  if (foe.superRat){
+    foe.name = (foe.name || '') + ' ★';
+    foe.hp = Math.round(foe.hp * 1.15); foe.hpMax = Math.round(foe.hpMax * 1.15);
+  }
+}
+
 function foeAct(foe){
   foe.charge = 0;
   foe.timerMs = 0;
   foe.actFlash = performance.now() + 260;
-  if (foe.atk > 0) hurtTeam(foe.atk, foe.pierce);
+  foe.animStrike = performance.now();   /* 出手帧 */
+  var now = performance.now();
+  /* 优先放技能：每个技能各自冷却（和我们共用技能表） */
+  var list = foe.skills || [];
+  for (var i = 0; i < list.length; i++){
+    var sk = list[i];
+    var def = skillTable()[sk.id];
+    if (!def) continue;
+    if (!sk.readyAt) sk.readyAt = now + 6000 + Math.random() * 4000;
+    if (now < sk.readyAt) continue;
+    var lv = Math.max(1, Math.min(3, sk.lv || 1));
+    var cd = (def.cd && def.cd[lv - 1]) ? def.cd[lv - 1] : 8000;
+    sk.readyAt = now + cd;
+    foeCastSkill(foe, sk, def, lv, now);
+    sfx('invalid');
+    return;
+  }
+  /* 普攻：远程先发一颗子弹/法术，打到了再结算 */
+  shootFoeAttack(foe, now);
+  /* 穿甲天赋：加穿透，按暴击率打出 1.6 倍 */
+  var fPierce = foe.pierce ? 1 : Math.min(1, talentSum(foe, 'shot', 'pierce'));
+  var fDmg = foe.atk;
+  var fCrit = talentSum(foe, 'shot', 'crit');
+  if (fCrit > 0 && Math.random() < fCrit){
+    fDmg = Math.round(fDmg * 1.6);
+    floatText('暴击!', stageXOf(foe, true), stageYOf(foe, true) - 16, '#ffd166', true);
+  }
+  if (foe.atk > 0){
+    if (typeof rangeBandOf === 'function' && rangeBandOf(foe) === 'melee'){
+      var wk0 = weakestAlly();
+      if (wk0){
+        var fmx = Math.round((stageXOf(foe, true) + stageXOf(wk0, false)) * 0.5);
+        var fmy = Math.round((stageYOf(foe, true) + stageYOf(wk0, false)) * 0.5);
+        spawnFx('hit', fmx, fmy, { scale: 0.42, flip: true });
+      }
+    }
+    hurtTeam(fDmg, fPierce);
+  }
+  /* 嗜血天赋：打完回血 */
+  var fHeal = talentSum(foe, 'blade', 'heal');
+  if (fHeal > 0 && foe.hp < foe.hpMax){
+    foe.hp = Math.min(foe.hpMax, foe.hp + fHeal);
+    floatText('+' + fHeal, stageXOf(foe, true), stageYOf(foe, true) - 10, '#79c98a');
+  }
+  /* 余烬天赋：给我们挂灼烧 */
+  var fBurn = talentSum(foe, 'hex', 'burn');
+  if (fBurn > 0){
+    var bt = weakestAlly();
+    if (bt){ bt.burnDps = Math.max(bt.burnDps || 0, fBurn); bt.burnUntil = now + 3000; }
+  }
   if (foe.steal > 0) stealCells(foe.steal, foe);
   sfx(foe.atk > 0 ? 'invalid' : 'reshuffle');
+}
+
+/* 远程敌人的普攻表现：从它身上飞一颗东西过去（伤害仍是即时结算，飞行只是演出） */
+function shootFoeAttack(foe, now){
+  if (!foe || (foe.range !== 'far' && foe.range !== 'mid')) return;
+  var t = weakestAlly();
+  if (!t) return;
+  var mag = (foe.cls === "hex" || foe.cls === "care");
+  var fx = mag ? (Math.random() < 0.5 ? 'fireball' : 'frost') : 'arrow';
+  spawnFx(fx, stageXOf(foe, true), stageYOf(foe, true) - 10, {
+    toX: stageXOf(t, false), toY: stageYOf(t, false), moveMs: 260, flip: true
+  });
+}
+
+/* 敌人放技能：伤害/目标数/控制都按我们那张技能表算，特效按 id 映射 */
+function foeCastSkill(foe, sk, def, lv, now){
+  var fx = stageXOf(foe, true), fy = stageYOf(foe, true);
+  floatText(def.name || sk.id, fx, fy - 22, "#ff8a5c", true);
+  var mag = (def.kind === "mag");
+  /* 增益类：给自己人回血 / 加护盾感（用同一张表，不另外设计） */
+  if (def.kind === "buff"){
+    var healed = 0;
+    for (var i = 0; i < R.enemies.length; i++){
+      var f = R.enemies[i];
+      if (!f || !f.alive) continue;
+      f.hp = Math.min(f.hpMax, f.hp + Math.round(f.hpMax * 0.12));
+      healed++;
+    }
+    spawnFx("heal", fx, fy + 6, {});
+    if (healed) pushLog(foe.name + " 用了 " + (def.name || sk.id) + "，敌人回血");
+    return;
+  }
+  var mul = (def.mul && def.mul[lv - 1]) ? def.mul[lv - 1] : 1;
+  var n = (def.targets && def.targets[lv - 1]) ? def.targets[lv - 1] : 1;
+  var dmg = Math.max(1, Math.round((foe.atk || 6) * mul * 0.9));
+  var tgt = [];
+  var pool = aliveUnits().slice();
+  while (tgt.length < n && pool.length){
+    var k = Math.floor(Math.random() * pool.length);
+    tgt.push(pool.splice(k, 1)[0]);
+  }
+  var fkey = FOE_SKILL_FX[sk.id] || (mag ? "frost" : "hit");
+  for (var j = 0; j < tgt.length; j++){
+    var t = tgt[j];
+    if (!t || !t.alive) continue;
+    spawnFx(fkey, stageXOf(t, false), stageYOf(t, false) - 6, { flip: false });
+    applyUnitDamage(t, dmg, mag ? 0 : (def.kind === "phys" ? 0.35 : 0), mag ? "mag" : "phys");
+    if (sk.id === "bingshuang"){ t.slowAtkUntil = now + 3000; t.slowAtkPct = 0.25; }
+  }
+  if (mag) R.hitstopUntil = Math.max(R.hitstopUntil || 0, now + 30);
+  pushLog(foe.name + " 施放 " + (def.name || sk.id));
 }
 
 /* 拾荒鼠：把盘上几格换成别的零食 —— 直接打乱你的颜色计划，不造成伤害 */
@@ -3110,8 +5122,24 @@ function enemyTick(){
    只在"关卡进行中"走表；结算、切后台、标题页都停表。 */
 /* 走位：双方都真的往对面挪。近战/肉盾贴上去，中距离压一半，远程守原位。
    走位只影响"够不够得着"，不额外吃出手时间；够不着时出手会先攒着（见 unitTick）。 */
+/* 我方里"血量比例最低"的那只：敌人优先集火它（这样给盾才有意义） */
+function weakestAlly(){
+  var best = null, bestR = 2;
+  for (var i = 0; i < R.units.length; i++){
+    var u = R.units[i];
+    if (!u || !u.alive) continue;
+    var r = (u.hp || 0) / Math.max(1, u.hpMax || 1);
+    if (r < bestR){ bestR = r; best = u; }
+  }
+  return best;
+}
 function targetOf(o, isFoe){
   var list = isFoe ? R.units : R.enemies;
+  /* 敌人：先找血最少的我方；够不到（太远）就退回最近目标 */
+  if (isFoe){
+    var weak = weakestAlly();
+    if (weak) return weak;
+  }
   var best = null, bestD = 1e9;
   for (var i = 0; i < list.length; i++){
     var t = list[i];
@@ -3122,35 +5150,458 @@ function targetOf(o, isFoe){
   return best;
 }
 
+/* 单位之间不要叠在一起：最小间距 = 精灵尺寸 × rules.minSep（默认 0.72，即最多重叠 28%）。
+   做 3 轮松弛，每轮只推一半缺口，避免抖动；推完再夹回地板与守卫带。 */
+function separateUnits(f){
+  var groups = [];
+  var allies = [], foes = [];
+  for (var i0 = 0; i0 < R.units.length; i0++){ if (R.units[i0] && R.units[i0].alive) allies.push(R.units[i0]); }
+  for (var j0 = 0; j0 < R.enemies.length; j0++){ if (R.enemies[j0] && R.enemies[j0].alive) foes.push(R.enemies[j0]); }
+  groups.push(allies);
+  groups.push(foes);
+
+  var factor = (RULES && typeof RULES.minSep === 'number') ? RULES.minSep : 0.82;
+  var minSep = STAGE2.sprite * Math.max(0.5, Math.min(0.95, factor));
+  var guard = Math.round(STAGE2.sprite * 0.45);
+  var minX = f.left + guard, maxX = f.right - guard;
+
+  var i, j;
+  for (var gi = 0; gi < groups.length; gi++){
+  var all = groups[gi];
+  if (all.length < 2) continue;
+  for (var iter = 0; iter < 5; iter++){
+    var moved = false;
+    for (i = 0; i < all.length; i++){
+      for (j = i + 1; j < all.length; j++){
+        var a = all[i], b = all[j];
+        var dx = (b.x - a.x), dy = (b.y - a.y);
+        var d = Math.sqrt(dx * dx + dy * dy);
+        if (d >= minSep) continue;
+        if (d < 0.001){ dx = (Math.random() - 0.5); dy = (Math.random() - 0.5); d = Math.sqrt(dx * dx + dy * dy) || 1; }
+        var push = (minSep - d) * 0.5;
+        var ux = dx / d, uy = dy / d;
+        a.x = clamp(a.x - ux * push, minX, maxX);
+        a.y = clamp(a.y - uy * push, f.top + 6, f.bottom - 2);
+        b.x = clamp(b.x + ux * push, minX, maxX);
+        b.y = clamp(b.y + uy * push, f.top + 6, f.bottom - 2);
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  }
+}
+
+/* ---------- 走位（规整版） ----------
+   目标：两队各自保持横排阵型推进，不交叉、不绕后、不挤成一团。
+   规则：
+   1) 每只鼠有自己的车道：槽位 0/1 第 1 排，2/3 第 2 排，4/5 第 3 排；
+   2) 车道 y 取阵型表里的固定值，不再追着敌人上下跑；
+   3) 横向只朝"自己该到的 x"移动：近战贴到敌人前沿前一个身位，远程留在本方半场；
+   4) 同一车道内不许超车：x 不能越过同车道排在自己前面的那只；
+   5) 双方只在本方半场 + 中线缓冲区活动，不会绕到对方背后。
+   把 rules.orderedMove 置为 false 可退回旧的"追最近敌人"逻辑。 */
+function laneRowOf(o){
+  var slot = (o && typeof o.slot === "number") ? o.slot : 0;
+  return Math.floor(slot / 2);
+}
+function laneYOf(o, isFoe, f){
+  var row = laneRowOf(o);
+  var rows = [0.40, 0.66, 0.92];
+  var frac = rows[Math.min(rows.length - 1, row)];
+  return clamp(f.top + (f.bottom - f.top) * frac, f.top + 8, f.bottom - 2);
+}
+function frontXOf(isFoe){
+  var best = null;
+  var list = isFoe ? R.units : R.enemies;
+  for (var i = 0; i < list.length; i++){
+    var u = list[i];
+    if (!u || !u.alive) continue;
+    var x = unitX(u);
+    if (best === null) best = x;
+    else best = isFoe ? Math.max(best, x) : Math.min(best, x);
+  }
+  return best;
+}
+
+/* 谁站得更靠前：肉盾扛线排第一，其次近战，其它顺延 */
+function frontRank(o){
+  if (!o) return 9;
+  if (o.tank) return 0;
+  if (o.cls === "tank") return 0;
+  if (o.cls === "blade") return 1;
+  if (o.range === "far") return 4;
+  return 2;
+}
+
+function rangeBandOf(o){
+  if (!o) return 'melee';
+  if (o.range === 'far' || o.cls === 'shot' || o.cls === 'care' || o.type === 'thief' || o.type === 'glue') return 'far';
+  if (o.range === 'mid' || o.cls === 'hex' || o.type === 'boss') return 'mid';
+  return 'melee';
+}
+
+function bandYOf(o, isFoe, f){
+  var list = isFoe ? R.enemies : R.units;
+  var myBand = rangeBandOf(o);
+  var peers = [];
+  for (var i = 0; i < list.length; i++){
+    var u = list[i];
+    if (u && u.alive && rangeBandOf(u) === myBand) peers.push(u);
+  }
+  var idx = peers.indexOf(o);
+  if (idx < 0) idx = 0;
+  var n = Math.max(1, peers.length);
+  var h = Math.max(1, f.bottom - f.top - 12);
+  var frac;
+  if (n === 1) frac = 0.50;
+  else if (n === 2) frac = idx === 0 ? 0.24 : 0.78;
+  else frac = 0.10 + (idx / (n - 1)) * 0.82;
+  return clamp(f.top + 6 + h * frac, f.top + 6, f.bottom - 4);
+}
+
 function walkTick(dtMs){
   var step = STAGE.speed * dtMs / 1000;
-  function move(o, isFoe, idx){
+  var f = floorRect();
+  var guard = Math.round(STAGE2.sprite * 0.42);
+  var minX = f.left + guard, maxX = f.right - guard;
+  var midX = (f.left + f.right) / 2;
+  var halfW = Math.max(70, (f.right - f.left) * 0.5);
+
+  function move(o, isFoe, idx, total){
     if (!o || !o.alive) return;
-    ensurePos(o, idx, isFoe);
-    if (o.range === 'far') return;                  /* 远程守在主阵地，不追 */
-    var t = targetOf(o, isFoe);
-    if (!t){                                        /* 场上没敌人就往前压一点，别站着发呆 */
-      o.x = clamp(o.x + (isFoe ? -step : step) * 0.6, 10, W - 10);
-      return;
+    var _px = o.x, _py = o.y;
+    ensurePos(o, idx, isFoe, total);
+    ensurePosClamped(o, f);
+
+    /* 清晰三排阵型：
+       - 前排（肉盾/近战）：在中线两侧正面交锋（肉盾略靠前，近战紧随）
+       - 中排（法术/BOSS）：明显退居半场中段，不和近战挤一起
+       - 后排（远程/辅助/拾荒/喷胶）：稳守己方底线，清晰拉开纵深 */
+    var band = rangeBandOf(o);
+    var targetX;
+    if (band === 'far'){
+      targetX = isFoe ? (f.right - Math.max(30, guard + 4))
+                      : (f.left + Math.max(30, guard + 4));
+    } else if (band === 'mid'){
+      targetX = isFoe ? (midX + Math.round(halfW * 0.52))
+                      : (midX - Math.round(halfW * 0.52));
+    } else {
+      var isTank = !!(o.tank || o.cls === 'tank' || o.type === 'crate');
+      var frontOffset = isTank ? 15 : 22;
+      targetX = isFoe ? (midX + frontOffset) : (midX - frontOffset);
     }
-    var need = STAGE2.reach * (o.range === 'mid' ? 1.5 : 1);   // 近战就停在"刚好够得着"的位置
-    var d = unitX(t) - unitX(o);
-    if (Math.abs(d) < need * 0.86){                 /* 贴太近了：退半步，两个身位不能叠在一起 */
-      o.x = clamp(o.x + (d > 0 ? -step : step) * 0.5, 10, W - 10);
-      return;
+
+    var targetY = bandYOf(o, isFoe, f);
+    /* 只有前排近战轻微向目标方向微靠（最多 ±12px），既显贴身交锋又不扎堆 */
+    if (band === 'melee'){
+      var engageTgt = targetOf(o, isFoe);
+      if (engageTgt){
+        var dyBias = clamp((unitY(engageTgt) - targetY) * 0.25, -12, 12);
+        targetY = clamp(targetY + dyBias, f.top + 6, f.bottom - 4);
+      }
     }
-    if (Math.abs(d) <= need) return;                /* 已经够得着：站住打，不追着跑 */
-    o.x = clamp(o.x + (d > 0 ? step : -step), 10, W - 10);
+
+    var dx = targetX - o.x;
+    var dy = targetY - o.y;
+    var movedX = Math.abs(dx) > 1.5 ? clamp(dx, -step, step) : 0;
+    var movedY = Math.abs(dy) > 1.5 ? clamp(dy, -step * 0.65, step * 0.65) : 0;
+    o.x = clamp(o.x + movedX, minX, maxX);
+    o.y = clamp(o.y + movedY, f.top + 6, f.bottom - 4);
+    if (Math.abs(o.x - _px) + Math.abs(o.y - _py) > 0.35) o.movedAt = performance.now();
   }
-  for (var i = 0; i < R.units.length; i++) move(R.units[i], false, i);
-  for (var j = 0; j < R.enemies.length; j++) move(R.enemies[j], true, j);
+
+  for (var i = 0; i < R.units.length; i++) move(R.units[i], false, i, CFG.slots || 5);
+  for (var j = 0; j < R.enemies.length; j++) move(R.enemies[j], true, j, R.enemies.length);
+  separateUnits(f);
+}
+
+/* ---------- 余烬：给目标挂灼烧，由 talentTick 每秒结算 ---------- */
+function applyEmber(attacker, foe, now){
+  if (!attacker || !foe || !foe.alive) return;
+  var per = talentSum(attacker, 'hex', 'burn');
+  if (per <= 0) return;
+  var maxStack = talentSum(attacker, 'hex', 'stack') || 1;
+  var amp = talentSum(attacker, 'hex', 'amp');
+  foe.ember = foe.ember || { per: 0, until: 0, next: 0, amp: 0, stacks: 0 };
+  foe.ember.stacks = Math.min(maxStack, (foe.ember.stacks || 0) + 1);
+  foe.ember.per = per;
+  foe.ember.amp = amp;
+  foe.ember.until = now + 3000;
+  if (!foe.ember.next) foe.ember.next = now + 1000;
+}
+
+/* 技能点燃：写入同一套 ember 计时（和余烬天赋共用结算） */
+function applySkillBurn(foe, per, ms, now){
+  if (!foe || !foe.alive) return;
+  foe.ember = foe.ember || { per: 0, until: 0, next: 0, amp: 0, stacks: 1 };
+  foe.ember.per = Math.max(foe.ember.per || 0, per);
+  foe.ember.until = Math.max(foe.ember.until || 0, now + ms);
+  foe.ember.stacks = Math.max(1, foe.ember.stacks || 1);
+  if (!foe.ember.next) foe.ember.next = now + 1000;
+}
+
+/* 拾荒鼠：命中偷钱（记在 foe.stolen），到场 15 秒撤离带走赃款 */
+function thiefTick(now){
+  for (var i = 0; i < R.enemies.length; i++){
+    var f = R.enemies[i];
+    if (!f || !f.alive || f.type !== 'thief') continue;
+    if (!f.fleeAt) f.fleeAt = now + 15000;
+    if (now >= f.fleeAt){
+      f.alive = false;
+      f.hp = 0;
+      pushLog('拾荒鼠撤离，带走 ' + (f.stolen || 0) + ' 金币');
+      floatText('撤离 −' + (f.stolen || 0), stageXOf(f, true), stageYOf(f, true), '#d96d55', true);
+      checkBattleEnd();
+    }
+  }
+}
+
+/* 命中偷钱（调用点在 foeAct 之后统一处理） */
+function thiefSteal(foe){
+  if (!foe || foe.type !== 'thief' || !foe.alive) return;
+  var cap = (RULES.enemy && RULES.enemy.thief && RULES.enemy.thief.stealCap) || 25;
+  if ((foe.stolen || 0) >= cap) return;
+  var n = 2 + Math.floor(Math.random() * 4);          /* 2–5 */
+  n = Math.min(n, cap - (foe.stolen || 0));
+  if (typeof addCoins === 'function') addCoins(-n);
+  foe.stolen = (foe.stolen || 0) + n;
+  spawnFx('chain', stageXOf(foe, true), stageYOf(foe, true) - 16, { flip: true });
+  floatText('−' + n + '金币', stageXOf(foe, true), stageYOf(foe, true) - 10, '#ffd166', true);
+}
+
+function bossDropCells(kind, count){
+  R.bossCells = R.bossCells || {};
+  var active = 0;
+  for (var k0 in R.bossCells) if (R.bossCells[k0]) active++;
+  var limit = Math.max(0, 3 - active);
+  var need = Math.min(count, limit);
+  if (need <= 0) return 0;
+  var cand = [];
+  for (var r = 0; r < N; r++){
+    for (var c = 0; c < N; c++){
+      var key = r + ',' + c;
+      if (!R.bossCells[key]) cand.push(key);
+    }
+  }
+  var dropped = 0;
+  for (var i = 0; i < need && cand.length; i++){
+    var pick = Math.floor(Math.random() * cand.length);
+    R.bossCells[cand.splice(pick, 1)[0]] = kind;
+    dropped++;
+  }
+  return dropped;
+}
+
+/* 质检机：血量 ≤50% 进入"超载" + 章节关底 Boss 招牌交互机制（第3/6/9/12关） */
+function bossOverload(){
+  var lv = (typeof S !== 'undefined' && S && S.level) || 1;
+  for (var i = 0; i < R.enemies.length; i++){
+    var f = R.enemies[i];
+    if (!f || !f.alive || f.type !== 'boss' || f.overload) continue;
+    if (f.hp / Math.max(1, f.hpMax) <= 0.5){
+      f.overload = 1;
+      f.chargeMs = Math.round(f.chargeMs * 0.77);
+      f.resPDelta = -0.10;
+      if (lv === 3){
+        bossDropCells('crate', 2);
+        pushLog('包装主管丢出 2 个纸箱！消除震碎反伤 Boss');
+        R.banner = { text: '包装主管丢出纸箱！消除震碎反伤！', t0: performance.now(), holdMs: 2100, boss: true };
+      } else if (lv === 6){
+        bossDropCells('ice', 2);
+        pushLog('冷链督察冻结 2 格零食！消除破冰全队加盾');
+        R.banner = { text: '冷链督察冻结零食！破冰全队+12盾！', t0: performance.now(), holdMs: 2100, boss: true };
+      } else {
+        pushLog('质检机 超载！');
+        R.banner = { text: '质检机 超载！', t0: performance.now(), holdMs: 1600 };
+      }
+      sfx('elite');
+    }
+  }
+}
+
+/* 第 6 关冷链督察定时冰冻 + 第 9/12 关质检总机弱点蓄力（放技/合击打断晕眩） */
+function bossMechTick(now){
+  var lv = (typeof S !== 'undefined' && S && S.level) || 1;
+  if (lv !== 6 && !(lv >= 9 && lv % 3 === 0)) return;
+  for (var i = 0; i < R.enemies.length; i++){
+    var f = R.enemies[i];
+    if (!f || !f.alive || !f.boss) continue;
+    if (f.stunUntil && now < f.stunUntil) continue;
+    if (lv === 6){
+      if (!f.iceAt) f.iceAt = now + 9000;
+      if (now >= f.iceAt){
+        f.iceAt = now + 11000;
+        if (bossDropCells('ice', 2) > 0){
+          pushLog('冷链督察冻结零食！消除破冰全队加盾');
+          if (L) floatText('冷链冻结!', stageXOf(f, true), stageYOf(f, true) - 24, '#8ee8ff', true);
+        }
+      }
+    } else if (lv >= 9 && lv % 3 === 0){
+      if (f.weakUntil){
+        if (now >= f.weakUntil){
+          f.weakUntil = 0;
+          f.weakAt = now + 10000;
+          /* 蓄力未被及时打断：释放全场冲击波 */
+          var al = aliveUnits();
+          for (var ai = 0; ai < al.length; ai++){
+            damageUnit(al[ai], 14, true);
+          }
+          if (L) floatText('总机震荡波!', stageXOf(f, true), stageYOf(f, true) - 22, '#ff7a59', true);
+          sfx('hit');
+        }
+      } else {
+        if (!f.weakAt) f.weakAt = now + 7500;
+        if (now >= f.weakAt){
+          f.weakUntil = now + 3500;
+          pushLog('Boss 露出弱点！3.5秒内放技能或合击即可打断并晕眩');
+          R.banner = { text: 'Boss 弱点蓄力！放技能/合击打断！', t0: now, holdMs: 2000, boss: true };
+          sfx('elite');
+        }
+      }
+    }
+  }
+}
+
+function tryInterruptBossWeak(now){
+  var broke = false;
+  for (var i = 0; i < (R.enemies || []).length; i++){
+    var f = R.enemies[i];
+    if (!f || !f.alive || !f.boss || !(f.weakUntil && now < f.weakUntil)) continue;
+    f.weakUntil = 0;
+    f.weakAt = now + 10500;
+    f.stunUntil = now + 2500;
+    f.windup = 0;
+    hitEnemy(f, 45, true);
+    if (L) floatText('打断破防! -45 晕眩!', stageXOf(f, true), stageYOf(f, true) - 28, '#ffd466', true);
+    pushLog('成功打断 Boss 蓄力！造成 45 破防伤害并晕眩 2.5 秒');
+    sfx('elite');
+    broke = true;
+  }
+  return broke;
+}
+
+/* 喷胶鼠：命中让我方出手变慢 15%（3 秒）；每 12 秒给血最少的同伴回 10% */
+function glueTick(now){
+  for (var i = 0; i < R.enemies.length; i++){
+    var g = R.enemies[i];
+    if (!g || !g.alive || g.type !== 'glue') continue;
+    if (!g.healAt) g.healAt = now + 12000;
+    if (now < g.healAt) continue;
+    g.healAt = now + 12000;
+    var best = null;
+    for (var j = 0; j < R.enemies.length; j++){
+      var f = R.enemies[j];
+      if (!f || !f.alive) continue;
+      if (!best || f.hp / Math.max(1, f.hpMax) < best.hp / Math.max(1, best.hpMax)) best = f;
+    }
+    if (best){
+      var heal = Math.round(best.hpMax * 0.10);
+      best.hp = Math.min(best.hpMax, best.hp + heal);
+      floatText('+' + heal, stageXOf(best, true), stageYOf(best, true), '#8ee0a8');
+    }
+  }
+}
+
+/* 引信鼠自爆结算（定时引爆或被击杀时亡语引爆，确保绝不静悄悄死掉） */
+function detonateBlastFoe(f, now, onDeath){
+  if (!f || f._blasted) return;
+  f._blasted = true;
+  f.fuseAt = 0;
+  f.alive = false;
+  f.hp = 0;
+  var dmg = Math.round(f.hpMax * (onDeath ? 0.28 : 0.40));
+  var cx = unitX(f), cy = unitY(f);
+  for (var u = 0; u < R.units.length; u++){
+    var a = R.units[u];
+    if (!a || !a.alive) continue;
+    var d = Math.sqrt(Math.pow(unitX(a) - cx, 2) + Math.pow(unitY(a) - cy, 2));
+    if (d > 125) continue;
+    applyUnitDamage(a, d < 70 ? dmg : Math.round(dmg * 0.5), false, 'phys');
+  }
+  R.blastFx = R.blastFx || [];
+  R.blastFx.push({ t0: now, x: cx, y: cy });
+  spawnFx('boom', cx, cy - 8, { scale: 0.85 });
+  floatText(onDeath ? '亡语自爆!' : '自爆!', cx, cy - 26, '#ff8a5c', true);
+  pushLog('引信鼠发生了自爆！');
+  juice('crit');
+  checkBattleEnd();
+}
+
+/* 引信鼠：血量 ≤50% 开始点引信（脚下红圈 1.0 秒），到点炸掉自己并对附近我方造成伤害 */
+function blastTick(now){
+  for (var i = 0; i < R.enemies.length; i++){
+    var f = R.enemies[i];
+    if (!f || !f.alive || f.type !== 'blast') continue;
+    var lowHp = f.hp / Math.max(1, f.hpMax) <= 0.50;
+    if (lowHp && !f.fuseAt){
+      f.fuseAt = now + 1000;
+      pushLog('引信鼠点燃引信，即将自爆！');
+      R.banner = { text: '引信鼠开始自爆！', t0: now, holdMs: 1200 };
+      sfx('elite');
+    }
+    if (f.fuseAt && now >= f.fuseAt){
+      detonateBlastFoe(f, now, false);
+    }
+  }
+}
+
+function talentTick(now){
+  /* 敌方「余烬」挂在我方身上的灼烧 */
+  for (var bi = 0; bi < R.units.length; bi++){
+    var bu = R.units[bi];
+    if (!bu || !bu.alive || !bu.burnDps) continue;
+    if (now > (bu.burnUntil || 0)){ bu.burnDps = 0; continue; }
+    if (!bu.burnNext) bu.burnNext = now + 1000;
+    while (now >= bu.burnNext && now <= bu.burnUntil){
+      applyUnitDamage(bu, Math.max(1, Math.round(bu.burnDps)), 1);
+      bu.burnNext += 1000;
+      if (!bu.alive) break;
+    }
+  }
+  /* 敌方「复苏」：按秒回血 */
+  for (var ci = 0; ci < R.enemies.length; ci++){
+    var cu = R.enemies[ci];
+    if (!cu || !cu.alive) continue;
+    var healPct = talentSum(cu, 'care', 'overflow');
+    if (!healPct) continue;
+    if (!cu.careNext) cu.careNext = now + 3000;
+    if (now >= cu.careNext){
+      cu.careNext = now + 3000;
+      var hv = Math.max(1, Math.round(cu.hpMax * healPct * 0.06));
+      if (cu.hp < cu.hpMax){
+        cu.hp = Math.min(cu.hpMax, cu.hp + hv);
+        floatText('+' + hv, stageXOf(cu, true), stageYOf(cu, true) - 10, '#79c98a');
+      }
+    }
+  }
+  for (var i = 0; i < R.enemies.length; i++){
+    var f = R.enemies[i];
+    if (!f || !f.alive || !f.ember) continue;
+    if (now > f.ember.until){ f.ember = null; continue; }
+    while (now >= f.ember.next && now <= f.ember.until){
+      var dmg = f.ember.per * Math.max(1, f.ember.stacks);
+      f.hp -= dmg;
+      R.dmgDealt += dmg;
+      floatText('−' + Math.round(dmg), stageXOf(f, true), stageYOf(f, true) + 6, '#ff9d8a');
+      f.ember.next += 1000;
+      if (f.hp <= 0) break;
+    }
+    if (f.hp <= 0 && f.alive){
+      f.alive = false;
+      f.hp = 0;
+      sfx('down');
+      checkBattleEnd();
+    }
+  }
 }
 
 function realtimeTick(dtMs){
+  skillTick(dtMs, performance.now());
   if (S.phase !== 'play') return;
   try { if (typeof document !== 'undefined' && document.hidden) return; } catch (e) {}
-  /* 开场暂停：教学关等玩家第一次成功三消；讲资源时也停住，等玩家点完三页 */
-  if (R.tut && (!R.tutSwap || (R.tutRes < 3 && !R.tutUlt))){ updateShots(dtMs); return; }
+  /* 开场暂停：教学关等玩家第一次成功三消；讲资源时也停住，等玩家点完说明页 */
+  if (R.tut && (!R.tutSwap || (R.tutRes < TUT_RES.length && !R.tutUlt))){ updateShots(dtMs); return; }
   if (R.intro){
     if (performance.now() < R.intro.t0 + R.intro.dur){ updateShots(dtMs); return; }
     R.intro = null;
@@ -3161,10 +5612,19 @@ function realtimeTick(dtMs){
     return;
   }
   walkTick(dtMs);
+  talentTick(performance.now());
+  thiefTick(performance.now());
+  bossOverload();
+  bossMechTick(performance.now());
+  glueTick(performance.now());
+  blastTick(performance.now());
+  /* 我方被胶住的减速在这里过期 */
   if (CFG.realtime){
+    var _nowStun = performance.now();
     for (var i = 0; i < R.enemies.length; i++){
       var foe = R.enemies[i];
       if (!foe || !foe.alive) continue;
+      if (foe.stunUntil && _nowStun < foe.stunUntil) continue;
       if (foe.windup > 0){
         /* 抬手可以被肉盾盾击打断（后续接），现在先把阶段留出来 */
         foe.windup -= dtMs;
@@ -3176,9 +5636,10 @@ function realtimeTick(dtMs){
         continue;
       }
       /* 够不着就先攒着，够到了才抬手 */
-      var tgt = foe.range === 'far' ? true : reachable(foe, true);
-      if (!tgt) continue;
-      foe.timerMs += dtMs;
+      /* 充能到点就打：走位只影响演出，不该让伤害被吞掉 */
+      /* 冰霜减速：出手计时变慢（只刷新不叠加） */
+      var slowMul = (foe.slowUntil && performance.now() < foe.slowUntil) ? (1 - (foe.slowPct || 0)) : 1;
+      foe.timerMs += dtMs * Math.max(0.5, slowMul);
       if (foe.timerMs >= foe.chargeMs && foe.alive){
         foe.timerMs = 0;
         foe.windup = STAGE.windupMs;
@@ -3196,8 +5657,9 @@ function reachable(o, isFoe){
   var t = targetOf(o, isFoe);
   if (!t) return false;
   if (o.range === 'far') return true;
-  var need = STAGE2.reach * (o.range === 'mid' ? 1.6 : 1.5);
-  return Math.abs(unitX(t) - unitX(o)) <= need;
+  var need = STAGE2.reach * (o.range === 'mid' ? 1.7 : 1.4);
+  var dx = unitX(t) - unitX(o), dy = unitY(t) - unitY(o);
+  return Math.sqrt(dx * dx + dy * dy) <= need;
 }
 
 /* 接管渲染帧：dt 由时间戳差算，避免切后台回来一次性补一堆伤害 */
@@ -3206,11 +5668,15 @@ var _rpgLastTs = 0;
 frame = function(ts){
   var now = (ts === undefined || ts === null) ? performance.now() : ts;
   var scale = CFG.timeScale || 1;
+  /* 合击手势划轨期间进入 25% 子弹时间慢动作，给玩家从容划轨的仪式感 */
+  if (S.phase === 'play' && R.comboQte && now < R.comboQte.t0 + R.comboQte.dur){
+    scale *= 0.25;
+  }
   var dt = _rpgLastTs ? Math.min(120, now - _rpgLastTs) : 16;
   _rpgLastTs = now;
   _rpgFrame(ts);
   // 时间缩放只给批量模拟用：dt 乘 scale，clamp 同倍放宽，避免高倍速下一帧被截断
-  realtimeTick(Math.min(120 * scale, dt * scale));
+  realtimeTick(Math.min(120 * Math.max(1, scale), dt * scale));
 };
 
 /* ---------- 13. 一步结束：产出 → 分配 → 行动 → 敌方 ---------- */
@@ -3224,16 +5690,143 @@ function rpgTurn(wasStep){
     units: R.units.map(function(u){ return u ? (u.id + '|' + u.eats + '|' + u.need + '|' + u.alive) : 'null'; })
   };
   R.cellsThisTurn = 0;
-  // ① 资源结算（护甲每步有软顶：大消除不该一步把盾补满，否则实时制下永远打不穿）
+  // ① 资源结算：5列直连5只仓鼠（护甲仍有每步软顶，溢出自动分给队友不浪费）
   var p = R.pending;
-  if (p.armor > 0){
-    var armorGain = Math.min(p.armor, CFG.armorStepCap || 999);
-    R.armor = clamp(R.armor + armorGain, 0, R.armorMax);
-    floatText('盾 +' + Math.round(armorGain), stageXOf(null, false), L.giftY + L.giftH - 46, '#9fc6ff');
+  var pc = ensurePendingCol();
+  var nowTurn = performance.now();
+  if (!R.colFlash || R.colFlash.length < 5) R.colFlash = [null, null, null, null, null];
+
+  var colSumA = 0, colSumE = 0, colSumP = 0;
+  for (var ci0 = 0; ci0 < 5; ci0++){
+    colSumA += pc[ci0].armor;
+    colSumE += pc[ci0].energy;
+    colSumP += pc[ci0].parts;
   }
-  distributeResource('parts', p.parts);
-  distributeResource('energy', p.energy);
+
+  if (colSumA + colSumE + colSumP > 0){
+    var armorCap = CFG.armorStepCap || 999;
+    var armorScale = (colSumA > armorCap) ? (armorCap / colSumA) : 1;
+    var totalArmorApplied = 0;
+    var aliveAll = aliveUnits();
+    for (var col = 0; col < 5; col++){
+      var cp = pc[col];
+      if (!cp || (cp.armor <= 0 && cp.energy <= 0 && cp.parts <= 0)) continue;
+      var directU = (R.units && R.units[col] && R.units[col].alive) ? R.units[col] : null;
+      var tags = [];
+      var flashCol = '#ffd166';
+
+      /* 饼干 → 护盾（有对应鼠优先喂它，空位/退场列则平均分给场上全部存活仓鼠） */
+      if (cp.armor > 0){
+        var aAmt = cp.armor * armorScale;
+        totalArmorApplied += aAmt;
+        if (directU){
+          var aLeft = aAmt - shieldGive(directU, aAmt);
+          if (aLeft > 0.01) distributeArmor(aLeft);
+          tags.push('+盾');
+        } else {
+          distributeArmor(aAmt);
+          tags.push('均盾');
+        }
+        flashCol = '#9fc6ff';
+      }
+
+      /* 花生 → 技能能量 + 能量充能（空位/退场列平均分给全队） */
+      if (cp.energy > 0){
+        if (directU){
+          var eLeft = cp.energy - skillEngGive(directU, cp.energy);
+          if (eLeft > 0.01) distributeSkillEnergy(eLeft);
+          var ecLeft = cp.energy;
+          if (directU.eats === 'energy' && directU.need > 0){
+            var eRoom = Math.max(0, directU.need - directU.charge);
+            if (eRoom > 0.01){
+              var ePut = Math.min(eRoom, ecLeft);
+              directU.charge += ePut;
+              ecLeft -= ePut;
+              if (directU.charge >= directU.need - 0.001){ directU.charge = directU.need; directU.ready = true; }
+            }
+          }
+          if (ecLeft > 0.01) distributeResource('energy', ecLeft);
+          tags.push('+技');
+        } else {
+          /* 空列平均分给场上所有存活仓鼠（不局限于带技能的，让初期双鼠也能均匀涨能量） */
+          if (aliveAll.length){
+            var eShare = cp.energy / aliveAll.length;
+            var eSpill = 0;
+            for (var ei = 0; ei < aliveAll.length; ei++){
+              eSpill += (eShare - skillEngGive(aliveAll[ei], eShare));
+            }
+            if (eSpill > 0.01) distributeSkillEnergy(eSpill);
+          }
+          distributeResource('energy', cp.energy);
+          tags.push('均技');
+        }
+        flashCol = '#ffd166';
+      }
+
+      /* 瓜子 → 攻击加成 + 零件充能（空位/退场列全队均享攻↑） */
+      if (cp.parts > 0){
+        if (directU){
+          directU.colAtkMul = 1.25;
+          directU.colAtkUntil = nowTurn + 4500;
+          var pLeft = cp.parts;
+          if (directU.eats === 'parts' && directU.need > 0){
+            var pRoom = Math.max(0, directU.need - directU.charge);
+            if (pRoom > 0.01){
+              var pPut = Math.min(pRoom, pLeft);
+              directU.charge += pPut;
+              pLeft -= pPut;
+              if (directU.charge >= directU.need - 0.001){ directU.charge = directU.need; directU.ready = true; }
+            }
+          }
+          if (pLeft > 0.01) distributeResource('parts', pLeft);
+          tags.push('+攻');
+        } else {
+          for (var ai = 0; ai < aliveAll.length; ai++){
+            aliveAll[ai].colAtkMul = Math.max(aliveAll[ai].colAtkMul || 1, 1.25);
+            aliveAll[ai].colAtkUntil = Math.max(aliveAll[ai].colAtkUntil || 0, nowTurn + 3500);
+          }
+          distributeResource('parts', cp.parts);
+          tags.push('均攻');
+        }
+        flashCol = '#79c98a';
+      }
+
+      R.colFlash[col] = {
+        color: flashCol,
+        tag: tags.join(' '),
+        t0: nowTurn,
+        spill: !directU
+      };
+    }
+    if (totalArmorApplied > 0){
+      floatText('盾 +' + Math.round(totalArmorApplied), stageXOf(null, false), L.giftY + L.giftH - 46, '#9fc6ff');
+    }
+  } else {
+    /* 非棋盘列来源的兜底（例如道具直接写入 R.pending） */
+    if (p.armor > 0){
+      var armorGain = Math.min(p.armor, CFG.armorStepCap || 999);
+      distributeArmor(armorGain);
+      floatText('盾 +' + Math.round(armorGain), stageXOf(null, false), L.giftY + L.giftH - 46, '#9fc6ff');
+    }
+    distributeResource('parts', p.parts);
+    distributeResource('energy', p.energy);
+    distributeSkillEnergy(p.energy);
+  }
   R.pending = { energy: 0, armor: 0, parts: 0 };
+  for (var ci1 = 0; ci1 < 5; ci1++){
+    pc[ci1].energy = 0; pc[ci1].armor = 0; pc[ci1].parts = 0;
+  }
+
+  /* 记录这一拍谁吃到了资源 → 头顶飘一个 ▲（让"平均分配"看得见） */
+  R.fedNow = R.fedNow || [];
+  R.fedNow.length = 0;
+  for (var fi = 0; fi < R.units.length; fi++){
+    var fu = R.units[fi];
+    if (!fu) continue;
+    var prev = fu.__prevCharge || 0;
+    if (fu.charge > prev + 0.01){ fu.lastFedAt = performance.now(); R.fedNow.push(fi); }
+    fu.__prevCharge = fu.charge;
+  }
 
   // ② 我方行动（槽位顺序，每步每单位最多 1 次）
   for (var i = 0; i < R.units.length; i++){
@@ -3254,16 +5847,59 @@ function rpgTurn(wasStep){
   checkBattleEnd();
 }
 
+/* ---------- 押注：波间可以押一笔金币赌"本波全员无伤" ----------
+   押 N → 成功返 2N（净赚 N），任何一只掉血就没收。 */
+function betSnapshot(){
+  var hp = [];
+  for (var i = 0; i < R.units.length; i++){
+    var u = R.units[i];
+    hp.push(u && u.alive ? u.hp : -1);
+  }
+  return hp;
+}
+
+function settleBet(){
+  var b = R.bet;
+  if (!b || !b.amount) return;
+  R.bet = null;
+  var hurt = false;
+  for (var i = 0; i < R.units.length; i++){
+    var u = R.units[i], h0 = b.hp[i];
+    if (u && u.alive && typeof h0 === 'number' && h0 >= 0){
+      if (u.hp < h0 - 0.01) hurt = true;
+    } else if (typeof h0 === 'number' && h0 >= 0 && (!u || !u.alive)){
+      hurt = true;                       /* 押注期间有人倒下 */
+    }
+  }
+  var y = floorRect().top + 34;
+  if (hurt){
+    pushLog('押注失手：' + b.amount + ' 金币没收');
+    floatText('押注失手 −' + b.amount, W / 2, y, C.bad, true);
+    sfx('invalid');
+  } else {
+    if (typeof addCoins === 'function') addCoins(b.amount * 2);
+    pushLog('押注成功：+' + b.amount + ' 金币');
+    floatText('押注成功 +' + b.amount, W / 2, y, C.amber, true);
+    sfx('pick');
+  }
+}
+
 function checkBattleEnd(){
   // 唯一的失败条件：我方仓鼠全部阵亡
   if (!aliveUnits().length){ loseTeam(); return; }
   var foes = aliveEnemies().length + R.queue.length;
   if (foes === 0){
+    if (typeof settleBet === 'function') settleBet();
     if (R.wave + 1 < R.waveTotal){
       if (shouldPick()) openPick();          // 波间三选一：按 pickEveryN 的间隔给
       else spawnWave(R.wave + 1);            // 不给卡就直接进下一波
     } else if (S.phase === 'play'){
       S.phase = 'win';
+      S.anim = null; S.sel = null; R.dragCol = -1;
+      if (R.eventCoin && typeof addCoins === 'function'){
+        addCoins(R.eventCoin);
+        pushLog('事件奖励：+' + R.eventCoin + ' 金币');
+      }
       pushLog('本厂守住了');
       sfx('win');
     }
@@ -3272,13 +5908,9 @@ function checkBattleEnd(){
   // 没有步数限制：不存在"用尽"这个状态
 }
 
-/* 三选一的频次：每 N 波给一次（默认 2 → 5 波里给 2 次：第 2 波后、第 4 波后）。
-   pickEveryN = 1 是"每波都给"，0 表示关掉。 */
+/* 波间三选一已移除：局内专注三消喂鼠与爆产大招，养成回归局外补给站 */
 function shouldPick(){
-  var n = CFG.pickEveryN;
-  if (n === undefined) n = 2;
-  if (!n || n <= 0) return false;
-  return ((R.wave + 1) % n) === 0;
+  return false;
 }
 
 /* ---------- 13.5 波间三选一（临时增益，只在本关有效） ---------- */
@@ -3308,6 +5940,22 @@ function openPick(){
   for (var i = 0; i < 3 && pool.length; i++){
     R.pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
   }
+  /* 押注卡：押一笔金币赌本波无伤（金币不够就不出现） */
+  var coins = (typeof SHOP !== 'undefined' && SHOP && typeof SHOP.coins === 'number') ? SHOP.coins : 0;
+  if (coins >= 20 && !R.bet){
+    var stake = Math.round(Math.max(10, Math.min(60, coins * 0.2)));
+    (function(amt){
+      R.pick.push({
+        id: 'bet', name: '押注 ' + amt,
+        desc: '押 ' + amt + ' 金币：本波全员无伤返 ' + (amt * 2) + '，掉血没收',
+        apply: function(){
+          if (typeof addCoins === 'function') addCoins(-amt);
+          R.bet = { amount: amt, hp: betSnapshot() };
+        }
+      });
+    })(stake);
+  }
+
   S.phase = 'pick';
   sfx('pick');
 }
@@ -3340,8 +5988,19 @@ drawPick = function(){
     rr(pad, y, cw, ch, 12);
     ctx.fillStyle = C.panel; ctx.fill();
     ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(232,172,80,.45)'; ctx.stroke();
-    txt(b.name, pad + 14, y + Math.round(ch * 0.38), Math.round(W * 0.04), C.ink, 'left', true);
-    txt(b.desc, pad + 14, y + Math.round(ch * 0.7), Math.max(9, Math.round(W * 0.027)), C.muted, 'left');
+    /* 图标（有 pixel 图标就画，没有就留白让文字自己撑） */
+    var ic = iconImg('buff-' + b.id);
+    var tx = pad + 14;
+    if (ic){
+      var isz = Math.round(ch * 0.62);
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(ic, pad + 10, y + (ch - isz) / 2, isz, isz);
+      ctx.restore();
+      tx = pad + 14 + isz + 8;
+    }
+    txt(b.name, tx, y + Math.round(ch * 0.38), Math.round(W * 0.04), C.ink, 'left', true);
+    txt(b.desc, tx, y + Math.round(ch * 0.7), Math.max(9, Math.round(W * 0.027)), C.muted, 'left');
     txt('选它', pad + cw - 14, y + Math.round(ch * 0.55), Math.max(11, Math.round(W * 0.034)), C.amber, 'right', true);
     HIT['pick' + i] = [pad, y, cw, ch];
   }
@@ -3350,11 +6009,136 @@ drawPick = function(){
 };
 
 /* 资源说明三页：点屏幕任意处翻页，翻完自动开打 */
+/* ---- 三色拖动绑定 ---- */
+var SNACK_RES = { 0: "energy", 1: "armor", 2: "parts" };
+var FEED_DRAG = null;
+var FEED_PT = null;
+function allyAtPoint(px, py){
+  var best = null, bestD = 1e9;
+  for (var i = 0; i < (R.units || []).length; i++){
+    var u = R.units[i];
+    if (!u || !u.alive) continue;
+    var dx2 = unitX(u) - px, dy2 = (unitY(u) - 26) - py;
+    var d = dx2 * dx2 + dy2 * dy2;
+    if (d < 46 * 46 && d < bestD){ bestD = d; best = u; }
+  }
+  return best;
+}
+function bindSnackTo(res, u){
+  if (!R.feed) R.feed = { energy: -1, armor: -1, parts: -1 };
+  for (var k in R.feed){ if (R.feed[k] === u.slot) R.feed[k] = -1; }
+  R.feed[res] = u.slot;
+  R.cancelFor = -1;
+  var nm = { energy: "花生", armor: "饼干", parts: "瓜子" }[res] || res;
+  floatText(nm + ' → ' + (u.name || '仓鼠'), unitX(u), unitY(u) - 54, '#ffd166', false);
+  sfx('pick');
+}
+function clearBindings(slot){
+  if (!R.feed) return 0;
+  var n = 0;
+  for (var k2 in R.feed){ if (R.feed[k2] === slot){ R.feed[k2] = -1; n++; } }
+  if (n) sfx("tap");
+  return n;
+}
+/* 合击手势轨道坐标映射（舞台内部安全绘制区） */
+function comboQteScreenPt(pt){
+  var ux = L.pad, uy = L.giftY, uw = W - L.pad * 2, uh = L.giftH;
+  var gx = ux + 8, gy = uy + 52, gw = uw - 16, gh = Math.max(80, uh - 84);
+  return [gx + pt[0] * gw, gy + pt[1] * gh];
+}
+function comboQteAdvance(qte, px, py){
+  if (!qte || !qte.pts) return false;
+  var hitR = 36;
+  while (qte.step < qte.pts.length){
+    var wp = comboQteScreenPt(qte.pts[qte.step]);
+    var dx = px - wp[0], dy = py - wp[1];
+    if (dx * dx + dy * dy <= hitR * hitR){
+      qte.step++;
+      sfx('tap');
+    } else {
+      break;
+    }
+  }
+  if (qte.step >= qte.pts.length){
+    var done = qte;
+    R.comboQte = null;
+    executeComboRecipe(done);
+    return true;
+  }
+  return false;
+}
+
+/* 限时合击手势划轨交互（舞台区域内拦截拖动，棋盘区域仍可正常三消） */
+canvas.addEventListener('pointerdown', function(e){
+  try {
+    if (S.phase !== 'play' || !L || !R.comboQte) return;
+    var now = performance.now();
+    if (now >= R.comboQte.t0 + R.comboQte.dur){ R.comboQte = null; return; }
+    var rect = canvas.getBoundingClientRect();
+    var px = e.clientX - rect.left, py = e.clientY - rect.top - SAFE_TOP;
+    var ux = L.pad, uy = L.giftY, uw = W - L.pad * 2, uh = L.giftH;
+    if (px >= ux - 6 && px <= ux + uw + 6 && py >= uy - 6 && py <= uy + uh + 10){
+      R.comboQte.drawing = true;
+      R.comboQte.step = 0;
+      R.comboQte.trail = [[px, py]];
+      comboQteAdvance(R.comboQte, px, py);
+      if (e.preventDefault) e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  } catch (err) {}
+}, true);
+canvas.addEventListener('pointermove', function(e){
+  try {
+    if (S.phase !== 'play' || !L || !R.comboQte || !R.comboQte.drawing) return;
+    var now = performance.now();
+    if (now >= R.comboQte.t0 + R.comboQte.dur){ R.comboQte = null; return; }
+    var rect = canvas.getBoundingClientRect();
+    var px = e.clientX - rect.left, py = e.clientY - rect.top - SAFE_TOP;
+    R.comboQte.trail.push([px, py]);
+    if (R.comboQte.trail.length > 48) R.comboQte.trail.shift();
+    comboQteAdvance(R.comboQte, px, py);
+    if (e.preventDefault) e.preventDefault();
+    e.stopImmediatePropagation();
+  } catch (err) {}
+}, true);
+function endComboQteStroke(){
+  if (R.comboQte && R.comboQte.drawing){
+    R.comboQte.drawing = false;
+    R.comboQte.step = 0;
+    R.comboQte.trail = [];
+  }
+}
+canvas.addEventListener('pointerup', endComboQteStroke, true);
+canvas.addEventListener('pointercancel', endComboQteStroke, true);
+
+/* 棋盘拖动/按住列实时预览高亮（技能已改为满能自动释放，绝不拦截三消交换） */
+canvas.addEventListener('pointerdown', function(e){
+  try {
+    if (S.phase !== 'play' || !L) return;
+    if (R.tut && R.tutSwap && !R.tutUlt) return;
+    var rect = canvas.getBoundingClientRect();
+    var px = e.clientX - rect.left, py = e.clientY - rect.top - SAFE_TOP;
+    var cell = (typeof hitCell === 'function') ? hitCell(px, py) : null;
+    R.dragCol = cell ? cell[1] : -1;
+  } catch (err) {}
+}, true);
+canvas.addEventListener('pointermove', function(e){
+  try {
+    if (S.phase !== 'play' || R.dragCol < 0) return;
+    var rect = canvas.getBoundingClientRect();
+    var px = e.clientX - rect.left, py = e.clientY - rect.top - SAFE_TOP;
+    var cell = (typeof hitCell === 'function') ? hitCell(px, py) : null;
+    if (cell) R.dragCol = cell[1];
+  } catch (err) {}
+}, true);
+canvas.addEventListener('pointerup', function(){ R.dragCol = -1; }, true);
+canvas.addEventListener('pointercancel', function(){ R.dragCol = -1; }, true);
+
 canvas.addEventListener('pointerdown', function(e){
   if (!(R.tut && R.tutSwap && !R.tutUlt)) return;
   try {
     R.tutRes = (R.tutRes | 0) + 1;
-    if (R.tutRes >= 3){ R.tutRes = 3; R.tutUlt = true; }
+    if (R.tutRes >= TUT_RES.length){ R.tutRes = TUT_RES.length; R.tutUlt = true; }
     sfx('tap');
     if (e.preventDefault) e.preventDefault();
     e.stopImmediatePropagation();
@@ -3378,6 +6162,7 @@ canvas.addEventListener('pointerdown', function(e){
 }, true);
 
 window.addEventListener('keydown', function(e){
+  if (e.key === 'g' || e.key === 'G'){ R.showGrid = !R.showGrid; }
   if (S.phase !== 'pick') return;
   var k = '123'.indexOf(e.key);
   if (k >= 0) chooseBuff(k);
@@ -3397,8 +6182,14 @@ trySwap = function(a, b){
   // 没有步数限制：只要小队还在，就能一直消
   var before = S.swapCount || 0;
   R.stepThisTurn = false;
+  R.moveCombo = { rounds: 0, cells: 0, colScores: [0, 0, 0, 0, 0] };
   var ok = _rpgTrySwap.apply(null, arguments);
+  var mc = R.moveCombo;
+  R.moveCombo = null;
   if (ok && (S.swapCount || 0) > before) R.stepThisTurn = true;   // 有效交换（含连锁的那一手）
+  if (ok && mc && mc.rounds >= 2){
+    triggerBigClearCombo(mc.rounds, mc.colScores);
+  }
   if (R.tut && ok && !R.tutSwap) R.tutSwap = true;                 // 教学关：第一次成功消除就开打
   return ok;
 };
@@ -3442,6 +6233,42 @@ cfg = function(){
   return _rpgCfg.apply(null, arguments) || LEVELS[rpgTemplateLevel(S.level) - 1] || LEVELS[0];
 };
 
+/* ---------- 关卡随机事件（C） ----------
+   每关 40% 概率抽一个，都是"有代价的甜头"，只改 mod、不改流程。 */
+var EVENT_DECK = [
+  { id: 'fault', name: '机器故障', desc: '产出 ×1.5，敌人出手快 20%',
+    mod: { yieldMul: { energy: 1.5, armor: 1.5, parts: 1.5 }, chargeMul: 0.8 } },
+  { id: 'overtime', name: '加班赶工', desc: '我方伤害 +20%，护甲上限 −15',
+    mod: { dmgBonus: 0.2, armorMaxDelta: -15 } },
+  { id: 'inspect', name: '突击质检', desc: '敌人血 +15%，通关多给 40 金币',
+    mod: { hpMul: 1.15 }, coin: 40 }
+];
+
+function rollEvent(){
+  if (R.eventRolled) return;
+  R.eventRolled = true;
+  /* 第一关先上教学，不加变数；越往后越爱出 */
+  if (CHAPTER.tut || (S.level || 1) <= 1) return;
+  var chance = (S.level >= 4) ? 0.45 : 0.28;
+  if (Math.random() > chance) return;
+  var e = EVENT_DECK[Math.floor(Math.random() * EVENT_DECK.length)];
+  R.event = e;
+  R.mod = Object.assign({}, R.mod || {});   /* 事件只改副本，别污染 game.json 的关卡表 */
+  for (var k in e.mod){
+    var v = e.mod[k];
+    var isMul = (k === 'hpMul' || k === 'atkMul' || k === 'chargeMul');
+    if (isMul && typeof v === 'number' && typeof R.mod[k] === 'number'){
+      R.mod[k] = +(R.mod[k] * v).toFixed(3);      /* 倍率叠乘，不覆盖 */
+    } else {
+      R.mod[k] = v;
+    }
+  }
+  if (e.coin) R.eventCoin = e.coin;
+  if (e.mod.dmgBonus) R.buffDmgMul = (R.buffDmgMul || 1) * (1 + e.mod.dmgBonus);
+  pushLog('随机事件：' + e.name + '（' + e.desc + '）');
+  R.banner = { text: e.name + '·' + e.desc, t0: performance.now(), holdMs: 3200 };
+}
+
 var _rpgStartLevel = startLevel;
 startLevel = function(lv){
   var real = Math.max(1, Math.round(Number(lv) || SHOP.level || S.level || 1));
@@ -3454,9 +6281,31 @@ startLevel = function(lv){
   S.tools = (CHAPTER.tools || [1, 1, 1]).slice();
   S.arm = -1;
   rpgResetBattle();
+  R.overclockBonus = 0;
+  if (typeof SHOP !== 'undefined' && SHOP && SHOP.nextBuff){
+    var nb = SHOP.nextBuff;
+    SHOP.nextBuff = null;
+    if (typeof shopSave === 'function') shopSave();
+    if (nb === 'fullShield'){
+      for (var nbi = 0; nbi < R.units.length; nbi++){
+        var nbu = R.units[nbi];
+        if (nbu && nbu.alive && nbu.shieldMax) nbu.shield = nbu.shieldMax;
+      }
+      pushLog('奇遇祝福生效：全队开局满护盾！');
+    } else if (nb === 'overclock'){
+      R.buffAtkMul = (R.buffAtkMul || 1) * 1.30;
+      if (R.mod) R.mod.atkMul = (R.mod.atkMul || 1) * 1.20;
+      R.overclockBonus = 40;
+      pushLog('流水线超频：我方攻速+30%，敌攻+20%，过关+40金币！');
+    }
+  }
   S.phase = 'play';
   S.hintOpen = false;
   if (R.mod && R.mod.note) pushLog(R.mod.note);
+  R.eventRolled = false;
+  R.event = null;
+  R.eventCoin = 0;
+  rollEvent();
   /* 开场：教学关先停住等玩家第一次三消；其它关 5 秒倒计时，期间把本关特色浮在上方 */
   R.intro = null;
   R.tutSwap = false;
@@ -3476,35 +6325,330 @@ startLevel = function(lv){
    没有卡片框：只有角色本体 + 头顶血条 + 脚下的名字。以后接美术就是替换
    drawUnitSprite() 里画的那张图，位置/血条/名字都不用改。
    竖屏 390 宽：一排最多 5 只，站位间距 42px，两侧在中间地带交火。 */
+/* 角色显示尺寸：贴图是 16×16，这里给整数倍放大。
+   rules.unitSize 控制（32 = 16×2 经典像素比例，默认；48 = ×3；64 = ×4 偏大）。 */
+var UNIT_SIZE = (function(){
+  var v = Number((RULES && RULES.unitSize) || 32);
+  if (!isFinite(v) || v < 16) v = 32;
+  return Math.round(Math.max(16, Math.min(96, v)));
+})();
+
 var STAGE2 = {
-  sprite: 64,      // 角色基准尺寸（以后接美术就换这个尺寸的贴图）
-  pitch: 52,       // 同侧相邻站位间距（5 只铺到 x≈33–201，给交火区留出位置）
-  reach: 70,       // 近战贴到这个距离就能打（≈ 两个身位，交战时不会互相叠住）
-  groundPad: 150,  // 地面线距舞台底部的距离（下面留给战况/资源条）
-  jitter: 18       // 前后错开的深度差：奇偶站位分成前后两列，5 只才不糊成一片
+  sprite: UNIT_SIZE,                    // 角色基准尺寸（贴图按这个尺寸 NEAREST 绘制）
+  pitch: Math.round(UNIT_SIZE * ((RULES && typeof RULES.stagePitch === 'number') ? RULES.stagePitch : 0.82)),
+  reach: Math.round(UNIT_SIZE * ((RULES && typeof RULES.stageReach === 'number') ? RULES.stageReach : 1.1)),
+  groundPad: 150,                       // 地面线距舞台底部的距离（下面留给战况/资源条）
+  jitter: Math.round(UNIT_SIZE * 0.28)  // 前后错开的深度差：奇偶站位分成前后两列
 };
 
-function groundLine(){ return L.giftY + L.giftH - STAGE2.groundPad; }
-function homeX(idx, isFoe){
-  var edge = 12;
-  return isFoe
-    ? (W - edge - STAGE2.pitch * 0.5 - idx * STAGE2.pitch)
-    : (edge + STAGE2.pitch * 0.5 + idx * STAGE2.pitch);
+/* ---------- 舞台地面：角色在这个矩形里自由走（x / y 两个轴） ---------- */
+function floorRect(){
+  var pad = 12;
+  var safeTop = L.giftY + 122;
+  var safeBottom = L.giftY + L.giftH - 54;
+  var box = {
+    left: L.pad + pad,
+    right: W - L.pad - pad,
+    top: safeTop,
+    bottom: Math.max(safeTop + 48, safeBottom)
+  };
+  /* rules.floor：编辑器里拖出来的地面范围（相对舞台的 0–1 比例），但始终受安全区保护不压顶栏/底条 */
+  var cf = (RULES && RULES.floor) ? RULES.floor : null;
+  if (cf){
+    var fw = W - L.pad * 2, fh = L.giftH;
+    if (typeof cf.top === 'number') box.top = Math.max(safeTop, L.giftY + Math.round(fh * cf.top));
+    if (typeof cf.bottom === 'number') box.bottom = Math.min(safeBottom, L.giftY + Math.round(fh * cf.bottom));
+    if (typeof cf.left === 'number') box.left = L.pad + Math.round(fw * cf.left);
+    if (typeof cf.right === 'number') box.right = L.pad + Math.round(fw * cf.right);
+  }
+  if (box.bottom < box.top + 48) box.bottom = box.top + 48;
+  return box;
 }
-function ensurePos(o, idx, isFoe){
+function floorYRange(){
+  var f = floorRect();
+  return { top: f.top, bottom: f.bottom, h: Math.max(1, f.bottom - f.top) };
+}
+/* 远近缩放：靠下的（近处）大一点，靠上的（远处）小一点 */
+/* 角色统一大小（不做近大远小）：只保留一个常量钩子，需要时再改 */
+var UNIT_SCALE = 1;
+function depthScale(y){ return UNIT_SCALE; }
+/* 开场站位：优先读 game.json 的 rules.formation（0–1 归一化坐标，可直接手改）；
+   没配就退回"左半/右半 + 两列多行"的老公式。 */
+function formationAt(side, idx){
+  var list = (RULES && RULES.formation) ? RULES.formation[side] : null;
+  if (!list || !list.length) return null;
+  var p = list[idx % list.length];
+  return (p && p.length >= 2) ? p : null;
+}
+function homePos(idx, isFoe, total, o){
+  var f = floorRect(), r = floorYRange();
+  var midX = (f.left + f.right) / 2;
+  var halfW = Math.max(70, (f.right - f.left) * 0.5);
+  var guard = Math.round(STAGE2.sprite * 0.42);
+  /* 按职业射程直接落在对应排（前排近战 / 中排法术 / 后排远程），避免开场远程站前排 */
+  if (o && typeof rangeBandOf === 'function'){
+    var band = rangeBandOf(o);
+    var bx;
+    if (band === 'far'){
+      bx = isFoe ? (f.right - Math.max(30, guard + 4)) : (f.left + Math.max(30, guard + 4));
+    } else if (band === 'mid'){
+      bx = isFoe ? (midX + Math.round(halfW * 0.52)) : (midX - Math.round(halfW * 0.52));
+    } else {
+      var isTank = !!(o.tank || o.cls === 'tank' || o.type === 'crate');
+      var off = isTank ? 22 : 32;
+      bx = isFoe ? (midX + off) : (midX - off);
+    }
+    var by = (typeof bandYOf === 'function') ? bandYOf(o, isFoe, f) : (r.top + r.h * 0.5);
+    return { x: bx, y: by };
+  }
+  total = Math.max(1, total || (CFG.slots || 5));
+  var col = idx % 2, row = Math.floor(idx / 2);
+  var rows = Math.max(1, Math.ceil(total / 2));
+  var k = rows > 1 ? row / (rows - 1) : 0.5;
+  var y = r.top + r.h * (0.18 + 0.66 * k);
+  var x = isFoe ? (f.right - 34 - col * 44) : (f.left + 34 + col * 44);
+  return { x: x, y: y };
+}
+/* 初始站位夹在"守卫带"内，避免第一帧就贴边 */
+function ensurePosClamped(o, f){
   if (!o) return;
-  if (typeof o.x !== 'number') o.x = homeX(idx, isFoe);
-  if (typeof o.yo !== 'number') o.yo = (idx % 2 ? 0 : -STAGE2.jitter);   // 前后两列，避免完全重叠
+  var guard = Math.round(STAGE2.sprite * 0.42);
+  o.x = clamp(o.x, f.left + guard, f.right - guard);
+  o.y = clamp(o.y, f.top + 6, f.bottom - 4);
+}
+
+function ensurePos(o, idx, isFoe, total){
+  if (!o) return;
+  if (typeof o.x !== 'number' || typeof o.y !== 'number'){
+    var p = homePos(idx, isFoe, total, o);
+    o.x = p.x; o.y = p.y;
+  }
 }
 function unitX(o){ return (o && typeof o.x === 'number') ? o.x : W / 2; }
+function unitY(o){ return (o && typeof o.y === 'number') ? o.y : floorYRange().bottom; }
 
 /* 兼容旧调用（浮字 / 弹道锚点都走这两个） */
 function stageXOf(u, isFoe){ return u ? unitX(u) : W / 2; }
-function stageYOf(u, isFoe){
-  var gy = groundLine() + (u ? (u.yo || 0) : 0);
-  return gy - STAGE2.sprite * 0.45;
-}
+function stageYOf(u, isFoe){ return u ? unitY(u) - STAGE2.sprite * 0.45 : floorYRange().bottom; }
 /* 伤害飘字的锚点：单位卡中心 / 敌方卡中心 */
+
+/* ---------- 车间地板背景：有纵深的 2D 地面，角色在上面自由走 ----------
+   纯绘制，不参与任何判定。远处暗、近处亮，地砖线从消失点发散，
+   两侧摆机箱和管道当布景，让 x/y 两轴移动有空间感。 */
+/* 舞台背景图：构建时由 studio 注入成 window.GAME.assets.stage_bg（data URL） */
+var BG_IMG = null;
+function stageBgImg(){
+  /* ① 关卡专属贴图优先：stage-bg-1..6（每关一张） */
+  if (typeof artFromMap === "function"){
+    var lv = (((S && S.level) || 1) - 1) % 6 + 1;
+    var img = artFromMap(unitArtMap(), ['stage-bg-' + lv]);
+    if (!img) img = artFromMap(unitArtMap(), ['stage-bg']);
+    if (img) return img;
+  }
+  /* ② 退路：game_studio 注入的通用 assets.stage_bg */
+  var src = (typeof window !== 'undefined' && window.GAME && window.GAME.assets)
+    ? window.GAME.assets.stage_bg : null;
+  if (src){
+    if (!BG_IMG){
+      BG_IMG = new Image();
+      BG_IMG.__ready = false;
+      BG_IMG.onload = function(){ BG_IMG.__ready = true; };
+      BG_IMG.src = src;
+    }
+    if (BG_IMG.__ready) return BG_IMG;
+  }
+  return null;
+}
+
+/* 背景：优先用生成的像素背景图（assets/stage_bg.png，构建时注入）；
+   没有图就退回下面的程序化地板。两层都保留，缺图不会开天窗。 */
+/* 站位标尺：按 G 键（或 __grid(true)）打开，画 0.1 归一化网格 + 当前 formation 的落点，
+   方便在 game.json 里对着数字摆站位。只在开发时用，默认关闭。 */
+function drawFormationGrid(){
+  var f = floorRect(), r = floorYRange();
+  var i, t, gx, gy2;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(120,220,255,.28)';
+  ctx.lineWidth = 1;
+  ctx.font = Math.max(7, Math.round(W * 0.019)) + 'px sans-serif';
+  ctx.fillStyle = 'rgba(120,220,255,.75)';
+  for (i = 0; i <= 10; i++){
+    t = i / 10;
+    gx = f.left + (f.right - f.left) * t;
+    gy2 = r.top + r.h * t;
+    ctx.beginPath(); ctx.moveTo(gx, r.top); ctx.lineTo(gx, r.bottom); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(f.left, gy2); ctx.lineTo(f.right, gy2); ctx.stroke();
+    ctx.fillText(t.toFixed(1), gx + 1, r.bottom - 2);
+    ctx.fillText(t.toFixed(1), f.left + 1, gy2 - 1);
+  }
+  function dot(side, isFoe){
+    var list = (RULES && RULES.formation && RULES.formation[side]) || [];
+    for (var k = 0; k < list.length; k++){
+      var px = f.left + (f.right - f.left) * list[k][0];
+      var py = r.top + r.h * list[k][1];
+      ctx.strokeStyle = isFoe ? 'rgba(255,120,120,.9)' : 'rgba(120,255,170,.9)';
+      ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = isFoe ? 'rgba(255,120,120,.9)' : 'rgba(120,255,170,.9)';
+      ctx.fillText(side + k, px + 6, py + 3);
+    }
+  }
+  dot('ally', false); dot('foe', true);
+  ctx.restore();
+}
+/* 六关舞台的地板色温与墙面明暗校准：让下半截地板与上半截房间背景自然衔接 */
+var STAGE_FLOOR_PAL = [
+  { top: '#2c2026', bot: '#1b141a', grid: 'rgba(255,212,165,.065)', wallDim: 0.02, wallTint: '' },              /* L1 暖棕车间 */
+  { top: '#1e2b2c', bot: '#141c1f', grid: 'rgba(165,235,220,.065)', wallDim: 0.02, wallTint: '' },              /* L2 青绿机房 */
+  { top: '#2a202c', bot: '#1a141f', grid: 'rgba(242,195,185,.065)', wallDim: 0.02, wallTint: '' },              /* L3 暖色走廊 */
+  { top: '#1e2c3e', bot: '#141d2c', grid: 'rgba(175,222,255,.08)',  wallDim: 0.17, wallTint: '' },              /* L4 蓝色冷库（压暗亮墙保HUD对比） */
+  { top: '#222434', bot: '#161724', grid: 'rgba(195,208,238,.065)', wallDim: 0.04, wallTint: '' },              /* L5 灰蓝仓库 */
+  { top: '#291e38', bot: '#1a1326', grid: 'rgba(212,165,255,.09)',  wallDim: 0.0,  wallTint: 'rgba(138,92,196,.16)' } /* L6 紫色夜班（补紫光去死黑） */
+];
+
+function drawFloorBg(now, bx, by, bw, bh){
+  var f = floorRect();
+  var img = stageBgImg();
+  if (img){
+    var lvIdx = ((Math.max(1, (R.cfg && R.cfg.level) || (typeof SHOP !== 'undefined' && SHOP.level) || 1) - 1) % 6);
+    var pal = STAGE_FLOOR_PAL[lvIdx] || STAGE_FLOOR_PAL[0];
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    var boxW = bw - 2, boxH = bh - 2;
+    var iw = img.width || 330, ih = img.height || 168;
+    var dh = Math.round(boxW * ih / Math.max(1, iw));
+    ctx.drawImage(img, bx + 1, by + 1, boxW, dh);
+    /* L4 亮冷库压暗 / L6 暗夜班补一层紫光 */
+    if (pal.wallDim > 0){
+      ctx.fillStyle = 'rgba(14,12,24,' + pal.wallDim + ')';
+      ctx.fillRect(bx + 1, by + 1, boxW, Math.min(boxH, dh));
+    }
+    if (pal.wallTint){
+      ctx.fillStyle = pal.wallTint;
+      ctx.fillRect(bx + 1, by + 1, boxW, Math.min(boxH, dh));
+    }
+    /* 墙与地板平滑衔接：用本关地板主色做渐变，不再掉进死黑 */
+    var fadeH = Math.min(Math.round(dh * 0.42), Math.round(boxH * 0.38));
+    var seamY = by + 1 + dh;
+    var fg = ctx.createLinearGradient(0, seamY - fadeH, 0, seamY);
+    fg.addColorStop(0, 'rgba(20,16,30,0)');
+    fg.addColorStop(1, pal.top);
+    ctx.fillStyle = fg;
+    ctx.fillRect(bx + 1, seamY - fadeH, boxW, fadeH);
+    if (boxH > dh){
+      var flg = ctx.createLinearGradient(0, seamY, 0, by + 1 + boxH);
+      flg.addColorStop(0, pal.top);
+      flg.addColorStop(1, pal.bot);
+      ctx.fillStyle = flg;
+      ctx.fillRect(bx + 1, seamY, boxW, boxH - dh);
+    }
+    ctx.restore();
+    /* 地面区透视地砖格线（随关卡色温着色） */
+    ctx.save();
+    ctx.strokeStyle = pal.grid;
+    ctx.lineWidth = 1;
+    var vx = (f.left + f.right) / 2, vy = f.top + 2;
+    for (var i = -5; i <= 5; i++){
+      var ex = vx + i * ((f.right - f.left) / 9);
+      ctx.beginPath(); ctx.moveTo(vx, vy); ctx.lineTo(ex, f.bottom); ctx.stroke();
+    }
+    for (var k = 1; k <= 4; k++){
+      var t = k / 4, yy2 = vy + (f.bottom - vy) * t * t;
+      ctx.beginPath(); ctx.moveTo(f.left, yy2); ctx.lineTo(f.right, yy2); ctx.stroke();
+    }
+    ctx.restore();
+    /* 轻暗角：聚焦中间战场 */
+    var vg = ctx.createRadialGradient((bx + bx + bw) / 2, by + bh * 0.52, bh * 0.34,
+                                      (bx + bx + bw) / 2, by + bh * 0.52, bh * 0.96);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(8,6,14,.32)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
+    return;
+  }
+  drawFloorBgFallback(now);
+}
+
+function drawFloorBgFallback(now){
+  var f = floorRect(), r = floorYRange();
+  var horizon = f.top + Math.round(r.h * 0.10);
+
+  var g = ctx.createLinearGradient(0, horizon, 0, f.bottom);
+  g.addColorStop(0, '#191426');
+  g.addColorStop(0.55, '#221c31');
+  g.addColorStop(1, '#2c2440');
+  ctx.fillStyle = g;
+  ctx.fillRect(f.left, horizon, f.right - f.left, f.bottom - horizon);
+
+  ctx.fillStyle = 'rgba(232,172,80,.12)';
+  ctx.fillRect(f.left, horizon - 2, f.right - f.left, 2);
+
+  var vx = (f.left + f.right) / 2, vy = horizon;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,.05)';
+  ctx.lineWidth = 1;
+  for (var i = -5; i <= 5; i++){
+    var bx = vx + i * ((f.right - f.left) / 9);
+    ctx.beginPath(); ctx.moveTo(vx, vy); ctx.lineTo(bx, f.bottom); ctx.stroke();
+  }
+  for (var k = 1; k <= 5; k++){
+    var t = k / 5;
+    var yy = vy + (f.bottom - vy) * t * t;
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.05 - 0.005 * k).toFixed(3) + ')';
+    ctx.beginPath(); ctx.moveTo(f.left, yy); ctx.lineTo(f.right, yy); ctx.stroke();
+  }
+  ctx.restore();
+
+  function box(bx, by, bw, bh, col){
+    rr(bx, by, bw, bh, 2);
+    ctx.fillStyle = col; ctx.fill();
+  }
+  box(f.left + 2, horizon + 6, 16, 22, 'rgba(18,14,28,.85)');
+  box(f.left + 20, horizon + 14, 10, 14, 'rgba(24,19,36,.8)');
+  box(f.right - 18, horizon + 4, 16, 26, 'rgba(18,14,28,.85)');
+  box(f.right - 26, horizon + 18, 8, 12, 'rgba(24,19,36,.8)');
+  ctx.strokeStyle = 'rgba(70,60,92,.7)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(f.left + 6, horizon - 6); ctx.lineTo(f.left + 6, horizon + 8);
+  ctx.moveTo(f.right - 8, horizon - 6); ctx.lineTo(f.right - 8, horizon + 10);
+  ctx.stroke();
+  var pulse = 0.5 + 0.5 * Math.sin(now / 900);
+  ctx.fillStyle = 'rgba(232,172,80,' + (0.35 + 0.35 * pulse) + ')';
+  ctx.beginPath(); ctx.arc(f.left + 10, horizon + 6, 1.8, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(f.right - 10, horizon + 6, 1.8, 0, Math.PI * 2); ctx.fill();
+
+  var vg = ctx.createRadialGradient((f.left + f.right) / 2, (horizon + f.bottom) / 2, r.h * 0.25,
+                                    (f.left + f.right) / 2, (horizon + f.bottom) / 2, r.h * 1.15);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(8,6,14,.55)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(f.left, horizon, f.right - f.left, f.bottom - horizon);
+}
+
+/* 倍率徽章：×2.4 连 3 —— 涨的时候亮一下，掉的时候变红抖一下 */
+function drawMultBadge(x, y, w){
+  var now = performance.now();
+  var m = multNow();
+  var hot = (R.multPop || 0) > now;
+  var hurt = (R.multHurt || 0) > now;
+  var col = m >= 3 ? '#ffd166' : (m >= 1.8 ? '#e8ac50' : '#d5cde6');
+  if (hurt) col = '#ff8a75';
+  var fs = Math.max(10, Math.round(W * 0.03));
+  var label = '×' + m.toFixed(1);
+  var bw = Math.round(fs * 3.8), bh = Math.round(fs * 1.75);
+  var bx = x + w - bw - 4, by = y;
+  rr(bx, by, bw, bh, bh / 2);
+  ctx.fillStyle = hurt ? 'rgba(95,28,24,.82)' : (hot ? 'rgba(72,50,18,.84)' : 'rgba(14,10,22,.76)');
+  ctx.fill();
+  ctx.lineWidth = hot || hurt ? 2 : 1;
+  ctx.strokeStyle = col;
+  ctx.stroke();
+  ctx.save();
+  if (hurt) ctx.translate(Math.sin(now / 40) * 1.5, 0);
+  txt(label, bx + bw * 0.36, by + bh * 0.68, fs, col, 'center', true);
+  txt('连', bx + bw * 0.78, by + bh * 0.68, Math.round(fs * 0.74), '#b9aecb', 'center');
+  ctx.restore();
+}
 
 function drawStage(){
   var x = L.pad, y = L.giftY, w = W - L.pad * 2, h = L.giftH;
@@ -3518,64 +6662,102 @@ function drawStage(){
   ctx.fillStyle = C.panel; ctx.fill();
   ctx.lineWidth = 1; ctx.strokeStyle = C.line; ctx.stroke();
 
-  /* 标题行：左=章节，右=波次 + 双方当前站场数量（玩家能直接确认"我 5 只都在台上"） */
-  txt(CHAPTER.name, x + 12, y + SZ.title + 6, SZ.title, C.muted, 'left', true);
+  /* ---------- 地面：一块有纵深的"车间地板"，角色在这个矩形里两轴自由走 ---------- */
+  drawFloorBg(now, x, y, w, h);
+  if (R.showGrid) drawFormationGrid();
+
+  /* 舞台顶栏（画在背景图之上，不再被 drawFloorBg 盖住）：左=章节，右=波次 + 双方数量 */
+  var hdrH = Math.round(SZ.title) + 12;
+  ctx.save();
+  rr(x + 1, y + 1, w - 2, hdrH, 11);
+  ctx.fillStyle = 'rgba(14,10,22,.68)';
+  ctx.fill();
+  ctx.restore();
+  txt(CHAPTER.name, x + 10, y + SZ.title + 4, SZ.title, '#e9e2f5', 'left', true);
   var allyCount = 0, foeCount = 0;
   for (var ai = 0; ai < R.units.length; ai++) if (R.units[ai]) allyCount++;
   for (var fi = 0; fi < R.enemies.length; fi++) if (R.enemies[fi]) foeCount++;
-  txt('波 ' + (R.wave + 1) + '/' + R.waveTotal + ' · 我 ' + allyCount + ' / 敌 ' + foeCount,
-      x + w - 12, y + SZ.title + 6, SZ.title, C.muted, 'right', true);
+  txt('第 ' + (R.wave + 1) + '/' + R.waveTotal + ' 波 · 我 ' + allyCount + ' / 敌 ' + foeCount,
+      x + w - 10, y + SZ.title + 4, SZ.title, '#d5cde6', 'right', true);
 
-  /* 地面线：双方都站在这条线上，中间是交火区 */
-  var gy = groundLine();
-  ctx.strokeStyle = 'rgba(255,255,255,.07)';
-  ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(x + 10, gy + 2); ctx.lineTo(x + w - 10, gy + 2); ctx.stroke();
-  drawFactoryBackdrop(x, y, w, h, gy, now);
-
-  /* 我方空位的脚印：没有卡片，就用地面上的虚线椭圆提示"这儿能站人" */
+  /* 我方空位的脚印：没有卡片，就用地面上的虚线脚印提示"这儿能站人" */
   for (var e = 0; e < (CFG.slots || 5); e++){
     if (R.units[e]) continue;
-    var ex = homeX(e, false);
+    var hp2 = homePos(e, false, CFG.slots || 5);
     ctx.save();
     ctx.setLineDash([3, 4]);
     ctx.strokeStyle = 'rgba(130,120,155,.4)';
     ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.ellipse(ex, gy + 1, 15, 5, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(hp2.x, hp2.y, 12 * depthScale(hp2.y), 4 * depthScale(hp2.y), 0, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
   }
 
-  /* 所有角色按前后深度排序后一起画：靠后的先画，靠前的压上去 */
+  /* 所有角色按 y 排序后一起画：靠后的（y 小）先画，靠前的压上去 */
   var list = [];
   for (var i = 0; i < R.units.length; i++){
     var u = R.units[i];
     if (!u) continue;
-    ensurePos(u, i, false);
+    ensurePos(u, i, false, CFG.slots || 5);
     list.push({ o: u, foe: false });
   }
   for (var j = 0; j < R.enemies.length; j++){
     var foe = R.enemies[j];
     if (!foe) continue;
-    ensurePos(foe, j, true);
+    ensurePos(foe, j, true, R.enemies.length);
     list.push({ o: foe, foe: true });
   }
-  list.sort(function(a, b){ return (a.o.yo || 0) - (b.o.yo || 0); });
+  list.sort(function(a, b){ return unitY(a.o) - unitY(b.o); });
   for (var k = 0; k < list.length; k++) drawUnitSprite(list[k].o, list[k].foe, now);
 
   drawShots(now);
+  drawBlastFx(now);
+  drawFeedOverlay();
+  drawFxLayer(now);
 
-  /* 排队条：改到舞台右下，横排，不再和敌方卡抢右边缘 */
-  drawQueueRow(x + w - 12, y + h - SZ.stripH - 26);
+  /* 排队条：舞台右下横排 */
+  drawQueueRow(x + w - SZ.ult - 20, y + h - 18);
 
-  /* 底部：护甲 / 零件 / 大招 */
-  var stripY = y + h - SZ.stripH - 18;
-  var stripW = Math.round((w - 36 - SZ.ult) * 0.5);
-  drawStrip(x + 10, stripY, stripW, '护甲', R.armor, R.armorMax, '#9fc6ff');
-  drawStrip(x + 10 + stripW + 8, stripY, stripW, '零件', R.parts, R.partsMax, '#c7b6ff');
-  drawUltButton(x + w - SZ.ult - 10, stripY - Math.round((SZ.ult - SZ.stripH) / 2), now);
+  /* 底部：已移除旧版冗余的「护甲 / 零件」公共条（零食已直连喂给每只个体仓鼠），仅保留右下角「爆产」大招按钮 */
+  drawUltButton(x + w - SZ.ult - 10, y + h - SZ.ult - 8, now);
 
-  /* 战况面板：压住中段的空白，也给"刚刚发生了什么"一个交代 */
-  drawBattleLog(x + 10, y + h - 92, w - 20, 1);   // 两排制：战况只留最新一行，别和中排抢空间
+  /* 战况 / 横幅合一栏：紧贴舞台顶栏下方；有波次/Boss/自爆横幅时直接原地亮金/红金播报，绝不挡仓鼠 */
+  var logTop = y + hdrH + 4;
+  var bannerShown = false;
+  if (R.banner){
+    var hold = R.banner.holdMs || 1200;
+    var bAge = now - R.banner.t0;
+    if (bAge > hold){
+      R.banner = null;
+    } else {
+      var bp = bAge / hold;
+      var bAlpha = bp < 0.75 ? 1 : Math.max(0, (1 - (bp - 0.75) / 0.25));
+      var bPillW = Math.max(120, (w - 16) - 76);
+      var bPillH = 20;
+      var isBossB = !!R.banner.boss;
+      ctx.save();
+      ctx.globalAlpha = bAlpha;
+      rr(x + 8, logTop, bPillW, bPillH, 10);
+      ctx.fillStyle = isBossB ? 'rgba(92,18,24,0.95)' : 'rgba(48,34,14,0.92)'; ctx.fill();
+      ctx.lineWidth = isBossB ? 1.6 : 1.2; ctx.strokeStyle = isBossB ? '#ff6b6b' : '#ffd466'; ctx.stroke();
+      var bText = String(R.banner.text || '').replace(/·/g, ' · ');
+      var bFs = Math.max(9, SZ.log);
+      ctx.font = '700 ' + bFs + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+      var bMaxW = bPillW - 18;
+      if (ctx.measureText(bText).width > bMaxW){
+        while (bText.length > 4 && ctx.measureText(bText + '…').width > bMaxW) bText = bText.slice(0, -1);
+        bText += '…';
+      }
+      txt(bText, x + 8 + bPillW / 2, logTop + 14, bFs, '#ffe694', 'center', true);
+      ctx.restore();
+      bannerShown = true;
+    }
+  }
+  if (!bannerShown){
+    drawBattleLog(x + 8, logTop + 20, w - 16, 1);
+  }
+  drawMultBadge(x + 8, logTop + 1, w - 16);
 
   /* 飘字 */
   for (var f = R.floats.length - 1; f >= 0; f--){
@@ -3585,31 +6767,17 @@ function drawStage(){
     var p = age / ft.max;
     ctx.save();
     ctx.globalAlpha = 1 - p * p;
-    txt(ft.text, ft.x, ft.y - 26 * p, ft.big ? SZ.float + 3 : SZ.float, ft.col, 'center', true);
-    ctx.restore();
-  }
-
-  /* 横幅：波次（1.1s）或教学提示（3.6s，按「·」拆成多行） */
-  if (R.banner){
-    var hold = R.banner.holdMs || 1100;
-    var bAge = now - R.banner.t0;
-    if (bAge > hold) R.banner = null;
-    else {
-      var bp = bAge / hold;
-      ctx.save();
-      ctx.globalAlpha = bp < 0.7 ? 1 : (1 - (bp - 0.7) / 0.3);
-      var ty = groundLine() - STAGE2.sprite - 18;
-      if (R.banner.holdMs){
-        var parts = String(R.banner.text).split('·');
-        var size = Math.max(10, Math.round(W * 0.031));
-        for (var pi = 0; pi < parts.length && pi < 3; pi++){
-          txt(parts[pi].trim(), W / 2, ty - (parts.length - 1 - pi) * (size + 4), size, C.amber, 'center', true);
-        }
-      } else {
-        txt(R.banner.text, W / 2, ty, Math.round(W * 0.046), C.amber, 'center', true);
+    var fy = ft.y - 18 * p;
+    if (ft.icon && ft.kind === 'skill'){
+      var simg = (typeof artFromMap === 'function') ? artFromMap(unitArtMap(), ['skill-' + ft.icon]) : null;
+      if (simg){
+        var isz2 = 16;
+        ctx.drawImage(simg, Math.round(ft.x - isz2 / 2), Math.round(fy - isz2 - 2), isz2, isz2);
+        fy += 9;
       }
-      ctx.restore();
     }
+    txt(ft.text, ft.x, ft.y - 18 * p, ft.big ? SZ.float - 1 : Math.max(8, SZ.float - 3), ft.col, 'center', true);
+    ctx.restore();
   }
   ctx.restore();
 }
@@ -3664,6 +6832,229 @@ function drawFactoryBackdrop(x, y, w, h, beltY, now){
 /* 接管原礼盒面板：draw() 里调的是 drawGiftPanel，这里直接换绑 */
 drawGiftPanel = drawStage;
 
+/* ---------- 5列直连仓鼠头像条（紧贴棋盘上方，一一对应 0..4 列） ---------- */
+var COL_CLS_TAG = { tank: '盾', blade: '战', shot: '射', hex: '法', care: '辅' };
+function drawColHamsterBar(){
+  if (S.phase !== 'play' && S.phase !== 'pick' && S.phase !== 'win' && S.phase !== 'lose') return;
+  if (!L || L.colBarY === undefined || !L.colBarH) return;
+  var now = performance.now();
+  var units = R.units || [];
+  var flashes = R.colFlash || [];
+  var cs = L.cs;
+  var baseCy = L.colBarY;
+  var ch = L.colBarH - 3;
+  var prevCol = activePreviewCol();
+  /* 检查当前是否有合击（QTE 待划轨或演出中），高亮对应参与列仓鼠 */
+  var comboSlots = null, comboCol = '#ffe066';
+  var activeComboUnits = (R.comboQte && R.comboQte.castUnits) ? R.comboQte.castUnits
+                       : (R.comboScene && R.comboScene.units ? R.comboScene.units : null);
+  if (activeComboUnits && activeComboUnits.length){
+    comboSlots = {};
+    comboCol = (R.comboQte && R.comboQte.col) ? R.comboQte.col : '#ffe066';
+    for (var ci = 0; ci < activeComboUnits.length; ci++){
+      if (activeComboUnits[ci] && activeComboUnits[ci].slot !== undefined){
+        comboSlots[activeComboUnits[ci].slot] = true;
+      }
+    }
+  }
+
+  for (var c = 0; c < N; c++){
+    var cx = L.boardX + c * cs + 2;
+    var cw = cs - 4;
+    var u = units[c] || null;
+    var alive = !!(u && u.alive);
+    var fl = flashes[c];
+    var flAge = fl ? (now - fl.t0) : 9999;
+    var flOn = fl && flAge >= 0 && flAge < 750;
+    var flFade = flOn ? (1 - flAge / 750) : 0;
+    var atkBoosted = alive && colAtkFactor(u) > 1;
+    var hpPct0 = alive ? clamp((u.hp || 0) / Math.max(1, u.hpMax || 1), 0, 1) : 1;
+    var enVal = alive ? (u.skillEng || 0) : 0;
+    var skillReady = alive && enVal >= 99.99;
+    var skillNear = alive && enVal >= 75 && !skillReady;
+    var lowHp = alive && hpPct0 < 0.38;
+    var isPreview = (prevCol === c);
+    var inCombo = !!(alive && comboSlots && comboSlots[c]);
+
+    /* 满能量或参与合击时整张头像卡微微向上跳动 */
+    var bounceY = (inCombo || skillReady) ? Math.round(Math.abs(Math.sin(now / 135 + c * 0.7)) * (inCombo ? 4.5 : 3.5)) : 0;
+    var cy = baseCy - bounceY;
+    var pulse = 0.55 + 0.45 * Math.sin(now / 160 + c * 0.8);
+
+    ctx.save();
+    if (comboSlots && !inCombo && alive) ctx.globalAlpha = 0.52;
+    /* 卡片底板（像素斜切风） */
+    rr(cx, cy, cw, ch, 6);
+    ctx.fillStyle = alive ? (inCombo ? '#42301e' : (skillReady ? '#3a2e1e' : (lowHp ? '#391f2a' : '#2b223d'))) : '#211a30';
+    ctx.fill();
+
+    /* 状态呼吸底色：合击参与 > 满技金光 > 残血红警 > 拖动预览 > 消除闪光 */
+    if (inCombo){
+      ctx.save();
+      ctx.globalAlpha = 0.24 + 0.20 * pulse;
+      rr(cx + 1, cy + 1, cw - 2, ch - 2, 5);
+      ctx.fillStyle = comboCol;
+      ctx.fill();
+      ctx.restore();
+    } else if (skillReady){
+      ctx.save();
+      ctx.globalAlpha = 0.16 + 0.14 * pulse;
+      rr(cx + 1, cy + 1, cw - 2, ch - 2, 5);
+      ctx.fillStyle = '#ffd466';
+      ctx.fill();
+      ctx.restore();
+    } else if (lowHp){
+      ctx.save();
+      ctx.globalAlpha = 0.14 + 0.16 * pulse;
+      rr(cx + 1, cy + 1, cw - 2, ch - 2, 5);
+      ctx.fillStyle = '#f05c50';
+      ctx.fill();
+      ctx.restore();
+    } else if (isPreview){
+      ctx.save();
+      ctx.globalAlpha = 0.16;
+      rr(cx + 1, cy + 1, cw - 2, ch - 2, 5);
+      ctx.fillStyle = '#fff0c2';
+      ctx.fill();
+      ctx.restore();
+    }
+    if (flOn){
+      ctx.save();
+      ctx.globalAlpha = 0.24 * flFade;
+      rr(cx + 1, cy + 1, cw - 2, ch - 2, 5);
+      ctx.fillStyle = fl.color || '#ffd166';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    /* 顶部 1px 高光线 */
+    ctx.fillStyle = alive ? 'rgba(255,255,255,0.13)' : 'rgba(255,255,255,0.04)';
+    ctx.fillRect(cx + 4, cy + 1, cw - 8, 1);
+
+    /* 边框优先级：合击参与 > 满技金框 > 拖动预览亮框 > 残血红警 > 消除亮色 > 攻↑绿框 > 将满微金 > 常态 */
+    var borderCol = inCombo ? comboCol
+                  : (skillReady ? '#ffe066'
+                  : (isPreview ? '#fff2b2'
+                  : (lowHp ? '#f05c50'
+                  : (flOn ? (fl.color || '#ffd166')
+                  : (atkBoosted ? '#79c98a'
+                  : (skillNear ? '#c9a64d' : (alive ? '#554973' : '#3a3150')))))));
+    var borderW = inCombo ? (2.2 + 0.6 * pulse)
+                : (skillReady ? (1.8 + 0.6 * pulse)
+                : (isPreview ? 2.0
+                : (lowHp ? (1.5 + 0.5 * pulse)
+                : (flOn ? 1.8 : (atkBoosted || skillNear ? 1.4 : 1)))));
+    rr(cx, cy, cw, ch, 6);
+    ctx.lineWidth = borderW;
+    ctx.strokeStyle = borderCol;
+    ctx.stroke();
+    if (inCombo){
+      var hbw = 26, hbh = 12, hbx = cx + cw - hbw - 2, hby = cy - 5;
+      rr(hbx, hby, hbw, hbh, 6);
+      ctx.fillStyle = comboCol; ctx.fill();
+      txt('合击', hbx + hbw / 2, hby + 9, 7.5, '#1e1628', 'center', true);
+    }
+
+    /* 底部指向本列的小三角，一眼看懂"这一列喂给上面这只鼠" */
+    var tx = Math.round(cx + cw * 0.5);
+    var ty = cy + ch;
+    ctx.beginPath();
+    ctx.moveTo(tx - 4, ty - 1);
+    ctx.lineTo(tx + 4, ty - 1);
+    ctx.lineTo(tx, ty + 4);
+    ctx.closePath();
+    ctx.fillStyle = borderCol;
+    ctx.fill();
+
+    if (u){
+      var sp = Math.min(30, ch - 6);
+      var sx = cx + 3;
+      var sy = cy + Math.round((ch - sp) / 2);
+      var art = (typeof unitArtImg === 'function') ? unitArtImg(unitArtKey(u), false, u, now) : null;
+      ctx.save();
+      if (!alive) ctx.globalAlpha = 0.32;
+      ctx.imageSmoothingEnabled = false;
+      if (art && art.complete && art.naturalWidth > 0){
+        ctx.drawImage(art, sx, sy, sp, sp);
+      } else {
+        /* 无图兜底：圆形仓鼠色块 */
+        ctx.fillStyle = '#e8ac50';
+        ctx.beginPath();
+        ctx.arc(sx + sp / 2, sy + sp / 2, sp * 0.38, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      var bx = sx + sp + 4;
+      var bw = Math.max(14, cw - sp - 9);
+      if (alive){
+        /* 右上状态标：满技⚡点放 > 残血急盾 > 瓜子攻↑ > 职业简称 */
+        if (skillReady){
+          txt('满能', bx + bw / 2, cy + 12, 9, '#fff099', 'center', true);
+        } else if (lowHp){
+          txt('急盾', bx + bw / 2, cy + 12, 9, '#ff867c', 'center', true);
+        } else if (atkBoosted){
+          txt('攻↑', bx + bw / 2, cy + 12, 9, '#8ee09c', 'center', true);
+        } else {
+          var clsTag = COL_CLS_TAG[u.cls] || '工';
+          txt(clsTag, bx + bw / 2, cy + 12, 9, skillNear ? '#f0d27a' : '#bfb5d4', 'center', true);
+        }
+
+        /* 三条微状态条：HP(绿) / 护盾(蓝) / 技能能量(金) */
+        var hpPct = hpPct0;
+        var shPct = clamp((u.shield || 0) / Math.max(1, u.shieldMax || 1), 0, 1);
+        var enPct = clamp(enVal / 100, 0, 1);
+        var barH = 4;
+        var y1 = cy + 16, y2 = cy + 23, y3 = cy + 30;
+
+        /* HP */
+        ctx.fillStyle = '#171222'; ctx.fillRect(bx, y1, bw, barH);
+        if (hpPct > 0){
+          ctx.fillStyle = hpPct < 0.38 ? '#f05c50' : '#69c882';
+          ctx.fillRect(bx, y1, Math.max(2, Math.round(bw * hpPct)), barH);
+        }
+        /* Shield */
+        ctx.fillStyle = '#171222'; ctx.fillRect(bx, y2, bw, barH);
+        if (shPct > 0){
+          ctx.fillStyle = '#7ec0ff';
+          ctx.fillRect(bx, y2, Math.max(2, Math.round(bw * shPct)), barH);
+        }
+        /* Skill Energy */
+        ctx.fillStyle = '#171222'; ctx.fillRect(bx, y3, bw, barH);
+        if (enPct > 0){
+          ctx.fillStyle = enPct >= 0.99 ? '#fff4a8' : '#ffd166';
+          ctx.fillRect(bx, y3, Math.max(2, Math.round(bw * enPct)), barH);
+        }
+      } else {
+        txt('退场', bx + bw / 2, cy + Math.round(ch * 0.58), 9, '#8b80a0', 'center', false);
+      }
+    } else {
+      var capNow = (typeof fieldCap === 'function') ? fieldCap() : 5;
+      if (c >= capNow){
+        var uLv = c === 2 ? 2 : (c === 3 ? 4 : 6);
+        txt(uLv + '关解锁', cx + cw / 2, cy + Math.round(ch * 0.58), 8.5, '#685e82', 'center', false);
+      } else {
+        txt('空位', cx + cw / 2, cy + Math.round(ch * 0.58), 9, '#7a7094', 'center', false);
+      }
+    }
+
+    /* 消除飘字标签（+盾 / +技 / +攻） */
+    if (flOn && fl.tag){
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, flFade * 1.4);
+      var py = cy - 4 - Math.round((1 - flFade) * 14);
+      var tw = Math.max(28, fl.tag.length * 10 + 10);
+      rr(tx - tw / 2, py - 12, tw, 15, 7);
+      ctx.fillStyle = 'rgba(20,15,30,0.92)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = fl.color || '#ffd166'; ctx.stroke();
+      txt(fl.tag, tx, py - 1, 9, fl.color || '#ffd166', 'center', true);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+}
+
 function dashBox(x, y, w, h, r){
   ctx.save();
   if (ctx.setLineDash) ctx.setLineDash([4, 4]);
@@ -3674,19 +7065,32 @@ function dashBox(x, y, w, h, r){
 
 function drawBattleLog(x, bottomY, w, rows){
   rows = rows || 3;
+  if (rows === 1){
+    var pillH = 20;
+    var pillY = bottomY - pillH;
+    var pillW = Math.max(120, w - 76);   /* 给右侧倍率徽章留位 */
+    rr(x, pillY, pillW, pillH, 10);
+    ctx.fillStyle = 'rgba(14,10,22,.68)'; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.10)'; ctx.stroke();
+    var line1 = R.log[R.log.length - 1] || '消掉零食，把力气送进车间';
+    if (line1.length > 18) line1 = line1.slice(0, 17) + '…';
+    txt('战况', x + 7, pillY + 14, SZ.log, '#ffd98a', 'left', true);
+    txt('· ' + line1, x + 34, pillY + 14, SZ.log, '#d8d0e8', 'left');
+    return;
+  }
   var lineH = 12;
   var boxH = rows * lineH + 18;
   var boxY = bottomY - boxH;
   rr(x, boxY, w, boxH, 8);
-  ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.fill();
-  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.stroke();
-  txt('战况', x + 8, boxY + 12, SZ.log, C.muted, 'left', true);
+  ctx.fillStyle = 'rgba(14,10,22,.64)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.stroke();
+  txt('战况', x + 8, boxY + 12, SZ.log, '#ffd98a', 'left', true);
   var start = Math.max(0, R.log.length - rows);
   for (var i = 0; i < rows; i++){
     var line = R.log[start + i];
     if (!line && i === 0) line = '消掉零食，把力气送进车间';
     if (!line) continue;
-    txt('· ' + line, x + 8, boxY + 12 + (i + 1) * lineH, SZ.log, '#948caa', 'left');
+    txt('· ' + line, x + 8, boxY + 12 + (i + 1) * lineH, SZ.log, '#d5cde6', 'left');
   }
 }
 
@@ -3705,16 +7109,53 @@ function drawQueueRow(rightX, bottomY){
   }
 }
 
+/* 工厂仪表风格的资源条：金属边框 + 分段刻槽 + 大号数值 + 小图标 */
 function drawStrip(x, y, w, label, val, max, col){
-  var v = Math.round(val);
-  txt(label + ' ' + v + '/' + max, x, y - 3, SZ.log, C.muted, 'left');
-  rr(x, y, w, SZ.stripH, SZ.stripH / 2);
-  ctx.fillStyle = C.panel2; ctx.fill();
+  var v = Math.max(0, Math.round(val));
+  var h = SZ.stripH;
   var ratio = clamp(val / Math.max(1, max), 0, 1);
+
+  /* 外框（深槽） */
+  rr(x - 1, y - 1, w + 2, h + 2, (h + 2) / 2);
+  ctx.fillStyle = 'rgba(12,9,18,.88)'; ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(232,172,80,.4)';
+  ctx.stroke();
+
+  /* 底色 */
+  rr(x, y, w, h, h / 2);
+  ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fill();
+
+  /* 填充 */
   if (ratio > 0){
-    rr(x, y, Math.max(SZ.stripH, w * ratio), SZ.stripH, SZ.stripH / 2);
-    ctx.fillStyle = col; ctx.fill();
+    ctx.save();
+    rr(x, y, w, h, h / 2);
+    ctx.clip();
+    ctx.fillStyle = col;
+    ctx.fillRect(x, y, Math.max(h, w * ratio), h);
+    /* 顶部高光 */
+    ctx.fillStyle = 'rgba(255,255,255,.26)';
+    ctx.fillRect(x, y, Math.max(h, w * ratio), Math.max(1, Math.round(h * 0.35)));
+    ctx.restore();
   }
+
+  /* 刻槽：每 1/8 一道 */
+  ctx.strokeStyle = 'rgba(12,9,18,.55)';
+  ctx.lineWidth = 1;
+  for (var i = 1; i < 8; i++){
+    var gx = Math.round(x + w * i / 8);
+    ctx.beginPath();
+    ctx.moveTo(gx + 0.5, y + 1);
+    ctx.lineTo(gx + 0.5, y + h - 1);
+    ctx.stroke();
+  }
+
+  /* 数值 + 标签：放在条上方（半透明深底防背景穿帮） */
+  var fs = Math.max(9, Math.round(SZ.log));
+  txt(v + '/' + max, x + w - 1, y - 3, fs, 'rgba(238,232,248,.96)', 'right', true);
+  ctx.fillStyle = col;
+  ctx.fillRect(x + 1, y - fs - 2, 4, 4);
+  txt(label, x + 8, y - 3, fs, '#cfc6e2', 'left', true);
 }
 
 /* 步数用尽只是"不能再消"，不再有横幅、也不参与胜负（只在战况里记一行）。 */
@@ -3835,15 +7276,34 @@ function drawTutorialMoveHint(now){
   ctx.fill();
   ctx.restore();
 
-  /* 一条提示放在舞台中段的空白里（不压护甲/零件条，也不挡棋盘） */
-  var ty = L.giftY + Math.round(L.giftH * 0.32);   /* 放在敌我两排之间的空档里 */
-  rr(L.pad, ty - 17, W - L.pad * 2, 24, 12);
-  ctx.fillStyle = 'rgba(20,16,28,.85)'; ctx.fill();
-  txt('拖动这颗零食，和旁边那颗交换', W / 2, ty, Math.max(11, Math.round(W * 0.031)), C.ink, 'center', true);
+  /* 同时点亮这步交换对应列上方的仓鼠头像框，让玩家第一步就感受到"列对应仓鼠" */
+  if (L.colBarY !== undefined && L.colBarH){
+    var colsSeen = {};
+    for (var mi = 0; mi < 2; mi++){
+      var mc = mv[mi][1];
+      if (colsSeen[mc]) continue;
+      colsSeen[mc] = true;
+      var hcx = L.boardX + mc * L.cs + 2;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,217,138,' + pulse + ')';
+      ctx.lineWidth = 2;
+      rr(hcx - 1, L.colBarY - 1, L.cs - 2, L.colBarH - 1, 7);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  /* 合击手势或合击演出期间自动隐藏教学条，避免遮挡画面 */
+  if (!R.comboQte && !R.comboScene){
+    var ty = floorRect().top + 34;
+    rr(L.pad, ty - 17, W - L.pad * 2, 24, 12);
+    ctx.fillStyle = 'rgba(20,16,28,.85)'; ctx.fill();
+    txt('拖动零食完成三消，喂给上方对应仓鼠', W / 2, ty, Math.max(11, Math.round(W * 0.031)), C.ink, 'center', true);
+  }
 }
 
-/* 三消成功后：三种资源分三页讲，一页一条，点屏幕翻页；
-   每一页都会把棋盘上对应的零食点亮，告诉玩家"消这个 → 得那个"。 */
+/* 三消成功后：先讲"列位直连喂鼠"，再分三页讲三种零食，一页一条，点屏幕翻页；
+   每一页都会把对应区域（头像条/零食）点亮，让玩家一眼看懂规则。 */
 function wrapLines(text, maxChars){
   var out = [], s = String(text);
   while (s.length > maxChars){
@@ -3857,15 +7317,21 @@ function wrapLines(text, maxChars){
 }
 
 var TUT_RES = [
-  { type: 0, name: '能量', from: '花生', col: '#ffd98a',
-    desc: '消掉花生就把能量灌给仓鼠；攒满 60 点可放「爆产」，全场重击。',
-    hint: '棋盘上亮着的花生就是能量来源' },
-  { type: 1, name: '护甲', from: '饼干', col: '#9fc6ff',
-    desc: '消掉饼干变成全队护盾；敌人先打穿盾才会掉血，盾越厚越能拖。',
-    hint: '棋盘上亮着的饼干就是护甲来源' },
-  { type: 2, name: '零件', from: '瓜子', col: '#c7b6ff',
-    desc: '消掉瓜子变零件；攒够自动开炮台，也能把坦克/炮手的强化弹灌满。',
-    hint: '棋盘上亮着的瓜子就是零件来源' }
+  { type: 'col', name: '定向喂鼠', from: '列位直连', col: '#ffd166',
+    desc: '每列上方都有对应仓鼠头像！消掉哪一列的零食，就优先喂给正上方那只仓鼠。',
+    hint: '空位或退场列消除不浪费，会自动平均分给场上所有队友' },
+  { type: 0, name: '技能能量 (+技)', from: '花生', col: '#ffd98a',
+    desc: '消掉花生优先给该列仓鼠充能技能（+技），攒满立刻自动放技；也能攒大招「爆产」。',
+    hint: '棋盘上亮着的花生就是技能能量来源' },
+  { type: 1, name: '个人护盾 (+盾)', from: '饼干', col: '#9fc6ff',
+    desc: '消掉饼干优先给该列仓鼠套护盾（+盾），溢出的护盾会自动分给队友抗伤。',
+    hint: '棋盘上亮着的饼干就是护盾来源' },
+  { type: 2, name: '攻击加成 (+攻)', from: '瓜子', col: '#79c98a',
+    desc: '消掉瓜子让该列仓鼠 4.5 秒攻击 +25%（头像亮绿框「攻↑」），输出瞬间拉满。',
+    hint: '棋盘上亮着的绿瓜子就是增伤来源' },
+  { type: 'combo', name: '职业合击 (连消)', from: '2连消+手势', col: '#ffbe55',
+    desc: '单次移动触发 2 连消（掉落连锁）命中 ≥2 只仓鼠时，舞台慢动作亮起手势轨道，一笔划出即放合击！',
+    hint: '不同职业搭配触发不同合击（盾+射=盾墙狙击、刃+法=炎刃龙卷），4连消直接全队参战' }
 ];
 
 function tutResIndex(){ return clamp(R.tutRes | 0, 0, TUT_RES.length - 1); }
@@ -3875,70 +7341,172 @@ function drawTutorialResourcePage(now){
   var cur = TUT_RES[page];
   var fs = Math.max(10, Math.round(W * 0.028));
 
-  /* 棋盘压暗，只把这一类零食点亮 */
+  /* 棋盘压暗，只把本页重点（列通道 或 对应零食）点亮 */
   ctx.save();
-  ctx.fillStyle = 'rgba(12,9,18,.5)';
+  ctx.fillStyle = 'rgba(12,9,18,.54)';
   ctx.fillRect(L.boardX, L.boardY, L.boardW, L.boardW);
-  for (var r = 0; r < N; r++){
-    for (var c = 0; c < N; c++){
-      if (S.board[r][c] !== cur.type) continue;
-      var cx = L.boardX + c * L.cs, cy = L.boardY + r * L.cs;
-      var pulse = 0.45 + 0.35 * Math.sin(now / 240 + (r + c) * 0.6);
-      ctx.strokeStyle = 'rgba(255,255,255,.85)';
-      ctx.lineWidth = 2;
-      rr(cx + 3, cy + 3, L.cs - 6, L.cs - 6, 12);
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,' + (pulse * 0.18) + ')';
+
+  if (cur.type === 'col'){
+    /* 第 1 页：点亮整个 5 列仓鼠头像条 + 第 1 列光道与向上箭头，直观展示"列 → 仓鼠" */
+    var demoCol = 0;
+    for (var ui0 = 0; ui0 < (R.units || []).length; ui0++){
+      if (R.units[ui0] && R.units[ui0].alive){ demoCol = ui0; break; }
+    }
+    var laneX = L.boardX + demoCol * L.cs;
+    var pulse0 = 0.55 + 0.35 * Math.sin(now / 220);
+
+    /* 高亮示范列光带 */
+    ctx.fillStyle = 'rgba(255,209,102,' + (0.14 + 0.08 * pulse0) + ')';
+    rr(laneX + 2, L.boardY + 2, L.cs - 4, L.boardW - 4, 10);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,209,102,' + (0.65 + 0.3 * pulse0) + ')';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    rr(laneX + 2, L.boardY + 2, L.cs - 4, L.boardW - 4, 10);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    /* 向上流动的引导箭头（从棋盘指向头像条） */
+    var axc = laneX + L.cs * 0.5;
+    var flow = (now % 900) / 900;
+    for (var ai = 0; ai < 3; ai++){
+      var phase = (flow + ai / 3) % 1;
+      var ay0 = L.boardY + L.boardW - 18 - phase * (L.boardW - 36);
+      var aAlpha = Math.sin(phase * Math.PI);
+      ctx.save();
+      ctx.globalAlpha = 0.85 * aAlpha;
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.moveTo(axc, ay0 - 8);
+      ctx.lineTo(axc - 8, ay0 + 4);
+      ctx.lineTo(axc + 8, ay0 + 4);
+      ctx.closePath();
       ctx.fill();
+      ctx.restore();
+    }
+
+    /* 点亮上方 5 列头像条外框 */
+    if (L.colBarY !== undefined && L.colBarH){
+      ctx.strokeStyle = 'rgba(255,209,102,' + (0.7 + 0.28 * pulse0) + ')';
+      ctx.lineWidth = 2.4;
+      rr(L.boardX - 2, L.colBarY - 3, L.boardW + 4, L.colBarH + 3, 9);
+      ctx.stroke();
+    }
+  } else if (cur.type === 'combo'){
+    /* 第 5 页：点亮场上存活仓鼠头像并连起金色合击光弧 */
+    var pulseC = 0.55 + 0.45 * Math.sin(now / 210);
+    if (L.colBarY !== undefined && L.colBarH){
+      var aliveCols = [];
+      for (var ui1 = 0; ui1 < (R.units || []).length; ui1++){
+        if (R.units[ui1] && R.units[ui1].alive){
+          aliveCols.push(ui1);
+          var cx1 = L.boardX + ui1 * L.cs;
+          ctx.strokeStyle = 'rgba(255,190,85,' + (0.65 + 0.35 * pulseC) + ')';
+          ctx.lineWidth = 2.6;
+          rr(cx1 + 1, L.colBarY - 1, L.cs - 2, L.colBarH, 8);
+          ctx.stroke();
+        }
+      }
+      if (aliveCols.length >= 2){
+        var xA = L.boardX + aliveCols[0] * L.cs + L.cs * 0.5;
+        var xB = L.boardX + aliveCols[aliveCols.length - 1] * L.cs + L.cs * 0.5;
+        var yMid = L.colBarY - 6;
+        ctx.strokeStyle = 'rgba(255,214,102,' + (0.65 + 0.35 * pulseC) + ')';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(xA, yMid);
+        ctx.quadraticCurveTo((xA + xB) * 0.5, yMid - 18, xB, yMid);
+        ctx.stroke();
+      }
+    }
+  } else {
+    for (var r = 0; r < N; r++){
+      for (var c = 0; c < N; c++){
+        if (S.board[r][c] !== cur.type) continue;
+        var cx = L.boardX + c * L.cs, cy = L.boardY + r * L.cs;
+        var pulse = 0.45 + 0.35 * Math.sin(now / 240 + (r + c) * 0.6);
+        ctx.strokeStyle = cur.col || 'rgba(255,255,255,.85)';
+        ctx.lineWidth = 2.2;
+        rr(cx + 3, cy + 3, L.cs - 6, L.cs - 6, 12);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,' + (pulse * 0.16) + ')';
+        ctx.fill();
+      }
     }
   }
   ctx.restore();
 
-  /* 舞台上半部：一张大卡讲这一种资源 */
+  /* 舞台上半部：一张大卡讲本页规则 */
   var x = L.pad + 8, w = W - (L.pad + 8) * 2;
-  var y = L.giftY + 24, h = 118;
+  var y = L.giftY + 24, h = 122;
   rr(x - 4, y - 8, w + 8, h + 16, 12);
-  ctx.fillStyle = 'rgba(16,12,24,.9)'; ctx.fill();
-  ctx.lineWidth = 1.5; ctx.strokeStyle = cur.col; ctx.stroke();
+  ctx.fillStyle = 'rgba(16,12,24,.92)'; ctx.fill();
+  ctx.lineWidth = 1.6; ctx.strokeStyle = cur.col; ctx.stroke();
 
   /* 左侧色块 + 名字 */
   ctx.fillStyle = cur.col;
   rr(x + 8, y + 6, 6, 34, 3); ctx.fill();
-  txt(cur.from + ' → ' + cur.name, x + 22, y + 20, Math.round(W * 0.045), cur.col, 'left', true);
+  txt(cur.from + ' → ' + cur.name, x + 22, y + 20, Math.round(W * 0.041), cur.col, 'left', true);
   txt((page + 1) + ' / ' + TUT_RES.length, x + w - 12, y + 20, fs, C.muted, 'right');
 
   /* 说明按宽度折行 */
-  var lines = wrapLines(cur.desc, Math.floor((w - 24) / (fs * 1.02)));
+  var lines = wrapLines(cur.desc, Math.floor((w - 28) / (fs * 1.02)));
   for (var i = 0; i < lines.length && i < 4; i++){
     txt(lines[i], x + 14, y + 46 + i * (fs + 5), fs, C.ink, 'left');
   }
   txt('· ' + cur.hint, x + 14, y + 46 + Math.min(4, lines.length) * (fs + 5) + 4, fs, '#b9aecb', 'left');
 
   /* 底部按钮：翻页 / 开始 */
-  var btnH = Math.round(Math.min(50, H * 0.056));
-  var by = L.boardY + L.boardW + Math.round(H * 0.012);
+  var btnH = Math.round(Math.min(48, H * 0.056));
+  var by = L.boardY + L.boardW + Math.round(H * 0.014);
   if (by + btnH > H - 10) by = H - btnH - 10;
   rr(L.pad, by, W - L.pad * 2, btnH, btnH / 2);
   ctx.fillStyle = C.amber; ctx.fill();
   txt(page < TUT_RES.length - 1 ? '知道了，下一个 ▶' : '开打 ▶', W / 2, by + btnH * 0.62,
       Math.round(W * 0.043), '#241d2e', 'center', true);
-  txt('点屏幕任意处继续', W / 2, by - 8, 10, C.muted, 'center');
 }
 
 function drawIntroOverlay(){
   var now = performance.now();
   var fs = Math.max(11, Math.round(W * 0.031));
 
-  /* 其它关：开打前 5 秒倒计时，上方浮一行"本关特色" */
+  /* 其它关：开打前 5 秒倒计时 —— 本关特色做成**居中大卡**，倒计时结束就淡出消失 */
   if (R.intro){
     var left = Math.max(0, R.intro.dur - (now - R.intro.t0));
     var secs = Math.ceil(left / 1000);
-    var y = L.giftY + 28;
-    rr(L.pad, y, W - L.pad * 2, 26, 13);
-    ctx.fillStyle = 'rgba(20,16,28,.78)'; ctx.fill();
-    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(232,172,80,.45)'; ctx.stroke();
-    txt('本关特色 · ' + (CHAPTER.brief || ''), L.pad + 14, y + 17, fs, C.amber, 'left', true);
-    txt(String(secs), W - L.pad - 14, y + 17, fs + 2, C.ink, 'right', true);
+    var p2 = 1 - left / Math.max(1, R.intro.dur);        /* 0 → 1 */
+    /* 透明度：入场 300ms 淡入，退场最后 500ms 淡出 */
+    var alpha = 1;
+    if (p2 < 0.08) alpha = p2 / 0.08;
+    else if (left < 500) alpha = Math.max(0, left / 500);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    /* 倒计时期间轻压暗棋盘，明确提示倒计时结束后才可消除 */
+    if (L && L.boardW){
+      ctx.fillStyle = 'rgba(12,9,18,.42)';
+      rr(L.boardX - 4, L.boardY - 4, L.boardW + 8, L.boardW + 8, 14);
+      ctx.fill();
+    }
+    var bw2 = W - L.pad * 2 - 24, bh2 = 116;
+    var bx2 = L.pad + 12, by2 = L.giftY + Math.round(L.giftH * 0.32);
+    rr(bx2, by2, bw2, bh2, 16);
+    ctx.fillStyle = 'rgba(18,14,26,.92)'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(232,172,80,.75)'; ctx.stroke();
+    /* 标题 */
+    txt('本 关 特 色', bx2 + bw2 / 2, by2 + 30, Math.round(W * 0.042), C.amber, 'center', true);
+    /* 简述：最多两行 */
+    var brief2 = CHAPTER.brief || '';
+    var fs2 = Math.max(10, Math.round(W * 0.028));
+    if (brief2.length <= 12){
+      txt(brief2, bx2 + bw2 / 2, by2 + 62, fs2, C.ink, 'center');
+    } else {
+      txt(brief2.slice(0, 12), bx2 + bw2 / 2, by2 + 58, fs2, C.ink, 'center');
+      txt(brief2.slice(12, 26), bx2 + bw2 / 2, by2 + 58 + fs2 + 4, fs2, C.ink, 'center');
+    }
+    /* 倒计时：底部一颗大数字 */
+    txt(String(secs) + 's', bx2 + bw2 / 2, by2 + bh2 - 12, Math.round(W * 0.036),
+        secs <= 1 ? '#ff8a5c' : '#ffd98a', 'center', true);
+    ctx.restore();
   }
 
   /* 教学关：第一步指位置，第二步讲资源 */
@@ -3946,43 +7514,1431 @@ function drawIntroOverlay(){
   else if (R.tut && !R.tutUlt) drawTutorialResourcePage(now);
 }
 
+/* ---------- 消除星光指引：从消除格子出发，经列头像条飞向战场上的对应仓鼠 ---------- */
+var STAR_PALETTE = [
+  { main: '#ffd466', glow: 'rgba(255,212,102,', core: '#fffbe6' }, /* 0 花生：金 */
+  { main: '#ff7a66', glow: 'rgba(255,122,102,', core: '#ffece8' }, /* 1 饼干：红 */
+  { main: '#7fe295', glow: 'rgba(127,226,149,', core: '#ecfff0' }  /* 2 瓜子：绿 */
+];
+
+function spawnStarGuides(starCells){
+  if (!L || !L.cs || !starCells || !starCells.length) return;
+  if (!R.stars) R.stars = [];
+  var now = performance.now();
+  var alive = aliveUnits();
+  if (!alive.length) return;
+  var rrIdx = 0;
+  for (var i = 0; i < starCells.length; i++){
+    var sc = starCells[i];
+    var r0 = sc[0], c0 = sc[1], t = sc[2];
+    var directU = (R.units && R.units[c0] && R.units[c0].alive) ? R.units[c0] : null;
+    /* 有对应仓鼠→直飞该仓鼠；空位/退场列→轮流扇形飞向场上全部存活仓鼠，视觉上体现均分 */
+    var targets = directU ? [directU] : (starCells.length >= alive.length ? [alive[(rrIdx++) % alive.length]] : alive);
+    var sx = L.boardX + (c0 + 0.5) * L.cs;
+    var sy = L.boardY + (r0 + 0.5) * L.cs;
+    var colMidX = L.boardX + (c0 + 0.5) * L.cs;
+    var colMidY = (L.colBarY !== undefined) ? (L.colBarY + L.colBarH * 0.45) : (L.boardY - 22);
+    for (var ti = 0; ti < targets.length; ti++){
+      var u = targets[ti];
+      var side = (((i + ti) % 2) ? 1 : -1) * (10 + ((i + ti) % 3) * 7);
+      R.stars.push({
+        t0: now + i * 26 + ti * 32,
+        dur: 480 + ((i + ti) % 3) * 45,
+        sx: sx, sy: sy,
+        cx: colMidX + side, cy: colMidY,
+        unit: u,
+        fallbackX: unitX(u),
+        fallbackY: unitY(u) - 22,
+        type: t,
+        spin: ((i + ti) * 0.9)
+      });
+      if (R.stars.length > 36) R.stars.shift();
+    }
+  }
+}
+
+function drawFourPointStar(x, y, r, rot, fill){
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  var inner = r * 0.34;
+  for (var k = 0; k < 8; k++){
+    var ang = k * Math.PI / 4;
+    var rad = (k % 2 === 0) ? r : inner;
+    var px = Math.cos(ang) * rad, py = Math.sin(ang) * rad;
+    if (k === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function bezierPt(p0, p1, p2, t){
+  var u = 1 - t;
+  return u * u * p0 + 2 * u * t * p1 + t * t * p2;
+}
+
+function drawStarGuides(now){
+  var stars = R.stars;
+  var bursts = R.starBursts;
+  if ((!stars || !stars.length) && (!bursts || !bursts.length)) return;
+
+  if (stars && stars.length){
+    for (var i = stars.length - 1; i >= 0; i--){
+      var st = stars[i];
+      var age = now - st.t0;
+      if (age < 0) continue;
+      var u = st.unit;
+      var tx = (u && u.alive) ? unitX(u) : st.fallbackX;
+      var ty = (u && u.alive) ? (unitY(u) - 22) : st.fallbackY;
+      st.fallbackX = tx; st.fallbackY = ty;
+
+      var p = age / st.dur;
+      var pal = STAR_PALETTE[st.type] || STAR_PALETTE[0];
+      if (p >= 1){
+        /* 抵达仓鼠：绽放一圈小星光 */
+        if (!R.starBursts) R.starBursts = [];
+        R.starBursts.push({ x: tx, y: ty, t0: now, dur: 260, type: st.type });
+        if (R.starBursts.length > 18) R.starBursts.shift();
+        stars.splice(i, 1);
+        continue;
+      }
+
+      /* 缓出加速：起手轻快、落点精准 */
+      var te = p < 0.5 ? (2 * p * p) : (1 - Math.pow(-2 * p + 2, 2) / 2);
+      var hx = bezierPt(st.sx, st.cx, tx, te);
+      var hy = bezierPt(st.sy, st.cy, ty, te);
+
+      ctx.save();
+      /* 柔光拖尾丝带（6 节渐隐光粒 + 细连线） */
+      ctx.beginPath();
+      var started = false;
+      for (var k = 6; k >= 0; k--){
+        var tk = Math.max(0, te - k * 0.042);
+        var px = bezierPt(st.sx, st.cx, tx, tk);
+        var py = bezierPt(st.sy, st.cy, ty, tk);
+        if (!started){ ctx.moveTo(px, py); started = true; }
+        else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = pal.glow + '0.42)';
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      for (var j = 5; j >= 1; j--){
+        var tj = Math.max(0, te - j * 0.048);
+        var dx = bezierPt(st.sx, st.cx, tx, tj);
+        var dy = bezierPt(st.sy, st.cy, ty, tj);
+        var fade = (1 - j / 6) * 0.85;
+        ctx.fillStyle = pal.glow + fade.toFixed(2) + ')';
+        ctx.beginPath();
+        ctx.arc(dx, dy, Math.max(1.2, 3.4 - j * 0.42), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      /* 头部星光光晕 + 四角星本体 */
+      ctx.fillStyle = pal.glow + '0.32)';
+      ctx.beginPath();
+      ctx.arc(hx, hy, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawFourPointStar(hx, hy, 7.2, st.spin + p * 3.8, pal.main);
+      drawFourPointStar(hx, hy, 3.8, st.spin + p * 3.8 + 0.4, pal.core);
+      ctx.restore();
+    }
+  }
+
+  /* 抵达仓鼠时的星光绽放 */
+  if (bursts && bursts.length){
+    for (var b = bursts.length - 1; b >= 0; b--){
+      var bu = bursts[b];
+      var bAge = now - bu.t0;
+      if (bAge >= bu.dur){ bursts.splice(b, 1); continue; }
+      var bp = bAge / bu.dur;
+      var bFade = 1 - bp;
+      var bPal = STAR_PALETTE[bu.type] || STAR_PALETTE[0];
+      ctx.save();
+      ctx.strokeStyle = bPal.glow + (0.65 * bFade).toFixed(2) + ')';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(bu.x, bu.y, 6 + bp * 16, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (var s = 0; s < 5; s++){
+        var ang = s * (Math.PI * 2 / 5) + bp * 0.8;
+        var dist = 5 + bp * 18;
+        var sx2 = bu.x + Math.cos(ang) * dist;
+        var sy2 = bu.y + Math.sin(ang) * dist;
+        ctx.globalAlpha = bFade;
+        drawFourPointStar(sx2, sy2, 4.2 * (1 - bp * 0.4), ang, s % 2 ? bPal.core : bPal.main);
+      }
+      ctx.restore();
+    }
+  }
+}
+
+/* ---------- 棋盘 ↔ 战场状态映射层：残血红警列 / 满技金光列 / 拖动预览列 ---------- */
+function drawBoardLinkOverlay(now){
+  if (!L || !L.cs || !R.units) return;
+  var prevCol = activePreviewCol();
+  for (var c = 0; c < N; c++){
+    var u = R.units[c];
+    var alive = !!(u && u.alive);
+    var lx = L.boardX + c * L.cs + 1;
+    var ly = L.boardY + 1;
+    var lw = L.cs - 2;
+    var lh = L.boardW - 2;
+    var pulse = 0.5 + 0.5 * Math.sin(now / 190 + c * 0.9);
+
+    /* 拖动/选中预览列：柔和金白框 + 与头像条相连的微光 */
+    if (prevCol === c){
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,240,178,0.75)';
+      ctx.lineWidth = 2;
+      rr(lx, ly, lw, lh, 10);
+      ctx.stroke();
+      ctx.restore();
+      continue;
+    }
+    if (!alive) continue;
+
+    var hpPct = (u.hp || 0) / Math.max(1, u.hpMax || 1);
+    var enVal = u.skillEng || 0;
+
+    if (hpPct < 0.38){
+      /* 残血危急列：红色呼吸边框提示"快在这一列消饼干给盾救命" */
+      ctx.save();
+      ctx.strokeStyle = 'rgba(240,92,80,' + (0.35 + 0.42 * pulse).toFixed(2) + ')';
+      ctx.lineWidth = 2.2;
+      rr(lx, ly, lw, lh, 10);
+      ctx.stroke();
+      ctx.restore();
+    } else if (enVal >= 75){
+      /* 技能将满/已满列：金色微光提示 */
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,212,102,' + ((enVal >= 99.99 ? 0.48 : 0.24) + 0.25 * pulse).toFixed(2) + ')';
+      ctx.lineWidth = enVal >= 99.99 ? 2.0 : 1.4;
+      rr(lx, ly, lw, lh, 10);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  /* ---------- 1–6 关特色棋盘视觉提示（传送带 / 金饼干 / 聚光列） ---------- */
+  var gim = R.mod && R.mod.gimmick;
+  if (gim === 'conveyor'){
+    var ry = L.boardY + (N - 1) * L.cs;
+    var cMs = (R.mod && R.mod.conveyorMs) || 7000;
+    var cLeft = Math.max(0, cMs - (now - (R.conveyorT0 || now)));
+    var cPct = clamp(1 - cLeft / Math.max(1, cMs), 0, 1);
+    var flashOn = R.conveyorFlash && now < R.conveyorFlash;
+    ctx.save();
+    rr(L.boardX + 1, ry + 1, L.boardW - 2, L.cs - 2, 10);
+    ctx.fillStyle = flashOn ? 'rgba(255,212,102,0.22)' : 'rgba(255,180,68,0.08)';
+    ctx.fill();
+    ctx.strokeStyle = flashOn ? '#ffe88a' : 'rgba(255,196,92,0.78)';
+    ctx.lineWidth = flashOn ? 2.4 : 1.6;
+    ctx.stroke();
+    /* 滚动像素箭头 */
+    var shiftX = (now / 45) % 28;
+    ctx.fillStyle = 'rgba(255,224,130,0.68)';
+    for (var ax = L.boardX + 8 + shiftX; ax < L.boardX + L.boardW - 12; ax += 28){
+      txt('▸', ax, ry + L.cs - 5, 10, 'rgba(255,224,130,0.85)', 'center', true);
+    }
+    /* 底边进度条 */
+    ctx.fillStyle = 'rgba(255,212,102,0.85)';
+    ctx.fillRect(L.boardX + 6, ry + L.cs - 3, Math.max(2, Math.round((L.boardW - 12) * cPct)), 2.5);
+    ctx.restore();
+  } else if (gim === 'gold_cookie' && S.board){
+    var gPulse = 0.5 + 0.5 * Math.sin(now / 170);
+    ctx.save();
+    for (var gr = 0; gr < N; gr++){
+      for (var gc = 0; gc < N; gc++){
+        if (S.board[gr][gc] !== 1) continue;
+        var gx = L.boardX + gc * L.cs + 4;
+        var gy = L.boardY + gr * L.cs + 4;
+        var gs = L.cs - 8;
+        rr(gx, gy, gs, gs, 9);
+        ctx.strokeStyle = 'rgba(255,220,104,' + (0.55 + 0.35 * gPulse).toFixed(2) + ')';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        /* 像素闪光星点 */
+        ctx.fillStyle = '#fff5be';
+        ctx.fillRect(gx + gs - 9, gy + 4, 4, 4);
+        ctx.fillRect(gx + gs - 11, gy + 6, 8, 1.5);
+      }
+    }
+    ctx.restore();
+  } else if (gim === 'spotlight' && typeof R.spotCol === 'number'){
+    var spX = L.boardX + R.spotCol * L.cs + 2;
+    var spY = L.boardY + 2;
+    var spW = L.cs - 4;
+    var spH = L.boardW - 4;
+    var spPulse = 0.5 + 0.5 * Math.sin(now / 160);
+    ctx.save();
+    var spG = ctx.createLinearGradient(spX, spY, spX, spY + spH);
+    spG.addColorStop(0, 'rgba(125,224,255,0.22)');
+    spG.addColorStop(0.5, 'rgba(255,220,112,0.10)');
+    spG.addColorStop(1, 'rgba(125,224,255,0.20)');
+    rr(spX, spY, spW, spH, 10);
+    ctx.fillStyle = spG;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(125,224,255,' + (0.65 + 0.30 * spPulse).toFixed(2) + ')';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    /* 顶部 ×2 像素标签 */
+    var bW = 28, bH = 14, bX = spX + Math.round((spW - bW) / 2), bY = spY - 6;
+    rr(bX, bY, bW, bH, 4);
+    ctx.fillStyle = '#1b263b'; ctx.fill();
+    ctx.lineWidth = 1.2; ctx.strokeStyle = '#7de0ff'; ctx.stroke();
+    txt('×2', bX + bW / 2, bY + 10.5, 9, '#a8ecff', 'center', true);
+    ctx.restore();
+  }
+
+  /* ---------- 章节关底 Boss 招牌机制视觉（纸箱格 / 冰冻格 / 弱点打断） ---------- */
+  if (R.bossCells){
+    var bPulse = 0.55 + 0.45 * Math.sin(now / 150);
+    ctx.save();
+    for (var bk in R.bossCells){
+      var kind = R.bossCells[bk];
+      if (!kind) continue;
+      var parts = bk.split(',');
+      var br = parseInt(parts[0], 10), bc = parseInt(parts[1], 10);
+      if (isNaN(br) || isNaN(bc) || br < 0 || br >= N || bc < 0 || bc >= N) continue;
+      var bx = L.boardX + bc * L.cs + 3;
+      var by = L.boardY + br * L.cs + 3;
+      var bs = L.cs - 6;
+      if (kind === 'crate'){
+        rr(bx, by, bs, bs, 7);
+        ctx.fillStyle = 'rgba(180,126,64,0.42)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,204,112,' + (0.65 + 0.3 * bPulse).toFixed(2) + ')';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(110,68,28,0.78)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(bx + 6, by + 6); ctx.lineTo(bx + bs - 6, by + bs - 6);
+        ctx.moveTo(bx + bs - 6, by + 6); ctx.lineTo(bx + 6, by + bs - 6);
+        ctx.stroke();
+        rr(bx + bs - 20, by + 3, 17, 13, 4);
+        ctx.fillStyle = '#4a2c12'; ctx.fill();
+        txt('箱', bx + bs - 11.5, by + 12.5, 8.5, '#ffe299', 'center', true);
+      } else if (kind === 'ice'){
+        rr(bx, by, bs, bs, 7);
+        ctx.fillStyle = 'rgba(110,210,255,0.34)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(170,240,255,' + (0.65 + 0.35 * bPulse).toFixed(2) + ')';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(235,252,255,0.85)';
+        ctx.fillRect(bx + 5, by + 5, 6, 2); ctx.fillRect(bx + 5, by + 5, 2, 6);
+        rr(bx + bs - 20, by + 3, 17, 13, 4);
+        ctx.fillStyle = '#153a54'; ctx.fill();
+        txt('冰', bx + bs - 11.5, by + 12.5, 8.5, '#c6f4ff', 'center', true);
+      }
+    }
+    ctx.restore();
+  }
+
+  /* 第 9/12 关 Boss 弱点蓄力 / 晕眩头顶提示 */
+  for (var bi = 0; bi < (R.enemies || []).length; bi++){
+    var bf = R.enemies[bi];
+    if (!bf || !bf.alive || !bf.boss) continue;
+    var fx = stageXOf(bf, true), fy = stageYOf(bf, true) - 42;
+    if (bf.weakUntil && now < bf.weakUntil){
+      var wPct = clamp((bf.weakUntil - now) / 3500, 0, 1);
+      var wp = 0.55 + 0.45 * Math.sin(now / 110);
+      ctx.save();
+      rr(fx - 46, fy - 14, 92, 22, 6);
+      ctx.fillStyle = 'rgba(54,18,24,0.92)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,112,92,' + (0.65 + 0.35 * wp).toFixed(2) + ')';
+      ctx.lineWidth = 1.8; ctx.stroke();
+      txt('弱点·放技打断!', fx, fy - 1, 8.5, '#ffe082', 'center', true);
+      ctx.fillStyle = '#ff6b57';
+      ctx.fillRect(fx - 40, fy + 4, Math.max(2, Math.round(80 * wPct)), 2.5);
+      ctx.restore();
+    } else if (bf.stunUntil && now < bf.stunUntil){
+      ctx.save();
+      rr(fx - 26, fy - 10, 52, 16, 6);
+      ctx.fillStyle = 'rgba(42,32,74,0.92)'; ctx.fill();
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.4; ctx.stroke();
+      txt('晕眩中!', fx, fy + 1.5, 8.5, '#ffe699', 'center', true);
+      ctx.restore();
+    }
+  }
+}
+
+/* ---------- 职业羁绊合击演出（纯 art/fx/ 手绘像素帧动画多层编排 + 英雄残影 + 像素火星） ---------- */
+function drawComboScene(now){
+  var cs = R.comboScene;
+  if (!cs || !L) return;
+  var age = now - cs.t0;
+  if (age >= cs.dur){ R.comboScene = null; return; }
+  var p = age / cs.dur;
+  var fade = p > 0.76 ? Math.max(0, (1 - p) / 0.24) : 1;
+  var ux = L.pad, uy = L.giftY, uw = W - L.pad * 2, uh = L.giftH;
+  var cx = ux + uw * 0.56, cy = uy + uh * 0.56;
+  var us = cs.units || [];
+
+  /* 播放仓库 art/fx/ 手绘像素图集帧（支持旋转/镜像/缩放/叠加混合） */
+  var fx = function(id, px, py, frac, sc, rot, flipX, alpha, blend){
+    var m = fxMeta(id), img = fxAtlas(id);
+    if (!m || !img) return;
+    var f = clamp(frac, 0, 0.999);
+    var fi = Math.floor(f * m.frames);
+    var fw = m.frameSize[0], fh = m.frameSize[1];
+    var sx = (fi % m.cols) * fw, sy = Math.floor(fi / m.cols) * fh;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (blend) ctx.globalCompositeOperation = blend;
+    ctx.globalAlpha = (alpha !== undefined ? alpha : 1) * fade;
+    ctx.translate(Math.round(px), Math.round(py));
+    if (rot) ctx.rotate(rot);
+    if (flipX) ctx.scale(-1, 1);
+    ctx.drawImage(img, sx, sy, fw, fh, -m.pivot[0] * sc, -m.pivot[1] * sc, fw * sc, fh * sc);
+    ctx.restore();
+  };
+  /* 绘制像素仓鼠本体（可带冲刺残影） */
+  var spr = function(u, px, py, sz, alpha, flipX){
+    if (!u || typeof unitArtImg !== 'function') return;
+    var art = unitArtImg(unitArtKey(u), false, u, now);
+    if (!art || !art.complete || art.naturalWidth <= 0) return;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = alpha * fade;
+    ctx.translate(Math.round(px), Math.round(py));
+    if (flipX) ctx.scale(-1, 1);
+    ctx.drawImage(art, -sz / 2, -sz / 2, sz, sz);
+    ctx.restore();
+  };
+  /* 飞散像素火星粒子（2~3px 细腻碎星，衬托手绘特效） */
+  var sparks = function(mx, my, count, spread, col1, col2, seed){
+    ctx.save();
+    for (var i = 0; i < count; i++){
+      var a = (i / count) * Math.PI * 2 + seed * 1.7 + (i % 3) * 0.25;
+      var spd = 0.45 + ((i * 37) % 10) / 14;
+      var dist = spread * Math.pow(p, 0.72) * spd;
+      var sx = Math.round((mx + Math.cos(a) * dist) / 2) * 2;
+      var sy = Math.round((my + Math.sin(a) * dist * 0.72 - p * 16) / 2) * 2;
+      var sz = (i % 3 === 0) ? 4 : 2;
+      ctx.globalAlpha = Math.max(0, (1 - p * 0.85)) * fade;
+      ctx.fillStyle = (i % 2 === 0) ? col1 : col2;
+      ctx.fillRect(sx, sy, sz, sz);
+    }
+    ctx.restore();
+  };
+  /* 动漫风暗幕 + 细微水平速度线 */
+  var cutInBg = function(rgba, lineCol){
+    ctx.fillStyle = rgba;
+    ctx.fillRect(ux, uy, uw, uh);
+    if (lineCol){
+      ctx.save();
+      ctx.globalAlpha = 0.22 * fade;
+      ctx.fillStyle = lineCol;
+      for (var li = 0; li < 7; li++){
+        var ly = uy + 58 + li * 36 + ((li * 13) % 9);
+        var lw = 48 + ((li * 29) % 70);
+        var lx = ux + ((now * 0.55 + li * 83) % (uw + lw)) - lw;
+        ctx.fillRect(Math.round(lx), Math.round(ly), lw, 2);
+      }
+      ctx.restore();
+    }
+  };
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.beginPath();
+  rr(ux, uy, uw, uh, 12);
+  ctx.clip();
+
+  if (cs.kind === 'cross'){
+    /* 1. 近战+近战 · 十字裂空斩：双鼠对角冲锋残影 + 两道巨型手绘 cleave/slash 弧光交叉斩爆 */
+    cutInBg('rgba(16,10,24,' + (0.36 * fade).toFixed(2) + ')', '#ffd466');
+    var dash = clamp(p * 1.85, 0, 1);
+    var ease = 1 - Math.pow(1 - dash, 3);
+    var ax0 = ux + 32, ay0 = uy + 74, ax1 = ux + uw - 38, ay1 = uy + uh - 68;
+    var bx0 = ux + uw - 32, by0 = uy + 74, bx1 = ux + 38, by1 = uy + uh - 68;
+    var curAx = ax0 + (ax1 - ax0) * ease, curAy = ay0 + (ay1 - ay0) * ease;
+    var curBx = bx0 + (bx1 - bx0) * ease, curBy = by0 + (by1 - by0) * ease;
+    var mx = (ax0 + ax1) / 2, my = (ay0 + ay1) / 2;
+
+    /* 冲刺残影（每只 3 层递减透明度） */
+    for (var g = 3; g >= 1; g--){
+      var ge = Math.max(0, ease - g * 0.13);
+      spr(us[0], ax0 + (ax1 - ax0) * ge, ay0 + (ay1 - ay0) * ge, 50, 0.22 * (4 - g), false);
+      spr(us[1] || us[0], bx0 + (bx1 - bx0) * ge, by0 + (by1 - by0) * ge, 50, 0.22 * (4 - g), true);
+    }
+    /* 两道巨型手绘像素重斩弧光交叉成「×」（放慢播放速率让最亮刀光峰值完整停留在画面中） */
+    fx('cleave', mx, my + 24, clamp(p * 0.82, 0, 1), 1.85, 0.45, false, 1, 'lighter');
+    fx('cleave', mx, my + 24, clamp(p * 0.82, 0, 1), 1.85, -0.45, true, 1, 'lighter');
+    fx('slash', mx - 14, my + 16, clamp(p * 0.95, 0, 1), 1.65, 0.42, false, 1, 'lighter');
+    fx('slash', mx + 14, my + 16, clamp(p * 0.95, 0, 1), 1.65, -0.42, true, 1, 'lighter');
+    fx('crit', mx, my + 20, clamp((p - 0.08) * 1.05, 0, 1), 1.45, 0, false, 1, 'lighter');
+    fx('zap', mx, my + 18, clamp((p - 0.06) * 1.1, 0, 1), 1.25, 0, false, 0.9, 'lighter');
+    sparks(mx, my, 22, 105, '#ffe680', '#ff8a4c', 1);
+    spr(us[0], curAx, curAy, 54, 1, false);
+    spr(us[1] || us[0], curBx, curBy, 54, 1, true);
+
+  } else if (cs.kind === 'shield_snipe'){
+    /* 2. 盾+射 · 盾墙狙击：巨型手绘圣盾 + 蓄能法环 + 多重光矛/雷链穿透增幅轰击 */
+    cutInBg('rgba(10,16,32,' + (0.36 * fade).toFixed(2) + ')', '#7de0ff');
+    var wx = ux + uw * 0.42, wy = uy + uh * 0.56;
+    var bp = clamp((p - 0.10) / 0.42, 0, 1);
+    var be = 1 - Math.pow(1 - bp, 2);
+
+    fx('charge', ux + uw * 0.20, wy + 22, (p * 1.8) % 1, 1.1, 0, false, 0.9, 'lighter');
+    fx('shield', wx + 8, wy + 28, clamp(p * 1.1, 0, 1), 2.0, 0, false, 1, 'lighter');
+    spr(us[0], wx + 4, wy + 2, 52, 1, false);
+    spr(us[1] || us[0], ux + uw * 0.16, wy + 2, 50, 1, false);
+
+    if (bp > 0){
+      var lx0 = ux + uw * 0.24, lx1 = ux + uw - 18;
+      var curX = lx0 + (lx1 - lx0) * be;
+      fx('chain', wx + 10, wy + 24, clamp((p - 0.10) * 1.25, 0, 1), 1.25, 0, false, 0.95, 'lighter');
+      fx('lance', curX, wy, (p * 2.4) % 1, 1.55, 0, false, 1, 'lighter');
+      fx('lance', curX - 42, wy - 8, (p * 2.4 + 0.3) % 1, 1.15, 0, false, 0.85, 'lighter');
+      fx('lance', curX - 42, wy + 8, (p * 2.4 + 0.6) % 1, 1.15, 0, false, 0.85, 'lighter');
+      fx('crit', wx + 28, wy + 18, clamp((p - 0.14) * 1.4, 0, 1), 1.15, 0, false, 1, 'lighter');
+      if (bp > 0.55) fx('boom', lx1 - 24, wy + 14, clamp((bp - 0.55) / 0.45, 0, 1), 1.05, 0, false, 0.95, 'lighter');
+      sparks(wx + 28, wy, 14, 72, '#7de0ff', '#fff6b8', 2);
+    }
+
+  } else if (cs.kind === 'lava_slam'){
+    /* 3. 盾+法 · 熔岩震地：火球裹身坠击 + 巨型手绘 ground-slam 震地 + 三连火焰爆裂 */
+    cutInBg('rgba(28,10,8,' + (0.38 * fade).toFixed(2) + ')', '#ff8a4c');
+    var dropP = clamp(p / 0.28, 0, 1);
+    var impP = clamp((p - 0.24) / 0.76, 0, 1);
+    var lx = ux + uw * 0.58, ly0 = uy + 34, ly1 = uy + uh * 0.62;
+    var curY = ly0 + (ly1 - ly0) * (dropP * dropP);
+
+    spr(us[1] || us[0], ux + uw * 0.18, uy + uh * 0.60, 48, 0.95, false);
+    fx('charge', ux + uw * 0.18, uy + uh * 0.60 + 22, (p * 2) % 1, 1.0, 0, false, 0.85, 'lighter');
+    if (dropP < 1){
+      fx('fireball', lx, curY, (p * 3) % 1, 1.45, Math.PI / 2, false, 1, 'lighter');
+    }
+    spr(us[0], lx, curY, 54, 1, false);
+
+    if (impP > 0){
+      fx('slam', lx, ly1 + 36, impP, 1.45, 0, false, 1);
+      fx('boom', lx, ly1 + 6, clamp(impP * 1.25, 0, 1), 1.35, 0, false, 0.96, 'lighter');
+      fx('boom', lx - 56, ly1 + 14, clamp((impP - 0.08) * 1.3, 0, 1), 0.95, 0, false, 0.9, 'lighter');
+      fx('boom', lx + 56, ly1 + 14, clamp((impP - 0.12) * 1.3, 0, 1), 0.95, 0, false, 0.9, 'lighter');
+      fx('fireball', lx - 24 - impP * 75, ly1 - impP * 38, (p * 3) % 1, 0.85, -2.5, false, 0.9, 'lighter');
+      fx('fireball', lx + 24 + impP * 75, ly1 - impP * 38, (p * 3 + 0.4) % 1, 0.85, -0.6, false, 0.9, 'lighter');
+      sparks(lx, ly1, 22, 105, '#ff6a2b', '#ffe680', 3);
+    }
+
+  } else if (cs.kind === 'barrage_slash'){
+    /* 4. 刃+射 · 弹幕追击斩：7道手绘箭矢/光矛弹雨 + 三连错位手绘 slash/cleave 疾风瞬斩 */
+    cutInBg('rgba(10,18,28,' + (0.34 * fade).toFixed(2) + ')', '#6ef2d6');
+    var ox = ux + uw * 0.16, oy = uy + uh * 0.58;
+    spr(us[1] || us[0], ox, oy, 48, 1, false);
+    fx('haste', ox + 12, oy + 12, (p * 2.2) % 1, 1.0, 0, false, 0.85, 'lighter');
+
+    for (var bi = 0; bi < 6; bi++){
+      var angB = -0.32 + bi * 0.13;
+      var bp2 = clamp((p - bi * 0.04) / 0.48, 0, 1);
+      if (bp2 <= 0) continue;
+      var dB = 28 + bp2 * (uw * 0.68);
+      fx(bi % 2 === 0 ? 'arrow' : 'lance', ox + Math.cos(angB) * dB, oy + Math.sin(angB) * dB, (p * 3) % 1, bi % 2 === 0 ? 1.15 : 0.82, angB, false, 0.95, 'lighter');
+    }
+
+    var hits = [
+      [ux + uw * 0.54, uy + uh * 0.42, 0.08, false, 0.2],
+      [ux + uw * 0.74, uy + uh * 0.58, 0.22, true, -0.25],
+      [ux + uw * 0.64, uy + uh * 0.70, 0.36, false, 0.15]
+    ];
+    var bxCur = hits[0][0], byCur = hits[0][1];
+    for (var hi = 0; hi < hits.length; hi++){
+      var hp = clamp((p - hits[hi][2]) / 0.46, 0, 1);
+      if (hp <= 0) continue;
+      bxCur = hits[hi][0]; byCur = hits[hi][1];
+      fx('slash', bxCur, byCur + 14, hp, 1.35, hits[hi][4], hits[hi][3], 1, 'lighter');
+      fx('crit', bxCur, byCur + 10, clamp(hp * 1.2, 0, 1), 0.95, 0, false, 0.92, 'lighter');
+      spr(us[0], bxCur - (hits[hi][3] ? -24 : 24), byCur, 46, 0.32, hits[hi][3]);
+    }
+    spr(us[0], bxCur, byCur, 52, 1, false);
+    sparks(ux + uw * 0.66, uy + uh * 0.56, 16, 86, '#6ef2d6', '#ffffff', 4);
+
+  } else if (cs.kind === 'flame_vortex'){
+    /* 5. 刃+法 · 炎刃龙卷：巨型 haste 飓风 + 4 颗环绕 fireball + cleave 烈焰斩波横扫 */
+    cutInBg('rgba(28,10,12,' + (0.36 * fade).toFixed(2) + ')', '#ff7043');
+    var swP = clamp(p / 0.76, 0, 1);
+    var vx = ux + uw * (0.24 + swP * 0.62), vy = uy + uh * 0.56;
+    spr(us[1] || us[0], ux + uw * 0.16, uy + uh * 0.62, 48, 0.95, false);
+    fx('charge', ux + uw * 0.16, uy + uh * 0.62 + 22, (p * 2) % 1, 0.95, 0, false, 0.85, 'lighter');
+
+    fx('haste', vx, vy + 24, (p * 2.8) % 1, 1.95, 0, false, 0.95, 'lighter');
+    fx('cleave', vx, vy + 22, (p * 2.0) % 1, 1.35, 0, (Math.floor(now / 90) % 2) === 1, 0.92, 'lighter');
+    for (var fi2 = 0; fi2 < 4; fi2++){
+      var fa = p * 9 + fi2 * (Math.PI / 2);
+      var fx2 = vx + Math.cos(fa) * 44, fy2 = vy + Math.sin(fa) * 28;
+      fx('fireball', fx2, fy2, (p * 3 + fi2 * 0.25) % 1, 0.95, fa + Math.PI / 2, false, 0.95, 'lighter');
+    }
+    if (p > 0.35) fx('boom', vx, vy + 10, clamp((p - 0.35) / 0.55, 0, 1), 1.1, 0, false, 0.85, 'lighter');
+    spr(us[0], vx, vy + Math.sin(now / 35) * 6, 54, 1, (Math.floor(now / 65) % 2) === 1);
+    sparks(vx, vy, 20, 88, '#ff7043', '#ffd466', 5);
+
+  } else if (cs.kind === 'star_barrage'){
+    /* 6. 射+法 · 星火陨弹：天空巨型 charge+frost 星门 + 5 枚冰火陨弹轰击 boom/zap */
+    cutInBg('rgba(18,10,34,' + (0.38 * fade).toFixed(2) + ')', '#c48aff');
+    var rx = ux + uw * 0.58, ry = uy + 72;
+    fx('charge', rx, ry + 26, (p * 2.0) % 1, 1.85, 0, false, 0.95, 'lighter');
+    fx('frost', rx, ry + 34, clamp(p * 1.1, 0, 1), 1.35, 0, false, 0.85, 'lighter');
+
+    for (var sm = 0; sm < 5; sm++){
+      var mp2 = clamp((p - 0.06 - sm * 0.07) / 0.46, 0, 1);
+      if (mp2 <= 0) continue;
+      var sx3 = rx - 76 + sm * 38, sy3 = ry;
+      var ex3 = sx3 + 28, ey3 = uy + uh * (0.54 + (sm % 2) * 0.18);
+      var mx3 = sx3 + (ex3 - sx3) * mp2, my3 = sy3 + (ey3 - sy3) * mp2;
+      var angM = Math.atan2(ey3 - sy3, ex3 - sx3);
+      fx(sm % 2 === 0 ? 'lance' : 'fireball', mx3, my3, (p * 3) % 1, 1.05, angM, false, 1, 'lighter');
+      if (mp2 > 0.72){
+        var bp3 = (mp2 - 0.72) / 0.28;
+        fx(sm % 2 === 0 ? 'zap' : 'boom', ex3, ey3 + 12, bp3, 0.95, 0, false, 0.95, 'lighter');
+      }
+    }
+    spr(us[0], ux + uw * 0.16, uy + uh * 0.64, 46, 0.96, false);
+    spr(us[1] || us[0], ux + uw * 0.28, uy + uh * 0.58, 46, 0.96, false);
+    sparks(rx, uy + uh * 0.56, 18, 96, '#c48aff', '#ffe680', 6);
+
+  } else if (cs.kind === 'holy_burst'){
+    /* 7. 任意+奶 · 圣光加护：巨型 blessing 圣光柱 + heal/shield 圣佑 + frost/crit 净化冲击 */
+    cutInBg('rgba(10,24,22,' + (0.34 * fade).toFixed(2) + ')', '#74f2a8');
+    var hx = ux + uw * 0.36, hy = uy + uh * 0.58;
+    fx('blessing', hx, hy + 42, clamp(p * 1.15, 0, 1), 2.15, 0, false, 1, 'lighter');
+    fx('heal', ux + uw * 0.18, hy + 28, clamp(p * 1.2, 0, 1), 1.55, 0, false, 0.95, 'lighter');
+    fx('shield', hx, hy + 24, clamp(p * 1.1, 0, 1), 1.5, 0, false, 0.85, 'lighter');
+
+    var waveP = clamp((p - 0.14) / 0.62, 0, 1);
+    if (waveP > 0){
+      var wx2 = hx + 30 + waveP * (uw * 0.44);
+      fx('frost', wx2, hy + 30, waveP, 1.35, 0, false, 0.9, 'lighter');
+      fx('crit', wx2 + 12, hy + 16, waveP, 1.15, 0, false, 0.95, 'lighter');
+    }
+    spr(us[0], ux + uw * 0.18, hy + 4, 48, 1, false);
+    spr(us[1] || us[0], hx + 4, hy, 52, 1, false);
+    sparks(hx + 24, hy, 20, 92, '#74f2a8', '#fffbe8', 7);
+
+  } else if (cs.kind === 'tri_holy' || cs.kind === 'tri'){
+    /* 8. 3只铁三角 · 圣盾三角阵：三鼠环绕 + shield/blessing/charge 复合圣阵 + chain 雷链汇聚 crit 爆裂 */
+    cutInBg('rgba(14,14,28,' + (0.36 * fade).toFixed(2) + ')', '#ffd466');
+    var rot = p * 1.25;
+    var rad = Math.min(uw, uh) * (0.20 + 0.11 * Math.min(1, p * 2.2));
+    var tFx = ['shield', 'zap', 'blessing'];
+    fx('charge', cx, cy + 28, (p * 1.8) % 1, 1.85, 0, false, 0.9, 'lighter');
+    fx('frost', cx, cy + 34, clamp(p * 1.1, 0, 1), 1.25, 0, false, 0.78, 'lighter');
+    for (var k = 0; k < 3; k++){
+      var ang = rot + k * (Math.PI * 2 / 3) - Math.PI / 2;
+      var pxk = cx + Math.cos(ang) * rad, pyk = cy + Math.sin(ang) * rad * 0.68;
+      fx('chain', pxk, pyk + 12, clamp(p * 1.2, 0, 1), 0.68, Math.atan2(cy - pyk, cx - pxk), false, 0.88, 'lighter');
+      fx(tFx[k], pxk, pyk + 18, p, 1.05, 0, false, 0.95, 'lighter');
+      if (us[k]) spr(us[k], pxk, pyk, 42, 1, false);
+    }
+    fx('crit', cx, cy + 20, clamp((p - 0.12) * 1.2, 0, 1), 1.35, 0, false, 1, 'lighter');
+    sparks(cx, cy, 20, 96, '#ffd466', '#6be69e', 8);
+
+  } else if (cs.kind === 'meteor'){
+    /* 9. 3~4只纯输出 · 乱舞火雨阵：4颗巨型斜掠 fireball 流星 + 尾焰 + 四连 boom/slam 轰炸 */
+    cutInBg('rgba(24,10,10,' + (0.36 * fade).toFixed(2) + ')', '#ff9d42');
+    for (var m = 0; m < 4; m++){
+      var mp = clamp((p - m * 0.08) / 0.56, 0, 1);
+      if (mp <= 0) continue;
+      var sx = ux + uw * (0.20 + m * 0.17), sy = uy + 24;
+      var tx2 = sx + 86, ty2 = uy + uh * (0.52 + (m % 2) * 0.18);
+      var mx2 = sx + (tx2 - sx) * mp, my2 = sy + (ty2 - sy) * mp;
+      var angF = Math.atan2(ty2 - sy, tx2 - sx);
+      /* 两段错位火球叠加出厚重拖尾 */
+      fx('fireball', mx2 - Math.cos(angF) * 28, my2 - Math.sin(angF) * 28, (p * 3 + m * 0.2) % 1, 0.95, angF, false, 0.65, 'lighter');
+      fx('fireball', mx2, my2, (p * 3 + m * 0.2) % 1, 1.35, angF, false, 1, 'lighter');
+      if (mp > 0.65){
+        var bp4 = (mp - 0.65) / 0.35;
+        fx('boom', tx2, ty2 + 12, bp4, 1.2, 0, false, 0.98, 'lighter');
+        if (m % 2 === 0) fx('slam', tx2, ty2 + 24, bp4, 0.82, 0, false, 0.85);
+      }
+    }
+    sparks(cx, cy + 12, 22, 110, '#ff7b3b', '#ffe680', 9);
+
+  } else if (cs.kind === 'allout'){
+    /* 10. 5只满编 · 全军总攻：五鼠冲锋残影 + haste 疾风 + 全套职业手绘特效齐射轰炸 */
+    cutInBg('rgba(18,12,28,' + (0.36 * fade).toFixed(2) + ')', '#ffd466');
+    var chP = clamp(p / 0.68, 0, 1);
+    var chE = 1 - Math.pow(1 - chP, 3);
+    var fxSet = ['shield', 'cleave', 'lance', 'fireball', 'blessing'];
+    for (var ai = 0; ai < 5; ai++){
+      var au = us[ai] || us[0];
+      var ay = uy + uh * (0.30 + ai * 0.125);
+      var axStart = ux + 26 + (ai % 2) * 18;
+      var axCur = axStart + (uw * 0.56) * chE;
+      fx('haste', axCur - 22, ay + 10, (p * 2.6 + ai * 0.15) % 1, 1.05, 0, false, 0.88, 'lighter');
+      spr(au, axCur - 18, ay, 42, 0.28, false);
+      spr(au, axCur, ay, 44, 1, false);
+      fx(fxSet[ai], axCur + 34, ay + 12, (p * 1.8 + ai * 0.12) % 1, 1.05, 0, false, 0.95, 'lighter');
+    }
+    if (p > 0.28){
+      var ep = clamp((p - 0.28) / 0.65, 0, 1);
+      fx('boom', ux + uw * 0.78, cy + 8, ep, 1.35, 0, false, 0.95, 'lighter');
+      fx('crit', ux + uw * 0.74, cy + 12, ep, 1.25, 0, false, 0.95, 'lighter');
+    }
+    sparks(ux + uw * 0.74, cy, 22, 100, '#ffd466', '#ff8a4c', 10);
+
+  } else if (cs.kind === 'star5'){
+    /* 11. 五职齐聚 · 五色五芒星·终极奥义：多层神圣魔法阵 + 五道雷链星环 + 五鼠环绕 + 超新星大爆裂 */
+    cutInBg('rgba(16,10,30,' + (0.42 * fade).toFixed(2) + ')', '#ffe680');
+    var rot5 = p * 1.05;
+    var rad5 = Math.min(uw, uh) * (0.20 + 0.16 * Math.min(1, p * 2.0));
+    var fx5 = ['shield', 'cleave', 'lance', 'fireball', 'blessing'];
+
+    /* 中心巨型复合手绘魔法曼陀罗 */
+    fx('charge', cx, cy + 36, (p * 1.8) % 1, 2.25, 0, false, 0.95, 'lighter');
+    fx('frost', cx, cy + 44, clamp(p * 1.15, 0, 1), 1.65, rot5 * 0.4, false, 0.9, 'lighter');
+    fx('blessing', cx, cy + 46, clamp(p * 1.1, 0, 1), 1.9, 0, false, 0.85, 'lighter');
+
+    for (var s = 0; s < 5; s++){
+      var a5 = rot5 + s * (Math.PI * 2 / 5) - Math.PI / 2;
+      var vx5 = cx + Math.cos(a5) * rad5, vy5 = cy + Math.sin(a5) * rad5 * 0.74;
+      fx('chain', vx5, vy5 + 10, clamp(p * 1.25, 0, 1), 0.72, Math.atan2(cy - vy5, cx - vx5), false, 0.88, 'lighter');
+      fx(fx5[s], vx5, vy5 + 16, (p * 1.5 + s * 0.12) % 1, 0.92, 0, false, 0.92, 'lighter');
+      if (us[s]) spr(us[s], vx5, vy5, 42, 1, false);
+    }
+    fx('zap', cx, cy + 20, clamp(p * 1.25, 0, 1), 1.45, 0, false, 1, 'lighter');
+    fx('crit', cx, cy + 22, clamp((p - 0.12) * 1.25, 0, 1), 1.55, 0, false, 1, 'lighter');
+    if (p > 0.30) fx('boom', cx, cy + 16, clamp((p - 0.30) / 0.62, 0, 1), 1.4, 0, false, 0.95, 'lighter');
+    sparks(cx, cy, 28, 120, '#ffe680', '#c48aff', 11);
+  }
+  /* 舞台底部参战仓鼠头像切入条，一眼看清本次合击由哪几只仓鼠联合释放 */
+  drawComboCastStrip(us, ux, uy, uw, uh, (COMBO_GESTURES[cs.kind] && COMBO_GESTURES[cs.kind].col) || '#ffe066', fade, now, '×');
+  ctx.restore();
+}
+
+/* ---------- 参战仓鼠头像切入条（合击 QTE 与合击演出共用，直观标出本次由哪些仓鼠联合出招） ---------- */
+function drawComboCastStrip(units, ux, uy, uw, uh, col, alpha, now, sep){
+  if (!units || !units.length) return;
+  var clsLabel = { tank: '盾', blade: '刃', shot: '射', hex: '法', care: '奶' };
+  var clsCol   = { tank: '#ffd466', blade: '#ff8a66', shot: '#7de0ff', hex: '#c48aff', care: '#74f2a8' };
+  var cnt = Math.min(5, units.length);
+  var compact = cnt >= 4;
+  var pillW = compact ? 54 : (cnt === 3 ? 86 : 108);
+  var pillH = 26;
+  var gap = compact ? 10 : 14;
+  var totalW = cnt * pillW + (cnt - 1) * gap;
+  var bx = ux + Math.round((uw - totalW) / 2);
+  var by = uy + uh - pillH - 12; /* 紧贴舞台底部边缘，不遮挡中场 */
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  /* 柔和底托条 */
+  rr(bx - 8, by - 4, totalW + 16, pillH + 8, 12);
+  ctx.fillStyle = 'rgba(16,12,28,0.84)';
+  ctx.fill();
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = col || '#ffe066';
+  ctx.stroke();
+
+  for (var i = 0; i < cnt; i++){
+    var u = units[i];
+    if (!u) continue;
+    var px = bx + i * (pillW + gap);
+    var cKey = comboClsOf(u);
+    var cTag = clsLabel[cKey] || '战';
+    var cClr = clsCol[cKey] || '#ffd466';
+
+    rr(px, by, pillW, pillH, 8);
+    ctx.fillStyle = 'rgba(42,32,62,0.92)';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = cClr;
+    ctx.stroke();
+
+    /* 像素头像 */
+    var art = (typeof unitArtImg === 'function') ? unitArtImg(unitArtKey(u), false, u, now) : null;
+    if (art && art.complete && art.naturalWidth > 0){
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(art, px + 3, by + 2, 22, 22);
+      ctx.restore();
+    }
+    if (compact){
+      /* 4~5 只时紧凑显示：头像 + 职业角标 */
+      rr(px + 28, by + 6, 20, 14, 5);
+      ctx.fillStyle = cClr; ctx.fill();
+      txt(cTag, px + 38, by + 16, 8.5, '#1e1628', 'center', true);
+    } else {
+      /* 2~3 只时显示：头像 + 仓鼠名 + 职业角标 */
+      var nm = (u.name || '仓鼠').slice(0, 3);
+      txt(nm, px + 28, by + 16, 9, '#fff6df', 'left', true);
+      rr(px + pillW - 19, by + 6, 15, 14, 5);
+      ctx.fillStyle = cClr; ctx.fill();
+      txt(cTag, px + pillW - 11.5, by + 16, 8, '#1e1628', 'center', true);
+    }
+
+    /* 头像之间的连接符（+ 或 ×） */
+    if (i < cnt - 1){
+      txt(sep || '+', px + pillW + gap / 2, by + 17, 11, col || '#ffe066', 'center', true);
+    }
+  }
+  ctx.restore();
+}
+
+/* ---------- 限时合击手势轨道指引（玩家划出相同轨道触发合击，超时消失） ---------- */
+function drawComboQte(now){
+  var q = R.comboQte;
+  if (!q || !L) return;
+  if (S.phase !== 'play' || !aliveEnemies().length || aliveUnits().length < 2){
+    R.comboQte = null;
+    return;
+  }
+  var ux = L.pad, uy = L.giftY, uw = W - L.pad * 2, uh = L.giftH;
+  var leftMs = q.t0 + q.dur - now;
+  if (leftMs <= 0){
+    R.comboQte = null;
+    floatText('合击超时', ux + uw * 0.5, uy + uh * 0.48, '#cfc2b4', false);
+    return;
+  }
+  var frac = clamp(leftMs / q.dur, 0, 1);
+  var pts = [];
+  for (var i = 0; i < q.pts.length; i++) pts.push(comboQteScreenPt(q.pts[i]));
+
+  ctx.save();
+  ctx.beginPath();
+  rr(ux, uy, uw, uh, 12);
+  ctx.clip();
+
+  /* 半透明暗底 + 脉冲外框，突出手势轨道 */
+  ctx.fillStyle = 'rgba(10, 8, 22, 0.44)';
+  ctx.fillRect(ux, uy, uw, uh);
+  var urgent = leftMs < 900;
+  var pulse = 0.5 + 0.5 * Math.sin(now / (urgent ? 85 : 160));
+  ctx.strokeStyle = urgent ? ('rgba(255,96,96,' + (0.65 + 0.35 * pulse).toFixed(2) + ')') : q.col;
+  ctx.lineWidth = 2.6;
+  rr(ux + 1.5, uy + 1.5, uw - 3, uh - 3, 11);
+  ctx.stroke();
+
+  /* 舞台上参与合击的仓鼠脚底聚光环，一眼看见台上谁在待命 */
+  var qUs = q.castUnits || [];
+  for (var qi = 0; qi < qUs.length; qi++){
+    var qu = qUs[qi];
+    if (!qu || !qu.alive) continue;
+    var qx = stageXOf(qu, false), qy = stageYOf(qu, false) + 14;
+    ctx.save();
+    ctx.strokeStyle = q.col;
+    ctx.lineWidth = 2.2;
+    ctx.globalAlpha = 0.55 + 0.40 * pulse;
+    ctx.beginPath();
+    ctx.ellipse(qx, qy, 18 + 3 * pulse, 7 + 1.5 * pulse, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* 底部参战仓鼠头像条 */
+  drawComboCastStrip(qUs, ux, uy, uw, uh, q.col, 0.96, now, '+');
+
+  /* 顶部合击提示条 + 倒计时进度条 */
+  var barX = ux + 10, barY = uy + 8, barW = uw - 20, barH = 38;
+  rr(barX, barY, barW, barH, 9);
+  ctx.fillStyle = 'rgba(18,14,32,0.88)';
+  ctx.fill();
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = urgent ? '#ff6b6b' : q.col;
+  ctx.stroke();
+
+  txt(q.title + ' · ' + q.hint, barX + 10, barY + 15.5, 10.5, '#fff6df', 'left', true);
+  txt((leftMs / 1000).toFixed(1) + 's', barX + barW - 10, barY + 15.5, 10.5, urgent ? '#ff7b7b' : q.col, 'right', true);
+
+  /* 倒计时条 */
+  var tX = barX + 10, tY = barY + 24, tW = barW - 20, tH = 6;
+  rr(tX, tY, tW, tH, 3);
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  ctx.fill();
+  if (frac > 0.01){
+    rr(tX, tY, Math.max(6, tW * frac), tH, 3);
+    ctx.fillStyle = urgent ? '#ff6464' : q.col;
+    ctx.fill();
+  }
+
+  /* 虚线引导轨道 */
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.setLineDash([7, 7]);
+  ctx.lineDashOffset = -(now * 0.045);
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  for (var p0 = 0; p0 < pts.length; p0++){
+    if (p0 === 0) ctx.moveTo(pts[p0][0], pts[p0][1]);
+    else ctx.lineTo(pts[p0][0], pts[p0][1]);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  /* 已划通的实线高亮段 */
+  if (q.step >= 2){
+    ctx.strokeStyle = q.col;
+    ctx.lineWidth = 6.5;
+    ctx.beginPath();
+    for (var p1 = 0; p1 < Math.min(q.step, pts.length); p1++){
+      if (p1 === 0) ctx.moveTo(pts[p1][0], pts[p1][1]);
+      else ctx.lineTo(pts[p1][0], pts[p1][1]);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  /* 沿整条轨道循环滑动的引导光点，直观展示滑动方向 */
+  if (pts.length >= 2){
+    var segs = pts.length - 1;
+    var cyc = ((now - q.t0) % 1200) / 1200;
+    var fIdx = cyc * segs;
+    var sIdx = Math.min(segs - 1, Math.floor(fIdx));
+    var sFrac = fIdx - sIdx;
+    var gx = pts[sIdx][0] + (pts[sIdx + 1][0] - pts[sIdx][0]) * sFrac;
+    var gy = pts[sIdx][1] + (pts[sIdx + 1][1] - pts[sIdx][1]) * sFrac;
+    ctx.save();
+    ctx.fillStyle = q.col;
+    ctx.globalAlpha = 0.35;
+    ctx.beginPath(); ctx.arc(gx, gy, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.95;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(gx, gy, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  /* 各个路径节点（倒序绘制，确保起点 1 始终盖在闭合终点之上；已点亮=金白实心，下一目标=脉动光圈） */
+  for (var ni = pts.length - 1; ni >= 0; ni--){
+    var nx = pts[ni][0], ny = pts[ni][1];
+    var doneN = ni < q.step;
+    var isNext = ni === q.step;
+    /* 若起点已完成且闭合终点尚未到达，不重复绘制已完成的起点压住终点 */
+    if (doneN && ni === 0 && pts.length > 2 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1]) continue;
+    ctx.save();
+    if (isNext){
+      ctx.strokeStyle = q.col;
+      ctx.lineWidth = 2.4;
+      ctx.globalAlpha = 0.55 + 0.45 * pulse;
+      ctx.beginPath(); ctx.arc(nx, ny, 14 + 4 * pulse, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = doneN ? q.col : (isNext ? '#fffbe8' : 'rgba(24,20,38,0.86)');
+    ctx.beginPath(); ctx.arc(nx, ny, doneN ? 8 : (isNext ? 10 : 8), 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = doneN ? '#ffffff' : q.col;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    if (!doneN){
+      txt(String(ni + 1), nx, ny + 3.5, 9, isNext ? '#241a10' : '#fff6df', 'center', true);
+    }
+    ctx.restore();
+  }
+
+  /* 玩家实时手指划出的发光轨迹 */
+  if (q.trail && q.trail.length >= 2){
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = q.col;
+    ctx.lineWidth = 9;
+    ctx.globalAlpha = 0.72;
+    ctx.beginPath();
+    ctx.moveTo(q.trail[0][0], q.trail[0][1]);
+    for (var ti = 1; ti < q.trail.length; ti++) ctx.lineTo(q.trail[ti][0], q.trail[ti][1]);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3.5;
+    ctx.globalAlpha = 0.96;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+/* ---------- 章节/关卡氛围光效 + 常驻关卡特色徽章 + 局内突发事件 HUD ---------- */
+function drawBattleEventHud(now){
+  if (!L) return;
+  var sx = L.pad, sy = L.giftY, sw = W - L.pad * 2, sh = L.giftH;
+  var gim = R.mod && R.mod.gimmick;
+
+  /* 关卡/章节氛围微染色：低温冷库 / 总部流水线 / 鼠海狂潮 / 断电夜班 */
+  if (R.mod && (R.mod.cold || R.mod.hq || gim === 'swarm' || gim === 'blackout')){
+    ctx.save();
+    rr(sx, sy, sw, sh, 12);
+    ctx.clip();
+    if (R.mod.cold){
+      var cg = ctx.createLinearGradient(sx, sy, sx, sy + sh);
+      cg.addColorStop(0, 'rgba(110,196,255,0.13)');
+      cg.addColorStop(0.45, 'rgba(110,196,255,0.03)');
+      cg.addColorStop(1, 'rgba(130,214,255,0.11)');
+      ctx.fillStyle = cg;
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.strokeStyle = 'rgba(138,220,255,0.42)';
+      ctx.lineWidth = 2;
+      rr(sx + 1, sy + 1, sw - 2, sh - 2, 12);
+      ctx.stroke();
+    } else if (R.mod.hq){
+      var hg = ctx.createLinearGradient(sx, sy, sx, sy + sh);
+      hg.addColorStop(0, 'rgba(255,186,88,0.11)');
+      hg.addColorStop(0.5, 'rgba(255,140,70,0.02)');
+      hg.addColorStop(1, 'rgba(255,176,82,0.10)');
+      ctx.fillStyle = hg;
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.strokeStyle = 'rgba(255,196,102,0.36)';
+      ctx.lineWidth = 2;
+      rr(sx + 1, sy + 1, sw - 2, sh - 2, 12);
+      ctx.stroke();
+    } else if (gim === 'swarm'){
+      var swP = 0.5 + 0.5 * Math.sin(now / 260);
+      ctx.strokeStyle = 'rgba(255,112,84,' + (0.28 + 0.22 * swP).toFixed(2) + ')';
+      ctx.lineWidth = 2.2;
+      rr(sx + 1, sy + 1, sw - 2, sh - 2, 12);
+      ctx.stroke();
+    } else if (gim === 'blackout'){
+      ctx.fillStyle = 'rgba(14,12,34,0.28)';
+      ctx.fillRect(sx, sy, sw, sh);
+      var bkP = 0.5 + 0.5 * Math.sin(now / 220);
+      ctx.strokeStyle = 'rgba(155,134,255,' + (0.30 + 0.25 * bkP).toFixed(2) + ')';
+      ctx.lineWidth = 2;
+      rr(sx + 1, sy + 1, sw - 2, sh - 2, 12);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /* 舞台左上角常驻「关卡机制」像素小胶囊，让玩家一眼知道本关特色 */
+  if (R.mod && !R.comboQte && !R.comboScene){
+    var gLabel = '', gCol = '#ffd466';
+    if (gim === 'conveyor'){
+      var cLeftS = Math.max(0, (((R.mod.conveyorMs || 7000) - (now - (R.conveyorT0 || now))) / 1000)).toFixed(1);
+      gLabel = '⚙ 传送带 ' + cLeftS + 's'; gCol = '#ffd466';
+    } else if (gim === 'gold_cookie'){
+      gLabel = '🍪 金饼干 +技盾'; gCol = '#ffcf66';
+    } else if (gim === 'swarm'){
+      gLabel = '💥 鼠海 溅射+2金'; gCol = '#ff946b';
+    } else if (gim === 'spotlight'){
+      gLabel = '🔦 聚光列 ×2产出'; gCol = '#7de0ff';
+    } else if (gim === 'blackout'){
+      gLabel = '⚡ 断电 合击×1.35'; gCol = '#c7b6ff';
+    } else if (R.mod.cold){
+      gLabel = '❄ 低温冷库'; gCol = '#8ee0ff';
+    } else if (R.mod.hq){
+      gLabel = '🏭 总部高压'; gCol = '#ffba66';
+    }
+    if (gLabel){
+      var pw = Math.max(92, gLabel.length * 9 + 14), ph = 20;
+      var px = sx + 10, py = sy + sh - 28;
+      ctx.save();
+      rr(px, py, pw, ph, 6);
+      ctx.fillStyle = 'rgba(26,19,40,0.90)'; ctx.fill();
+      ctx.lineWidth = 1.2; ctx.strokeStyle = gCol; ctx.stroke();
+      txt(gLabel, px + pw / 2, py + 13.5, 9, gCol, 'center', true);
+      ctx.restore();
+    }
+  }
+
+  var ev = R.battleEvt;
+  if (!ev) return;
+  var leftMs = (ev.t0 + ev.dur) - now;
+  if (leftMs <= 0){
+    if (ev.kind === 'golden_rat' && ev.foe && ev.foe.alive){
+      ev.foe.alive = false;
+      floatText('金鼠溜走了!', stageXOf(ev.foe, true), stageYOf(ev.foe, true) - 10, '#ffe680', false);
+      pushLog('金鼠快递溜走了');
+      if (typeof promoteFromQueue === 'function') promoteFromQueue();
+    } else if (ev.kind === 'oven'){
+      pushLog('烤箱暴走结束');
+    }
+    R.battleEvt = null;
+    return;
+  }
+
+  /* 金鼠快递场上金色光环 */
+  if (ev.kind === 'golden_rat' && ev.foe && ev.foe.alive){
+    var gx = stageXOf(ev.foe, true), gy = stageYOf(ev.foe, true);
+    var gp = 0.5 + 0.5 * Math.sin(now / 120);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,230,112,' + (0.55 + 0.4 * gp).toFixed(2) + ')';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(gx, gy, 18 + gp * 4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,236,128,' + (0.14 + 0.12 * gp).toFixed(2) + ')';
+    ctx.beginPath();
+    ctx.arc(gx, gy, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /* 合击手势/演出期间暂隐事件条，避免遮挡手势轨道 */
+  if (R.comboQte || R.comboScene) return;
+
+  var pct = clamp(leftMs / Math.max(1, ev.dur), 0, 1);
+  var bw = Math.min(258, sw - 20), bh = 34;
+  var bx = sx + Math.round((sw - bw) / 2);
+  var by = sy + 54;
+  var accent = ev.col || '#ffd466';
+
+  ctx.save();
+  rr(bx, by, bw, bh, 6);
+  ctx.fillStyle = 'rgba(34,25,50,0.92)';
+  ctx.fill();
+  ctx.save();
+  rr(bx + 1, by + 1, bw - 2, bh - 2, 5);
+  ctx.clip();
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.fillRect(bx, by, bw, 2);
+  ctx.fillStyle = 'rgba(8,5,16,0.42)';
+  ctx.fillRect(bx, by + bh - 3, bw, 3);
+  ctx.restore();
+  rr(bx, by, bw, bh, 6);
+  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = accent;
+  ctx.stroke();
+
+  var progTxt = '';
+  if (ev.target > 0 && ev.kind !== 'golden_rat'){
+    progTxt = ' ' + Math.min(ev.cur, ev.target) + '/' + ev.target;
+  }
+  txt(ev.title + progTxt, bx + 9, by + 13.5, 9.5, accent, 'left', true);
+  txt((leftMs / 1000).toFixed(1) + 's', bx + bw - 9, by + 13.5, 9, '#fff2c4', 'right', true);
+  txt(ev.desc, bx + 9, by + 24.5, 8.2, '#e4dcf2', 'left', false);
+
+  /* 底部像素倒计时条 */
+  var barX = bx + 8, barY = by + bh - 5, barW = bw - 16, barH = 2.5;
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.fillRect(barX, barY, barW, barH);
+  ctx.fillStyle = accent;
+  ctx.fillRect(barX, barY, Math.max(2, Math.round(barW * pct)), barH);
+  ctx.restore();
+}
+
+/* ---------- 狂热加速舞台光环 + 4消/5消合击横幅 ---------- */
+function drawFrenzyAndComboHud(now){
+  drawBattleEventHud(now);
+  drawComboScene(now);
+  drawComboQte(now);
+  /* 狂热加速（Cascade >= 2）：舞台金边呼吸 + 右上「狂热 ×1.45」徽章 */
+  if (R.frenzyUntil && now < R.frenzyUntil && L){
+    var leftMs = R.frenzyUntil - now;
+    var fPulse = 0.5 + 0.5 * Math.sin(now / 140);
+    var sx = L.pad, sy = L.giftY, sw = W - L.pad * 2, sh = L.giftH;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,212,102,' + (0.45 + 0.35 * fPulse).toFixed(2) + ')';
+    ctx.lineWidth = 2.5;
+    rr(sx + 1, sy + 1, sw - 2, sh - 2, 12);
+    ctx.stroke();
+
+    var secStr = (leftMs / 1000).toFixed(1) + 's';
+    var badgeW = 92, badgeH = 20;
+    var bx = sx + sw - badgeW - 8, by = sy + 50;
+    rr(bx, by, badgeW, badgeH, 10);
+    ctx.fillStyle = 'rgba(46,32,12,0.88)'; ctx.fill();
+    ctx.lineWidth = 1.2; ctx.strokeStyle = '#ffd466'; ctx.stroke();
+    txt('狂热 ×1.45 ' + secStr, bx + badgeW / 2, by + 13.5, 9.5, '#ffe88a', 'center', true);
+    ctx.restore();
+  }
+
+  /* 全厂爆产 / 全队合击 舞台光浪与冲击环 */
+  if (R.ultAnim && L){
+    var ua = R.ultAnim;
+    var uAge = now - ua.t0;
+    if (uAge >= ua.dur){
+      R.ultAnim = null;
+    } else {
+      var up = uAge / ua.dur;
+      var uFade = 1 - up;
+      var ux = L.pad, uy = L.giftY, uw = W - L.pad * 2, uh = L.giftH;
+      ctx.save();
+      ctx.beginPath();
+      rr(ux, uy, uw, uh, 12);
+      ctx.clip();
+      /* 全屏金闪 + 从左向右扫过的爆产光带 */
+      ctx.fillStyle = 'rgba(255,212,102,' + ((ua.soft ? 0.14 : 0.24) * uFade).toFixed(2) + ')';
+      ctx.fillRect(ux, uy, uw, uh);
+      var sweepX = ux - 40 + (uw + 80) * up;
+      var sg = ctx.createLinearGradient(sweepX - 45, 0, sweepX + 45, 0);
+      sg.addColorStop(0, 'rgba(255,236,150,0)');
+      sg.addColorStop(0.5, 'rgba(255,244,186,' + ((ua.soft ? 0.42 : 0.65) * uFade).toFixed(2) + ')');
+      sg.addColorStop(1, 'rgba(255,236,150,0)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(sweepX - 45, uy, 90, uh);
+      /* 中心扩散冲击环 */
+      var rcx = ux + uw * 0.52, rcy = uy + uh * 0.56;
+      ctx.strokeStyle = 'rgba(255,224,112,' + (0.75 * uFade).toFixed(2) + ')';
+      ctx.lineWidth = 3 * uFade + 1;
+      ctx.beginPath();
+      ctx.arc(rcx, rcy, 16 + up * uw * 0.58, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  /* 全队合击 / 协同合击 / 爆产 金色连携光束 */
+  if (R.comboBeams && R.comboBeams.length){
+    for (var bi = R.comboBeams.length - 1; bi >= 0; bi--){
+      var bm = R.comboBeams[bi];
+      var bAge = now - bm.t0;
+      if (bAge < 0) continue;
+      if (bAge >= bm.dur){ R.comboBeams.splice(bi, 1); continue; }
+      var bp = bAge / bm.dur;
+      var bFade = 1 - bp;
+      var headT = Math.min(1, bp * 1.45);
+      var tailT = Math.max(0, bp * 1.2 - 0.35);
+      var x1 = bm.sx + (bm.tx - bm.sx) * tailT;
+      var y1 = bm.sy + (bm.ty - bm.sy) * tailT;
+      var x2 = bm.sx + (bm.tx - bm.sx) * headT;
+      var y2 = bm.sy + (bm.ty - bm.sy) * headT;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, bFade * 1.3);
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = bm.col || '#ffd466';
+      ctx.lineWidth = bm.wide ? 7 : 5;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.strokeStyle = '#fffbe6';
+      ctx.lineWidth = bm.wide ? 3 : 2;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      if (typeof drawFourPointStar === 'function'){
+        drawFourPointStar(x2, y2, bm.wide ? 8 : 6, bp * 5, '#fffbe6');
+      }
+      ctx.restore();
+    }
+  }
+
+  /* 4消协同合击 / 5消全队合击 顶部轻量横幅（不挡仓鼠） */
+  if (R.comboBanner){
+    var cb = R.comboBanner;
+    var age = now - cb.t0;
+    if (age >= cb.dur){ R.comboBanner = null; return; }
+    var p = age / cb.dur;
+    var alpha = p < 0.14 ? (p / 0.14) : (p > 0.72 ? Math.max(0, (1 - p) / 0.28) : 1);
+    var slideY = p < 0.14 ? (1 - p / 0.14) * 6 : 0;
+    var cx = W / 2, cy = L.giftY + 60 - slideY;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    var lineTxt = cb.sub ? (cb.text + ' · ' + cb.sub) : cb.text;
+    ctx.font = '700 10.5px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+    var bw = Math.min(W - L.pad * 2 - 16, Math.max(176, Math.round(ctx.measureText(lineTxt).width + 26)));
+    var bh = 26;
+    rr(cx - bw / 2, cy - bh / 2, bw, bh, 13);
+    ctx.fillStyle = 'rgba(28,19,38,0.92)'; ctx.fill();
+    ctx.lineWidth = 1.6; ctx.strokeStyle = cb.color || '#ffd466'; ctx.stroke();
+    txt(lineTxt, cx, cy + 4, 10.5, cb.color || '#ffd466', 'center', true);
+    ctx.restore();
+  }
+}
+
 var _rpgDrawOverlay = draw;
 draw = function(){
   _rpgDrawOverlay();
-  if (S.phase === 'play') drawIntroOverlay();
+  if (S.phase === 'play'){
+    var nowO = performance.now();
+    drawBoardLinkOverlay(nowO);
+    drawFrenzyAndComboHud(nowO);
+    drawStarGuides(nowO);
+    drawIntroOverlay();
+  }
 };
 
-/* 抬手时朝对面探身（左右对峙：我方往右、敌方往左），让"要打人了"看得见 */
+/* 抬手/出手时朝对面猛探身（近战大幅前冲做出贴身厮杀感） */
 function lungeDX(o, isFoe){
-  if (!o || !(o.windup > 0)) return 0;
-  var p = 1 - o.windup / STAGE.windupMs;
-  return Math.sin(clamp(p, 0, 1) * Math.PI) * 5 * (isFoe ? -1 : 1);
+  if (!o) return 0;
+  var dir = isFoe ? -1 : 1;
+  var isMelee = (typeof rangeBandOf === 'function') ? (rangeBandOf(o) === 'melee') : (o.range !== 'far');
+  var amp = isMelee ? 14 : 5;
+  var dx = 0;
+  if (o.windup > 0){
+    var p = 1 - o.windup / STAGE.windupMs;
+    dx = Math.sin(clamp(p, 0, 1) * Math.PI) * amp * dir;
+  }
+  if (o.animStrike){
+    var sa = performance.now() - o.animStrike;
+    if (sa >= 0 && sa < 160){
+      dx += Math.sin((1 - sa / 160) * Math.PI) * (isMelee ? 12 : 4) * dir;
+    }
+  }
+  return dx;
 }
 
 /* ---------- 像素贴图（Tessera 出的 16×16，注入成 64×64 data URL） ----------
-   有贴图就画贴图（NEAREST），没有就退回下面那套代码绘制的像素化渲染。 */
-var UNIT_ART = (typeof window !== 'undefined' && window.UNIT_ART) || {};
+   有贴图就画贴图（NEAREST），没有就退回下面那套代码绘制的像素化渲染。
+   注意：UNIT_ART 是构建时追加在文件末尾的，本层加载时它还不在 —— 必须"用的时候再读"，
+   不能在加载时缓存成局部变量（否则永远是空表，画面全退回矢量）。 */
 var ART_IMG = {};
+var ART_DIAG = { draws: 0, misses: 0 };
+
+function unitArtMap(){
+  if (typeof window === 'undefined') return {};
+  if (!window.UNIT_ART) window.UNIT_ART = {};
+  return window.UNIT_ART;
+}
 
 function unitArtKey(o){
   var line = (o.cls && o.cls !== 'none') ? o.cls : 'none';
   return line + '-' + (o.tier || 1);
 }
 
-function unitArtImg(key, isFoe){
-  var k = isFoe ? (key + '-foe') : key;
-  if (!UNIT_ART[k]) k = key;
-  if (!UNIT_ART[k]) return null;
+/* 敌方专用贴图键：foe-<type>-<tier>（Tessera 单独出的敌方造型）
+   没有的话退回"我方同款 + 换色"（<cls>-<tier>-foe）。 */
+function foeArtKeys(o){
+  var out = [];
+  if (o && o.type){
+    out.push('foe-' + o.type + '-' + (o.tier || 1));
+    if (o.type === 'blast') out.push('foe-shell-' + (o.tier || 1));   /* 新原型暂无专属美术 */
+  }
+  out.push(unitArtKey(o) + '-foe');
+  out.push(unitArtKey(o));
+  return out;
+}
+
+/* 按优先级取第一张"存在的"贴图：一旦命中就认它，不再往下退。
+   否则贴图还在解码的那几帧会掉到下一档 —— 敌人会短暂变成"我方同款"。 */
+function artFromMap(map, keys){
+  var k = null;
+  for (var i = 0; i < keys.length; i++){
+    if (map[keys[i]]){ k = keys[i]; break; }
+  }
+  if (!k) return null;
   var img = ART_IMG[k];
   if (!img){
     img = new Image();
     img.__ready = false;
     img.onload = function(){ img.__ready = true; };
     img.onerror = function(){ img.__ready = false; };
-    img.src = UNIT_ART[k];
+    img.src = map[k];
     ART_IMG[k] = img;
   }
   return img.__ready ? img : null;
+}
+
+/* 预热：进场就把这批敌人 / 我方贴图开始解码，第一帧就不会回退成别的造型 */
+function warmUnitArt(list, isFoe){
+  if (!list) return;
+  for (var i = 0; i < list.length; i++){
+    var u = list[i];
+    if (u) unitArtImg(unitArtKey(u), isFoe, u);
+  }
+}
+
+/* 图标（buff-/gear-/mod-/snack-/tool- 前缀）走同一张注入表 */
+/* 底部工具条的图标：有像素图标就画图标，没有就退回原来的代码绘制 */
+var _drawToolMark = drawToolMark;
+drawToolMark = function(cx, cy, s, i, on){
+  var id = ['tool-pack', 'tool-hamster', 'tool-gift'][i];
+  var ic = iconImg(id);
+  if (ic){
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = on ? 1 : 0.32;
+    ctx.drawImage(ic, Math.round(cx - s / 2), Math.round(cy - s / 2), s, s);
+    ctx.restore();
+    return;
+  }
+  return _drawToolMark.apply(null, arguments);
+};
+function iconImg(id){
+  if (!id) return null;
+  return artFromMap(unitArtMap(), [id]);
+}
+/* ---------- 多帧动画（新美术包） ----------
+   待机 idle1/idle2 每 400ms 交替；出手前 200ms 进 windup；出手后 140ms 显示 strike；
+   在本帧里位移过就用 hop（跳跃）。找不到帧就退回静态贴图。 */
+/* 敌方也用同一套 5 帧：待机交替、蓄力、出手、移动 */
+function foeFrameName(o, now){
+  if (!o) return null;
+  if (o.animStrike && now - o.animStrike < 160) return 'strike';
+  if (o.windup && o.windup > 0) return 'windup';
+  if (o.movedAt && now - o.movedAt < 200){
+    return (Math.floor(now / 150) % 2 === 0) ? 'hop' : 'idle1';
+  }
+  return (Math.floor(now / 400) % 2 === 0) ? 'idle1' : 'idle2';
+}
+
+function unitFrameName(u, isFoe, now){
+  if (isFoe || !u) return null;
+  if (u.animStrike && now - u.animStrike < 140) return 'strike';
+  var nextAt = 0;
+  if (u.atkMs && u.timerMs !== undefined) nextAt = u.atkMs - (u.timerMs || 0);
+  else if (u.need && u.atkMs) nextAt = Math.max(0, u.atkMs - (u.timerMs || 0));
+  if (u.atkMs && nextAt > 0 && nextAt < 200) return 'windup';
+  if (u.movedAt && now - u.movedAt < 200){
+    /* 移动：接触帧(idle1) 与 空中帧(hop) 交替，形成"跳着走"的节奏 */
+    return (Math.floor(now / 150) % 2 === 0) ? 'hop' : 'idle1';
+  }
+  return (Math.floor(now / 400) % 2 === 0) ? 'idle1' : 'idle2';
+}
+
+function unitFrameImg(key, frame){
+  try {
+    var map = window.UNIT_FRAMES;
+    if (!map || !map[key] || !frame || !map[key][frame]) return null;
+    var id = key + '|' + frame;
+    var img = ART_IMG[id];
+    if (!img){
+      img = new Image();
+      img.__ready = false;
+      img.onload = function(){ img.__ready = true; };
+      img.src = map[key][frame];
+      ART_IMG[id] = img;
+    }
+    return img.__ready ? img : null;
+  } catch (e) { return null; }
+}
+
+function unitArtImg(key, isFoe, o, now){
+  var t = now || performance.now();
+  if (!isFoe){
+    var fr = unitFrameName(o, isFoe, t);
+    var img = fr ? unitFrameImg(key, fr) : null;
+    if (img) return img;
+  }
+  if (isFoe){
+    var fk = 'foe-' + ((o && o.type) || key.split('-')[0]) + '-' + ((o && o.tier) || 1);
+    var fr2 = foeFrameName(o, t);
+    var fim = fr2 ? unitFrameImg(fk, fr2) : null;
+    if (fim) return fim;
+    /* 新原型（blast）暂无美术：借同类 */
+    if (o && o.type === 'blast'){
+      var fim2 = fr2 ? unitFrameImg('foe-shell-' + (o.tier || 1), fr2) : null;
+      if (fim2) return fim2;
+    }
+  }
+  var map = unitArtMap();
+  return artFromMap(map, isFoe ? foeArtKeys(o || { cls: key.split('-')[0], tier: 1 }) : [key]);
+}
+
+/* 跳跃离地量：移动中按 150ms 一拍做抛物线，最高 3px；不移动就是 0 */
+function hopLift(o, now){
+  if (!o || !o.movedAt || now - o.movedAt > 200) return 0;
+  /* 和帧选择同一节拍：hop（空中）抬 3px，idle1（触地）回 0 —— 这样"飘"的感觉消失 */
+  return (Math.floor(now / 150) % 2 === 0) ? 3 : 0;
+}
+
+/* 把精灵画成纯白剪影再叠上去：受击闪光的通用做法（不画光斑，整只闪） */
+var TINT_CV = null, TINT_CTX = null, TINT_KEY = "";
+function tintSprite(img, x, gy, s, alpha){
+  try {
+    var key = img.src ? (img.src.length + ":" + s) : ("n" + s);
+    if (!TINT_CV){ TINT_CV = document.createElement("canvas"); TINT_CTX = TINT_CV.getContext("2d"); }
+    if (TINT_CV.width !== s || TINT_CV.height !== s){ TINT_CV.width = s; TINT_CV.height = s; TINT_KEY = ""; }
+    if (TINT_KEY !== key){
+      TINT_CTX.clearRect(0, 0, s, s);
+      TINT_CTX.imageSmoothingEnabled = false;
+      TINT_CTX.drawImage(img, 0, 0, s, s);
+      TINT_CTX.globalCompositeOperation = "source-in";
+      TINT_CTX.fillStyle = "#ffffff";
+      TINT_CTX.fillRect(0, 0, s, s);
+      TINT_CTX.globalCompositeOperation = "source-over";
+      TINT_KEY = key;
+    }
+    ctx.save();
+    ctx.globalAlpha = Math.min(0.72, alpha * 0.72);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(TINT_CV, Math.round(x - s / 2), Math.round(gy - s), s, s);
+    ctx.restore();
+  } catch (e) {}
 }
 
 function drawArtImage(img, x, gy, s, dead){
@@ -4094,35 +9050,326 @@ function drawSpriteArt(o, isFoe, now, x, gy, s, dead){
 /* ---------- 一个角色的全部画法（以后接美术只需要换这里的两笔） ----------
    没有卡片：本体 + 影子 + 头顶血条 + 脚下出手条 + 名字。
    位置来自 o.x（真的在走），前后深度来自 o.yo。 */
+/* 天赋徽章：名字上方一排小片，最多 3 枚，写"硬化 Ⅱ"这种两字 + 罗马数字 */
+var TALENT_SHORT = { tank: '硬', blade: '血', shot: '穿', hex: '烬', care: '苏' };
+var TALENT_SIDE = { tank: '硬', blade: '嗜', shot: '穿', hex: '烬', care: '苏' };
+function talentLabel(id){
+  var def = TALENT_DEF[id];
+  return def ? def.name : id;
+}
+/* 精英标记：脚下金环 + 头顶一颗小三角冠 */
+/* 引信：脚下红色收缩圈 + 头顶一个小火花点 */
+function drawBlastFuse(x, y, s, fuseAt, now){
+  var left = Math.max(0, fuseAt - now);
+  var k = 1 - left / 1200;                     /* 0 → 1 */
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,110,80,' + (0.5 + 0.5 * Math.sin(now / 60)) + ')';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(x, y + 2, s * 0.5 * (1 - k * 0.5), s * 0.18 * (1 - k * 0.5), 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#ff8a5c';
+  ctx.fillRect(Math.round(x - 2), Math.round(y - s * 0.95), 4, 4);
+  ctx.restore();
+}
+
+/* 引信鼠爆炸：5 帧序列（点火→爆闪→火球→冲击环→余烟），共 500ms */
+function drawBlastFx(now){
+  if (!R.blastFx || !R.blastFx.length) return;
+  var keep = [];
+  for (var i = 0; i < R.blastFx.length; i++){
+    var f = R.blastFx[i];
+    var age = now - f.t0;
+    if (age > 520) continue;
+    keep.push(f);
+    var idx = Math.min(5, Math.max(1, Math.floor(age / 104) + 1));
+    var img = unitFrameImg('fx-blast-' + idx, 'idle1') ||
+              (typeof artFromMap === 'function' ? artFromMap(unitArtMap(), ['fx-blast-' + idx]) : null);
+    if (img){
+      var s2 = 96;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = Math.max(0, 1 - age / 520);
+      ctx.drawImage(img, Math.round(f.x - s2 / 2), Math.round(f.y - s2 / 2), s2, s2);
+      ctx.restore();
+    } else {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,150,90,' + Math.max(0, 0.8 - age / 600) + ')';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, 12 + age / 12, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  R.blastFx = keep;
+}
+
+/* Boss / 精英脚底光环（画在精灵下方，增强压迫感与辨识度） */
+function drawFoeAura(o, x, y, s, now){
+  if (!o || !o.alive) return;
+  ctx.save();
+  var pulse = 0.55 + 0.45 * Math.sin(now / (o.boss ? 190 : 240));
+  if (o.boss){
+    ctx.fillStyle = 'rgba(220,48,48,' + (0.18 + 0.14 * pulse).toFixed(2) + ')';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 2, s * 0.48, s * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,88,72,' + (0.62 + 0.34 * pulse).toFixed(2) + ')';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,209,102,' + (0.55 + 0.35 * pulse).toFixed(2) + ')';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 2, s * 0.36, s * 0.11, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (o.elite){
+    ctx.fillStyle = 'rgba(255,209,102,' + (0.14 + 0.12 * pulse).toFixed(2) + ')';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 2, s * 0.45, s * 0.15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,209,102,' + (0.68 + 0.28 * pulse).toFixed(2) + ')';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,244,194,' + (0.45 + 0.35 * pulse).toFixed(2) + ')';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 2, s * 0.33, s * 0.10, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* Boss / 精英头顶像素角标（画在血条上方） */
+function drawFoeRankTag(o, x, by, now){
+  if (!o || !o.alive || (!o.boss && !o.elite)) return;
+  ctx.save();
+  var isBoss = !!o.boss;
+  var label = isBoss ? (o.elite ? '精英BOSS' : 'BOSS') : '精英';
+  var tw = isBoss ? (o.elite ? 48 : 34) : 26;
+  var th = 12;
+  var tx = Math.round(x - tw / 2);
+  var ty = Math.round(by - th - 3);
+  rr(tx, ty, tw, th, 3);
+  ctx.fillStyle = isBoss ? 'rgba(92,16,24,.94)' : 'rgba(66,44,12,.92)';
+  ctx.fill();
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = isBoss ? '#ff7866' : '#ffd166';
+  ctx.stroke();
+  txt(label, x, ty + 9, 8, isBoss ? '#ffd98a' : '#ffe89c', 'center', true);
+  ctx.restore();
+}
+
+function drawEliteMark(x, y, s, now){
+  /* 兼容保留，主视觉已由 drawFoeAura + drawFoeRankTag 绘制 */
+}
+
+/* 增益图标：护甲蓝 / 攻速琥珀 / 暴击绿，画在血条下方 */
+function drawBuffIcons(u, x, y, now){
+  if (!u) return;
+  var marks = [];
+  if (u.armorUntil && now < u.armorUntil) marks.push('#9fc6ff');
+  if (u.asUntil && now < u.asUntil) marks.push('#e8ac50');
+  if (u.critUntil && now < u.critUntil) marks.push('#79c98a');
+  if (!marks.length) return;
+  var w = 4, gap = 2;
+  var total = marks.length * w + (marks.length - 1) * gap;
+  var sx = Math.round(x - total / 2), sy = Math.round(y + 6);
+  for (var i = 0; i < marks.length; i++){
+    ctx.fillStyle = marks[i];
+    ctx.fillRect(sx + i * (w + gap), sy, w, 3);
+  }
+}
+
+
+
+
+
+
+
+
+/* 天赋标识（TFT 风）：血条正上方一枚小徽章「◆N」，N = 天赋等级和（有 Ⅲ 级则变金） */
+/* 敌方天赋徽章：同样的"◆N"，但用冷色，和自家区分 */
+function drawFoeTalentBadges(u, x, y){
+  if (!u || !u.talents || !u.talents.length) return;
+  var sum = 0, hot = false;
+  for (var i = 0; i < u.talents.length; i++){
+    sum += (u.talents[i].lv || 1);
+    if ((u.talents[i].lv || 1) >= 3) hot = true;
+  }
+  var w = 20, h = 12;
+  var bx3 = Math.round(x - w / 2), by3 = Math.round(y - h);
+  rr(bx3, by3, w, h, 3);
+  ctx.fillStyle = "rgba(12,10,18,.85)"; ctx.fill();
+  ctx.lineWidth = 0.9;
+  ctx.strokeStyle = hot ? "rgba(255,138,92,.95)" : "rgba(143,184,255,.6)";
+  ctx.stroke();
+  ctx.save();
+  ctx.beginPath();
+  var dx2 = bx3 + 5, dy2 = by3 + h / 2;
+  ctx.moveTo(dx2, dy2 - 3.2); ctx.lineTo(dx2 + 3.2, dy2);
+  ctx.lineTo(dx2, dy2 + 3.2); ctx.lineTo(dx2 - 3.2, dy2);
+  ctx.closePath();
+  ctx.fillStyle = hot ? "#ff8a5c" : "#8fb8ff";
+  ctx.fill();
+  ctx.restore();
+  txt(String(sum), bx3 + 13, by3 + 8.6, 8, hot ? "#ff8a5c" : "#8fb8ff", "center", true);
+}
+
+function drawTalentBadges(u, x, y){
+  if (!u || !u.talents || !u.talents.length) return;
+  var sum = 0, hot = false;
+  for (var i = 0; i < u.talents.length; i++){
+    sum += (u.talents[i].lv || 1);
+    if ((u.talents[i].lv || 1) >= 3) hot = true;
+  }
+  var w = 20, h = 12;
+  var bx3 = Math.round(x - w / 2), by3 = Math.round(y - h);
+  rr(bx3, by3, w, h, 3);
+  ctx.fillStyle = "rgba(12,10,18,.88)";
+  ctx.fill();
+  ctx.lineWidth = 0.9;
+  ctx.strokeStyle = hot ? "rgba(255,209,102,.95)" : "rgba(232,172,80,.65)";
+  ctx.stroke();
+  ctx.save();
+  ctx.beginPath();
+  var dx2 = bx3 + 5, dy2 = by3 + h / 2;
+  ctx.moveTo(dx2, dy2 - 3.2); ctx.lineTo(dx2 + 3.2, dy2);
+  ctx.lineTo(dx2, dy2 + 3.2); ctx.lineTo(dx2 - 3.2, dy2);
+  ctx.closePath();
+  ctx.fillStyle = hot ? "#ffd166" : "#ffd98a";
+  ctx.fill();
+  ctx.restore();
+  txt(String(sum), bx3 + 13, by3 + 8.6, 8, hot ? "#ffd166" : "#ffd98a", "center", true);
+}
+
+/* 零食身份：形状为主、颜色为辅（换棋盘美术只改这里） */
+function snackColor(type){
+  var ty = (typeof TYPES !== "undefined" && TYPES[type]) || null;
+  return ty ? ty.base : ["#e8ac50", "#d96d55", "#69a69c"][type] || "#e8ac50";
+}
+function drawSnackGlyph(cx, cy, size, type){
+  ctx.save();
+  ctx.fillStyle = snackColor(type);
+  if (type === 0){
+    ctx.beginPath(); ctx.arc(cx - size * 0.22, cy, size * 0.30, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + size * 0.22, cy, size * 0.30, 0, Math.PI * 2); ctx.fill();
+  } else if (type === 1){
+    ctx.beginPath(); ctx.arc(cx, cy, size * 0.46, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(0,0,0,.55)";
+    var r2 = size * 0.11;
+    ctx.beginPath(); ctx.arc(cx, cy - size * 0.22, r2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx - size * 0.22, cy + size * 0.16, r2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + size * 0.22, cy + size * 0.16, r2, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.beginPath(); ctx.ellipse(cx, cy, size * 0.30, size * 0.52, 0.5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawUnitSprite(o, isFoe, now){
-  var s = STAGE2.sprite;
-  var gy = groundLine() + (o.yo || 0);
-  var x = unitX(o) + lungeDX(o, isFoe);
+  var gy = unitY(o);                       /* 脚底就在地面上的 (x, y) */
+  var rankScale = isFoe ? (o.boss ? (o.elite ? 1.42 : 1.36) : (o.elite ? 1.16 : 1)) : 1;
+  var s = STAGE2.sprite * depthScale(gy) * rankScale;  /* 越靠下（越近）越大；Boss/精英体型放大 */
+  var knockDX = 0;
+  if (o.knockAt && now < o.knockAt){
+    var kp = (o.knockAt - now) / 130;           /* 1 → 0 */
+    knockDX = (o.knockDir || 1) * 4 * kp;
+  }
+  var x = unitX(o) + lungeDX(o, isFoe) + knockDX;
   var dead = !o.alive;
+
+  /* 敌方 Boss / 精英脚底光环（先画在地面，被角色踩在脚下） */
+  if (isFoe && !dead && (o.boss || o.elite)){
+    drawFoeAura(o, x, gy, s, now);
+  }
+
+  /* 狂热加速脚底金环 / 拖动预览目标脚底光环 */
+  if (!isFoe && !dead){
+    var isPrevU = (typeof activePreviewUnit === 'function') && activePreviewUnit() === o;
+    var isFrenzy = R.frenzyUntil && now < R.frenzyUntil;
+    if (isFrenzy){
+      ctx.save();
+      var fp = 0.5 + 0.5 * Math.sin(now / 120);
+      ctx.strokeStyle = 'rgba(255,212,102,' + (0.45 + 0.35 * fp).toFixed(2) + ')';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(x, gy + 2, s * 0.38, s * 0.13, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (isPrevU){
+      ctx.save();
+      var pp = 0.55 + 0.45 * Math.sin(now / 150);
+      ctx.fillStyle = 'rgba(255,240,178,' + (0.20 + 0.14 * pp).toFixed(2) + ')';
+      ctx.beginPath();
+      ctx.ellipse(x, gy + 2, s * 0.44, s * 0.16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,244,194,0.92)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
 
   /* 本体：优先用 Tessera 出的像素贴图（64×64，NEAREST）；
      没贴图（或还没加载完）就退回代码绘制的像素化矢量 —— 两条路视觉上都还是像素风。 */
-  var art = unitArtImg(unitArtKey(o), isFoe);
-  if (art) drawArtImage(art, x, gy, s, dead);
-  else drawSpriteArt(o, isFoe, now, x, gy, s, dead);
+  var lift = hopLift(o, now);
+  var gyDraw = gy - lift;
+  var art = unitArtImg(unitArtKey(o), isFoe, o, now);
+  if (art) ART_DIAG.draws++; else ART_DIAG.misses++;
+  if (art) drawArtImage(art, x, gyDraw, s, dead);
+  else drawSpriteArt(o, isFoe, now, x, gyDraw, s, dead);
   /* 纸箱鼠还没被破箱时，头上顶个纸箱（贴图统一后靠这几笔保住识别度） */
-  if (isFoe && o.type === 'crate' && o.box > 0 && !dead) drawCrateTag(x, gy, s);
+  /* 纸箱鼠的 64px 贴图已经自带纸箱：只有退回矢量绘制时才补，避免头顶叠两个箱 */
+  if (isFoe && o.type === 'crate' && o.box > 0 && !dead && !art) drawCrateTag(x, gy, s);
 
+  /* 受击闪白：整只剪影变白（敌我通用，0.12 秒） */
+  if (art && !dead){
+    var fm = (o.flash && now < o.flash) ? Math.max(0, (o.flash - now) / 240) : 0;
+    if (fm > 0.01) tintSprite(art, x, gyDraw, s, fm);
+  }
   /* 头顶：血条 + 出手/充能条（保持矢量清晰，不做像素化） */
-  var bw = Math.max(28, Math.round(s * 0.8));
-  var bx = x - bw / 2, by = gy - s * 0.98 - 12;
-  bar(bx, by, bw, 3, o.hp / Math.max(1, o.hpMax), isFoe ? '#d96d55' : '#79c98a', 'rgba(0,0,0,.5)');
-  if (isFoe){
-    var ratio = CFG.realtime ? (o.timerMs / Math.max(1, o.chargeMs)) : (o.charge / Math.max(1, o.chargeMax));
-    bar(bx, by + 4, bw, 2, ratio, ratio > 0.72 ? '#ff8a5c' : '#e8ac50', 'rgba(0,0,0,.5)');
-  } else if (o.atkMs){
-    bar(bx, by + 4, bw, 2, o.timerMs / Math.max(1, o.atkMs), 'rgba(255,255,255,.45)', 'rgba(0,0,0,.5)');
-  } else if (o.need){
-    bar(bx, by + 4, bw, 2, o.charge / o.need, o.empowered ? '#e8ac50' : '#c7b6ff', 'rgba(0,0,0,.5)');
+  var bw = isFoe && o.boss ? Math.max(46, Math.round(s * 0.78)) : Math.max(24, Math.round(s * 0.72));
+  var bh = isFoe && o.boss ? 6 : (isFoe && o.elite ? 5 : 4);
+  var bx = x - bw / 2, by = Math.max((STAGE2.top || 0) + 16, gy - s * 0.86 - 4);
+  bar(bx, by, bw, bh, o.hp / Math.max(1, o.hpMax),
+      isFoe ? (o.boss ? '#ff4d4d' : (o.elite ? '#ff9f43' : '#d96d55')) : '#79c98a',
+      'rgba(0,0,0,.68)');
+  if (isFoe && (o.boss || o.elite) && !dead){
+    ctx.save();
+    ctx.strokeStyle = o.boss ? 'rgba(255,209,102,.85)' : 'rgba(255,214,102,.65)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(Math.round(bx) - 0.5, Math.round(by) - 0.5, bw + 1, bh + 1);
+    ctx.restore();
+    drawFoeRankTag(o, x, by, now);
+  }
+  /* 盾条：画在生命条正上方（蓝，只有 >0 才画） */
+  if (!isFoe && (o.shield || 0) > 0.01){
+    bar(bx, by - 7, bw, 3, (o.shield || 0) / Math.max(1, o.shieldMax || 1), '#9fc6ff', 'rgba(0,0,0,.65)');
+  }
+  /* 技能能量条（紫）：满 = 额外放一次技能 */
+  if (!isFoe && (o.skillEng || 0) > 0.5){
+    bar(bx, by + 6, bw, 3, (o.skillEng || 0) / 100, '#c7b6ff', 'rgba(0,0,0,.6)');
+  }
+  /* 出手/充能条已移除：强化就绪用头顶 ⚡ 表示 */
+
+  /* 敌人正在集火它：头顶一个红色 ▸ */
+  if (!isFoe && R.units){
+    var wk = weakestAlly();
+    if (wk && wk === o){
+      txt('▸', Math.max(14, x - bw / 2 - 8), by - 6, 12, '#e8402c', 'center', true);
+    }
+  }
+
+  /* 刚吃到资源：头顶飘 ▲（平均分配时看得出谁在被喂） */
+  if (!isFoe && o.lastFedAt && performance.now() - o.lastFedAt < 380){
+    txt('▲', x + bw / 2 + 7, by - 6, 10, '#ffd98a', 'center', true);
   }
 
   /* 强化就绪：脚下一圈光 */
   if (!isFoe && o.empowered){
+    txt('⚡', x, by - 18, 12, '#ffd166', 'center', true);
     ctx.save();
     ctx.strokeStyle = 'rgba(232,172,80,.75)';
     ctx.lineWidth = 1.6;
@@ -4130,20 +9377,42 @@ function drawUnitSprite(o, isFoe, now){
     ctx.restore();
   }
 
-  /* 名字：我方写在脚下、敌方写在头顶上方 —— 交战时两边不会叠字。
-     后面跟职业标签（肉盾/近战/远程/魔法/增益），敌方也能一眼看出分工。
-     名字底下一层半透明底，压住背景/飘字，小字号也读得清。 */
-  var clsTag = CLASS_NAME[o.cls || o.line] ? ('·' + CLASS_NAME[o.cls || o.line]) : '';
-  var label = dead ? '退场' : (o.name + clsTag);
-  var lx = x, ly = isFoe ? (by - 8) : (gy + 13);
-  var lw = Math.min(96, label.length * 7.2 + 8);
+  /* 脚下：三色绑定徽章（形状为主） */
+  if (!isFoe && R.feed){
+    var feedTypes = ["armor", "parts", "energy"];
+    var tMap = { armor: 1, parts: 2, energy: 0 };
+    var bset = [];
+    for (var fi = 0; fi < feedTypes.length; fi++){
+      if (R.feed[feedTypes[fi]] === o.slot) bset.push(feedTypes[fi]);
+    }
+    if (bset.length){
+      var bx0 = Math.round(x - (bset.length * 10) / 2);
+      for (var bi2 = 0; bi2 < bset.length; bi2++){
+        drawSnackGlyph(bx0 + bi2 * 10 + 5, Math.round(gy + 5), 9, tMap[bset[bi2]]);
+      }
+    }
+  }
+  if (isFoe){ if (o.talents && o.talents.length) drawFoeTalentBadges(o, x, by - ((o.boss || o.elite) ? 18 : 6)); }
+  else drawTalentBadges(o, x, by - 18);
+  drawBuffIcons(o, x, gy + 10, now);
+  if (isFoe && o.fuseAt) drawBlastFuse(x, gy, s, o.fuseAt, now);
+
+  /* 名字：只在"需要辨认"的时候才占地方 —— 32px 精灵挤在一起时，标签比角色还宽。
+     做法：名字只写名字（职业已经由配色和武器区分），并按站位交错高度，
+     同时把字号压小、底色压薄；退场时仍然显示"退场"。 */
+  if (STAGE2.sprite >= 48 && !dead) return;   /* 大精灵（64px）时省掉名字，避免和邻居压字 */
+  var label = dead ? '退场' : o.name;
+  var stagger = ((o.slot || 0) % 2) ? 9 : 0;
+  var lx = x;
+  var ly = isFoe ? (by - 8 - stagger) : (gy + 11 + stagger);
+  var lw = Math.min(84, label.length * 6.4 + 8);
   ctx.save();
-  ctx.globalAlpha = 0.55;
+  ctx.globalAlpha = 0.45;
   ctx.fillStyle = 'rgba(20,16,28,.85)';
-  rr(lx - lw / 2, ly - 8, lw, 11, 5);
+  rr(lx - lw / 2, ly - 7, lw, 9.5, 5);
   ctx.fill();
   ctx.restore();
-  txt(label, lx, ly, 9,
+  txt(label, lx, ly, 8,
       dead ? '#6a6480' : (isFoe ? '#e8a7a7' : '#c6bcd8'), 'center', true);
 }
 
@@ -4505,32 +9774,25 @@ function drawFoeArt(x, y, s, foe){
   ctx.restore();
 }
 
-/* ---------- 17. 顶栏接管：敌方血条取代"进度" ---------- */
+/* ---------- 17. 顶栏接管：精简单行标题栏 + 右上角重开按钮 ---------- */
 drawHeader = function(){
-  var p = L.pad, y = Math.round(L.headerH * 0.42);
-  txt('第 ' + S.level + ' 关 · ' + CHAPTER.name, p, y, Math.round(W * 0.043), C.ink, 'left', true);
-  txt('消除 ' + (S.swapCount || 0) + ' 次 · 无限步', W - p, y, Math.round(W * 0.034), C.muted, 'right', true);
+  var p = L.pad, y = Math.round(L.headerH * 0.66);
+  txt('第 ' + S.level + ' 关 · ' + CHAPTER.name, p, y, Math.round(W * 0.041), C.ink, 'left', true);
 
-  var bh = Math.max(12, Math.round(H * 0.017));
-  var by = y + Math.round(H * 0.018);
-  var fs = Math.max(10, Math.round(W * 0.031));
-  var target = aliveEnemies()[0];
-  var name = target ? target.name : (R.queue.length ? R.queue[0].name : '下一波待命');
-  var hp = target ? target.hp : 0;
-  var hpMax = target ? target.hpMax : 1;
-  var lbl = '存活 ' + aliveUnits().length + '/' + R.units.filter(Boolean).length +
-            (target ? ' · ' + name + ' ' + Math.max(0, Math.round(hp)) + '/' + hpMax : '');
-  ctx.font = '700 ' + fs + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
-  var lw = ctx.measureText(lbl).width;
-  var bw = Math.max(60, W - p * 2 - lw - 10);
+  /* 右上角极简「重开」胶囊 + 声音开关 */
+  var rw = 44, rh = 22;
+  var rx = W - p - rw, ry = Math.round((L.headerH - rh) / 2) + 2;
+  rr(rx, ry, rw, rh, 11);
+  ctx.fillStyle = C.panel2; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = C.line; ctx.stroke();
+  txt('重开', rx + rw / 2, ry + 15, 10, C.muted, 'center', true);
+  HIT.restart = [rx, ry, rw, rh];
 
-  rr(p, by, bw, bh, bh / 2); ctx.fillStyle = C.panel2; ctx.fill();
-  var ratio = clamp((target ? hp : 0) / Math.max(1, hpMax), 0, 1);
-  if (ratio > 0){
-    rr(p, by, Math.max(bh, bw * ratio), bh, bh / 2);
-    ctx.fillStyle = C.bad; ctx.fill();
-  }
-  txt(lbl, W - p, by + bh - Math.round(bh * 0.2), fs, C.muted, 'right', true);
+  var ms = 22, mx = rx - ms - 6;
+  if (typeof drawMuteBtn === 'function') drawMuteBtn(mx, ry, ms);
+  HIT.mute = [mx, ry, ms, ms];
+
+  txt('消除 ' + (S.swapCount || 0) + ' 次', mx - 8, y, Math.round(W * 0.029), C.muted, 'right', true);
 };
 
 /* ---------- 18. 结算卡片：换成 RPG 数据 ---------- */
@@ -4582,22 +9844,55 @@ function useUlt(){
   if (R.mod && R.mod.noUlt) return false;       // 某些关卡停电：大招停用
   if (R.energy < CFG.ult.cost) return false;
   R.energy = 0;
+  var now = performance.now();
   var list = aliveEnemies();
+  var allies = aliveUnits();
   /* 5 人版：伤害随上阵人数走，别让"少上人"变成更划算的选择 */
-  var dmg = 14 + 4 * aliveUnits().length;
-  for (var i = 0; i < list.length; i++) hurtFoe(list[i], dmg, true);
+  var dmg = 14 + 4 * allies.length;
+
+  /* 爆产大招动画：全屏金色光浪 + 全队蓄力齐射光束 + 敌方连锁爆裂 */
+  R.ultAnim = { t0: now, dur: 760, col: '#ffd466', soft: false };
+  R.comboBeams = R.comboBeams || [];
+  for (var ai = 0; ai < allies.length; ai++){
+    var au = allies[ai];
+    au.animStrike = now;
+    spawnFx('charge', stageXOf(au, false), stageYOf(au, false) - 14, { delay: ai * 30, scale: 0.62 });
+    if (list.length){
+      var tgt = list[ai % list.length];
+      R.comboBeams.push({
+        t0: now + 60 + ai * 40, dur: 340,
+        sx: stageXOf(au, false) + 12, sy: stageYOf(au, false) - 10,
+        tx: stageXOf(tgt, true), ty: stageYOf(tgt, true) - 10,
+        col: '#ffd466', wide: true
+      });
+    }
+  }
+  for (var i = 0; i < list.length; i++){
+    var ex = stageXOf(list[i], true), ey = stageYOf(list[i], true);
+    spawnFx('boom', ex, ey - 10, { delay: 110 + i * 75, scale: 0.78 });
+    spawnFx('crit', ex, ey - 16, { delay: 150 + i * 75, scale: 0.62 });
+    spawnFx('zap', ex, ey - 8, { delay: 190 + i * 75, scale: 0.62 });
+    hurtFoe(list[i], dmg, true);
+  }
   if (R.tut) R.tutUlt = true;
-  R.ultFlash = performance.now() + 420;
-  floatText('全厂爆产 ' + dmg, W / 2, L.giftY + L.giftH * 0.22, C.amber, true);
-  sfx('tool');
+  R.ultFlash = now + 520;
+  R.comboBanner = { text: '全厂爆产!', sub: '全屏穿透重击 ' + dmg, color: '#ffd466', t0: now, dur: 1100 };
+  juice('crit');
+  sfx('ult');
   checkBattleEnd();
   return true;
 }
 
 canvas.addEventListener('pointerdown', function(e){
   try {
+    if (typeof unlockAudio === 'function') unlockAudio();
     var rect = canvas.getBoundingClientRect();
     var pt = [e.clientX - rect.left, e.clientY - rect.top - SAFE_TOP];
+    if (S.phase === 'play' && HIT.mute && inRect(pt, HIT.mute)){
+      if (typeof toggleAudioMute === 'function') toggleAudioMute();
+      e.preventDefault(); e.stopImmediatePropagation();
+      return;
+    }
     if (HIT.ult && inRect(pt, HIT.ult)){
       var blockedNow = explainUlt();          /* 停电关：先说清原因 */
       if (blockedNow || useUlt()){ e.preventDefault(); e.stopImmediatePropagation(); }
@@ -4641,10 +9936,10 @@ window.__gameState = function(){
 /* 自动试玩：波间补给先选，能量满了放大招，其余交给原调度（开局 / 最优交换） */
 var _rpgAutoplay = window.__autoplay;
 window.__autoplay = function(st){
-  /* 教学关：自动试玩替玩家把三页说明点完，别卡住 */
+  /* 教学关：自动试玩替玩家把说明页点完，别卡住 */
   if (R.tut && R.tutSwap && !R.tutUlt){
     R.tutRes = (R.tutRes | 0) + 1;
-    if (R.tutRes >= 3){ R.tutRes = 3; R.tutUlt = true; }
+    if (R.tutRes >= TUT_RES.length){ R.tutRes = TUT_RES.length; R.tutUlt = true; }
     return 'tut';
   }
   if (S.phase === 'pick'){ chooseBuff(0); return 'pick'; }
@@ -4654,6 +9949,17 @@ window.__autoplay = function(st){
 
 /* 调试口 */
 window.__rpg = function(){ return R; };
+window.__testBattleEvt = function(lv, kind){
+  if (lv) startLevel(lv);
+  R.intro = null; R.battleEvtDone = false; R.battleEvt = null;
+  var pool = ['oven', 'rush_order', 'airdrop', 'golden_rat'];
+  var idx = pool.indexOf(kind);
+  var origRand = Math.random;
+  if (idx >= 0) Math.random = function(){ return (idx + 0.1) / pool.length; };
+  triggerBattleSuddenEvent(performance.now());
+  Math.random = origRand;
+  return { level: S.level, chapter: CHAPTER.chapter, name: CHAPTER.name, cold: !!(R.mod && R.mod.cold), hq: !!(R.mod && R.mod.hq), evt: R.battleEvt ? R.battleEvt.title : null, levelsCount: LEVELS_TABLE.length };
+};
 window.__rpgUlt = useUlt;
 
 /* 配平模拟器：instant 模式下按"会用工具 + 满能量就放大招 + 最优交换"跑 N 局。
@@ -4699,11 +10005,13 @@ window.__rpgSim = function(games, seed0){
 /* 舞台自检口：走位 / 抬手 / 弹道到底有没有在跑 */
 window.__stage = function(){
   var pick = function(o){
-    return { name: o.name, x: Math.round(unitX(o)), yo: o.yo || 0, range: o.range || '',
+    return { name: o.name, x: Math.round(unitX(o)), y: Math.round(unitY(o)),
+             scale: Math.round(depthScale(unitY(o)) * 100) / 100,
+             range: o.range || '',
              windup: Math.round(o.windup || 0), hp: Math.round(o.hp), alive: !!o.alive };
   };
   return {
-    ground: groundLine(), box: { y: L.giftY, h: L.giftH },
+    floor: floorRect(), box: { y: L.giftY, h: L.giftH },
     sprite: STAGE2.sprite,
     units: R.units.map(function(u){ return u ? pick(u) : null; }),
     foes: R.enemies.filter(function(f){ return !!f; }).map(pick),
@@ -4820,8 +10128,142 @@ window.__spriteSheetPNG = function(grid, cols, out){
   return { png: sheet.toDataURL('image/png'), w: W2, h: H2, forms: SPRITE_FORMS.slice() };
 };
 
+/* 开发口：手动打开"波间补给三选一"，方便截图标看效果 */
+window.__bet = function(){
+  return {
+    bet: R.bet ? { amount: R.bet.amount, hp: R.bet.hp } : null,
+    coins: (typeof SHOP !== 'undefined' && SHOP && typeof SHOP.coins === 'number') ? SHOP.coins : null
+  };
+};
+window.__forceClearWave = function(){
+  for (var i = 0; i < R.enemies.length; i++){ if (R.enemies[i]) { R.enemies[i].alive = false; R.enemies[i].hp = 0; } }
+  R.queue = [];
+  checkBattleEnd();
+  return window.__bet();
+};
+
+/* 调试口：用指定伤害类型打第一只活敌，返回前后血量与箱子状态（S1 验证用） */
+/* 敌人特色自检：逐个跑一遍，返回是否生效（确定性，不依赖随机战斗） */
+window.__enemySelfTest = function(){
+  var out = {};
+  var now = performance.now();
+
+  /* ① 破箱怒气：箱子打掉后 chargeMs 应该变小 */
+  var crate = foeMake('crate', 2);
+  crate.box = 1;
+  var c0 = crate.chargeMs;
+  hurtFoe(crate, 5, false, null, 'phys');
+  out.rage = { before: c0, after: crate.chargeMs, ok: crate.chargeMs < c0 && !!crate.rage };
+
+  /* ② 半穿甲：护甲只吸收 50% */
+  var savedArmor = R.armor;
+  R.armor = 100;
+  var dummy = R.units.filter(Boolean)[0] || { hp: 100, hpMax: 100, alive: true, x: 100, y: 200 };
+  applyUnitDamage(dummy, 20, 0.5, 'phys');
+  out.pierce = { armorLeft: Math.round(R.armor), expectAbout: 90 };
+  R.armor = savedArmor;
+
+  /* ③ 拾荒偷钱 */
+  var thief = foeMake('thief', 2);
+  var savedCoins = (typeof SHOP !== 'undefined' && SHOP) ? SHOP.coins : 0;
+  if (typeof SHOP !== 'undefined' && SHOP) SHOP.coins = savedCoins + 100;
+  var coins0 = (typeof SHOP !== 'undefined' && SHOP) ? SHOP.coins : 0;
+  thiefSteal(thief);
+  var coins1 = (typeof SHOP !== 'undefined' && SHOP) ? SHOP.coins : 0;
+  out.steal = { before: coins0 - 100, after: coins1, stolen: thief.stolen || 0, ok: coins1 < coins0 };
+  if (typeof SHOP !== 'undefined' && SHOP) SHOP.coins = savedCoins;
+
+  /* ④ 撤离 */
+  thief.fleeAt = now - 1;
+  R.enemies.push(thief);
+  thiefTick(now);
+  out.flee = { alive: thief.alive, ok: thief.alive === false };
+
+  /* ⑤ boss 超载 */
+  var boss = foeMake('boss', 2);
+  boss.hp = Math.round(boss.hpMax * 0.4);
+  R.enemies.push(boss);
+  var b0 = boss.chargeMs;
+  bossOverload();
+  out.overload = { chargeBefore: b0, chargeAfter: boss.chargeMs, resPDelta: boss.resPDelta,
+                   ok: !!boss.overload && boss.chargeMs < b0 };
+
+  /* ⑥ 胶水治疗 */
+  var glue = foeMake('glue', 2);
+  var hurtF = foeMake('crate', 2);
+  hurtF.hp = Math.round(hurtF.hpMax * 0.5);
+  var savedFoes = R.enemies;
+  R.enemies = [glue, hurtF];                 /* 干净的列表，确保治疗落在 hurtF 身上 */
+  glue.healAt = now - 1;
+  var h0 = hurtF.hp;
+  glueTick(now);
+  out.glueHeal = { before: Math.round(h0), after: Math.round(hurtF.hp), heal: Math.round(hurtF.hpMax * 0.1), ok: hurtF.hp > h0 };
+  R.enemies = savedFoes;
+
+  /* 清理测试用的敌人 */
+  R.enemies = R.enemies.filter(function(f){ return f !== thief && f !== boss; });
+  return out;
+};
+
+window.__foeMake = function(type, tier, elite){ return foeMake(type, tier, elite); };
+/* 调试口：当前每个单位用的动画帧 + 离地量（验证"跳着走"） */
+window.__animInfo = function(){
+  var now = performance.now();
+  var out = [];
+  var push = function(list, isFoe){
+    for (var i = 0; i < list.length; i++){
+      var u = list[i];
+      if (!u || !u.alive) continue;
+      out.push({
+        who: (u.name || ('#' + i)) + (isFoe ? '(敌)' : ''),
+        slot: u.slot,
+        x: Math.round(unitX(u)), y: Math.round(unitY(u)),
+        frame: isFoe ? foeFrameName(u, now) : unitFrameName(u, isFoe, now),
+        lift: hopLift(u, now),
+        moving: !!(u.movedAt && now - u.movedAt < 200)
+      });
+    }
+  };
+  push(R.units, false);
+  push(R.enemies, true);
+  return out;
+};
+
+window.__hitTest = function(kind, dmg){
+  var foe = R.enemies.filter(function(f){ return f && f.alive; })[0];
+  if (!foe) return { err: 'no foe' };
+  var before = { hp: Math.round(foe.hp), box: foe.box | 0 };
+  hurtFoe(foe, dmg || 10, false, R.units.filter(Boolean)[0], kind || 'phys');
+  return { kind: kind || 'phys', before: before, after: { hp: Math.round(foe.hp), box: foe.box | 0 },
+           type: foe.type, resP: foeRes(foe, 'phys'), resM: foeRes(foe, 'mag') };
+};
+
+window.__foeArt = function(){
+  var map = unitArtMap();
+  return R.enemies.filter(Boolean).map(function(f){
+    var keys = foeArtKeys(f);
+    return { name: f.name, type: f.type, cls: f.cls, tier: f.tier, keys: keys,
+             hit: keys.filter(function(k){ return !!map[k]; }) };
+  });
+};
+window.__openPick = function(){
+  openPick();
+  return S.phase;
+};
+
+window.__grid = function(v){
+  R.showGrid = (v === undefined) ? !R.showGrid : !!v;
+  return R.showGrid;
+};
+
+window.__artDiag = function(){
+  var map = unitArtMap();
+  var keys = Object.keys(map);
+  var loaded = keys.filter(function(k){ return ART_IMG[k] && ART_IMG[k].__ready; });
+  return { keys: keys.length, loaded: loaded.length, draws: ART_DIAG.draws, misses: ART_DIAG.misses, sample: loaded.slice(0, 4) };
+};
 window.__forms = function(){
-  var out = [{ id: 'worker', name: '白板鼠', cls: 'none', tier: 1, hp: ROSTER.worker.hp,
+  var out = [{ id: 'worker', name: '工鼠', cls: 'none', tier: 1, hp: ROSTER.worker.hp,
                atkMs: ROSTER.worker.atkMs, base: ROSTER.worker.baseDmg, act: ROSTER.worker.act }];
   for (var i = 0; i < CLASS_LINES.length; i++){
     var line = CLASS_LINES[i];
@@ -4901,9 +10343,8 @@ window.__pickForce = function(ids){
   return R.pick.map(function(b){ return b.id; });
 };
 
-/* ============================================================
-   商店层（M3）：金币 → 工种证 / 配件 / 编队
-   ============================================================ */
+
+/* ===== shop.js ===== */
 /* ============================================================
    M3 · 商店 / 工种证 / 配件 / 编队 / 金币（接在 RPG 战斗层之后）
    ------------------------------------------------------------
@@ -4943,7 +10384,7 @@ var LINE_MIGRATE = { wrench: 'tank', driver: 'shot', spring: 'blade', medic: 'ca
 /* 转职证的阶与解锁关卡：T2 第 1 关、T3 第 3 关、T4 第 6 关 */
 var TIER_UNLOCK = { 2: 1, 3: 3, 4: 6 };
 var TIER_PRICE = { 2: 40, 3: 75, 4: 120 };
-var TIER_LABEL = { 1: '白板', 2: '二级', 3: '三级', 4: '四级' };
+var TIER_LABEL = { 1: '工鼠', 2: '二级', 3: '三级', 4: '四级' };
 function maxTierFor(lvl){ return lvl >= 6 ? 4 : (lvl >= 3 ? 3 : 2); }
 
 /* ---------- 2. 配件 ---------- */
@@ -4956,6 +10397,488 @@ var MODS = {
 };
 
 /* ---------- 3. 商店存档（v2：5 个上阵位 + 大厅位用 -1 表示） ---------- */
+/* ---------- 碎片（P1）：分解仓鼠 / 道具池产出；兑换按池定价 ---------- */
+var SHARD_KEY = 'hamsterSnackFactory.shard.v1';
+function shardLoad(){
+  try {
+    var raw = localStorage.getItem(SHARD_KEY);
+    if (raw){
+      var o = JSON.parse(raw);
+      SHOP.shard = Math.max(0, o.shard | 0);
+      SHOP.gachaPity = (o.gachaPity | 0) || 0;
+    }
+  } catch (e) {}
+  if (typeof SHOP.shard !== 'number') SHOP.shard = 0;
+  if (typeof SHOP.gachaPity !== 'number') SHOP.gachaPity = 0;
+  if (typeof SHOP.tier2Pity !== 'number') SHOP.tier2Pity = 0;
+}
+function shardSave(){
+  try {
+    localStorage.setItem(SHARD_KEY, JSON.stringify({ shard: SHOP.shard | 0, gachaPity: SHOP.gachaPity | 0 }));
+  } catch (e) {}
+}
+function addShard(n){
+  SHOP.shard = Math.max(0, Math.round((SHOP.shard || 0) + n));
+  shardSave();
+  return SHOP.shard;
+}
+/* 分解价目：2×槽数 + 1×(总等级−槽数)，上限 12 */
+function shardValueOf(rat){
+  var list = (rat && rat.talents) ? rat.talents : [];
+  var slots = list.length;
+  if (!slots) return 1;                       /* 白板鼠也给 1，别让玩家觉得白抽 */
+  var sum = 0;
+  for (var i = 0; i < list.length; i++) sum += (list[i].lv || 1);
+  var cfg = (RULES && RULES.shard) || {};
+  var base = (cfg.decompBase || 2) * slots + (cfg.decompPerLevel || 1) * (sum - slots);
+  return Math.min(cfg.cap || 12, Math.max(1, base));
+}
+/* ---------- 仓鼠池（P2）与组装（P3）的核心逻辑 ---------- */
+var RAT_LINES = ['tank', 'blade', 'shot', 'hex', 'care'];
+
+function gachaCfg(){
+  var cfg = (RULES && RULES.gacha) || {};
+  return {
+    rat: cfg.rat || { cost: 60, tenCost: 540, pityDouble: 20, shardCost: 12 },
+    item: cfg.item || { cost: 20, tenCost: 180, pityGear: 10, shardCost: 5 }
+  };
+}
+
+/* 槽位：5% 三天赋 / 13% 双天赋 / 82% 单天赋（合起来 P3=5%、P2=18%） */
+function rollTalentSlots(){
+  var r = Math.random();
+  if (r < 0.05) return 3;
+  if (r < 0.18) return 2;
+  return 1;
+}
+/* 等级：62% Ⅰ / 30% Ⅱ / 8% Ⅲ */
+function rollTalentGrade(){
+  var r = Math.random();
+  if (r < 0.62) return 1;
+  if (r < 0.92) return 2;
+  return 3;
+}
+
+/* 生成一只新仓鼠（职业随机，天赋按规则掷） */
+/* ---------- 技能（S2：只携带与展示，战斗生效在 S4–S6） ---------- */
+function skillDefs(){ return (RULES.skills && RULES.skills.list) || {}; }
+function skillList(){ return Object.keys(skillDefs()); }
+function skillName(id){ var d = skillDefs()[id]; return d ? d.name : id; }
+function skillKindLabel(kind){ return kind === 'mag' ? '魔法' : (kind === 'buff' ? '增益' : '物理'); }
+
+/* 数量：30% 0 个 / 42% 1 个 / 22% 2 个 / 6% 3 个 */
+function rollSkillCount(){
+  var c = (RULES.gacha && RULES.gacha.rat && RULES.gacha.rat.slots) || { p0: 0.30, p1: 0.42, p2: 0.22, p3: 0.06 };
+  var r = Math.random();
+  if (r < c.p0) return 0;
+  if (r < c.p0 + c.p1) return 1;
+  if (r < c.p0 + c.p1 + c.p2) return 2;
+  return 3;
+}
+function rollSkills(n){
+  var pool = skillList();
+  var out = [];
+  for (var i = 0; i < n && pool.length; i++){
+    var k = Math.floor(Math.random() * pool.length);
+    var id = pool.splice(k, 1)[0];
+    out.push({ id: id, lv: rollTalentGrade() });
+  }
+  return out;
+}
+
+function rollRat(){
+  var cfg = (RULES.gacha && RULES.gacha.rat) || {};
+  var p2 = typeof cfg.tier2 === 'number' ? cfg.tier2 : 0.08;
+  var p3 = typeof cfg.tier3 === 'number' ? cfg.tier3 : 0.005;
+  var pityMax = cfg.tier2Pity || 10;
+
+  /* 三档：三级 0.5% / 二级 8% / 其余白板 */
+  var r = Math.random();
+  var tier = 1;
+  if (r < p3) tier = 3;
+  else if (r < p3 + p2) tier = 2;
+
+  /* 保底：累计 10 抽没出 ≥二级 → 这一抽强制二级 */
+  SHOP.tier2Pity = (SHOP.tier2Pity | 0) + 1;
+  var forced = SHOP.tier2Pity >= pityMax && tier === 1;
+  if (forced) tier = 2;
+  if (tier >= 2) SHOP.tier2Pity = 0;
+
+  var line = RAT_LINES[Math.floor(Math.random() * RAT_LINES.length)];
+
+  /* 天赋：二级/三级必带职业天赋；其余按老规则随机携带 */
+  var talents = [];
+  if (tier >= 2){
+    talents.push({ id: line, lv: rollTalentGrade() });
+    /* 二级/三级再抽 0–2 条跨线天赋（跟白板同表，只是先占掉一条职业天赋） */
+    var extra = rollTalentSlots() - 1;
+    var pool = RAT_LINES.filter(function(l){ return l !== line; });
+    for (var i = 0; i < extra && pool.length; i++){
+      var k = Math.floor(Math.random() * pool.length);
+      talents.push({ id: pool.splice(k, 1)[0], lv: rollTalentGrade() });
+    }
+  } else {
+    var n = rollTalentSlots();
+    var pool0 = RAT_LINES.slice();
+    for (var j = 0; j < n && pool0.length; j++){
+      var k0 = Math.floor(Math.random() * pool0.length);
+      talents.push({ id: pool0.splice(k0, 1)[0], lv: rollTalentGrade() });
+    }
+    line = 'none';
+  }
+
+  /* 技能：三档同一张表 */
+  var skills = rollSkills(rollSkillCount());
+
+  return { line: line, tier: tier, mod: '', talents: talents, skills: skills, tierRoll: tier };
+}
+
+
+/* 抽一次仓鼠（花 60 金币或外部已经扣碎片） */
+function ratGachaRoll(){
+  var cost = gachaCfg().rat.cost;
+  if (SHOP.coins < cost){ sfx('invalid'); return null; }
+  SHOP.coins -= cost;
+  return ratGachaApply();
+}
+
+/* 不扣钱、直接出结果（十连 / 碎片兑换都走这里） */
+function ratGachaApply(forceTier2){
+  var rat = rollRat();
+  if (forceTier2 && rat.tier < 2){
+    rat.tier = 2;
+    rat.line = RAT_LINES[Math.floor(Math.random() * RAT_LINES.length)];
+    if (!rat.talents.some(function(t){ return t.id === rat.line; })){
+      rat.talents.unshift({ id: rat.line, lv: rollTalentGrade() });
+    }
+  }
+  var full = (SHOP.rats.length >= rosterCap()) && (boxList().length >= boxCap());
+  var result = { rat: rat, shard: 0, full: full };
+  if (full){
+    /* 队伍满了：直接折碎片，别让玩家白抽 */
+    result.shard = shardValueOf(rat);
+    addShard(result.shard);
+  } else {
+    /* 抽到的一律先进仓鼠盒：由玩家决定搬哪只进栏（栏满以前是自动进栏，容易把栏塞满） */
+    var bi = boxAdd(rat);
+    if (bi >= 0){
+      result.boxed = true;
+      result.boxIndex = bi;
+    } else {
+      result.shard = shardValueOf(rat);
+      addShard(result.shard);
+    }
+  }
+  /* Ⅲ 级：记下来给播报用 */
+  for (var ti = 0; ti < rat.talents.length; ti++){
+    if ((rat.talents[ti].lv || 1) >= 3){
+      result.t3 = (TALENT_DEF[rat.talents[ti].id] ? TALENT_DEF[rat.talents[ti].id].name : rat.talents[ti].id);
+      result.t0 = performance.now();
+      break;
+    }
+  }
+  GACHA_LAST.push(result);
+  rebuildUnitsIfShop();
+  shopSave();
+  sfx('pick');
+  return result;
+}
+
+var GACHA_LAST = [];
+
+/* 十连：一次扣钱，连续出 10 只 */
+function ratGachaTen(){
+  var cfg = gachaCfg().rat;
+  var cost = cfg.tenCost || (cfg.cost * 9);
+  if (SHOP.coins < cost){ sfx('invalid'); return []; }
+  SHOP.coins -= cost;
+  GACHA_LAST = [];
+  var sawTier2 = false;
+  for (var i = 0; i < 10; i++){
+    var last = (i === 9);
+    var res = ratGachaApply(last && !sawTier2);
+    if (res && res.rat && res.rat.tier >= 2) sawTier2 = true;
+  }
+  return GACHA_LAST.slice();
+}
+
+/* ---------- 组装：主鼠槽1 固定，其余按概率继承（支持仓鼠栏 + 仓鼠盒） ---------- */
+function fuseResolve(ref){
+  if (ref === null || ref === undefined || ref === -1) return null;
+  if (typeof ref === 'number'){
+    if (ref < 0 || !SHOP.rats || !SHOP.rats[ref]) return null;
+    return { src: 'rats', idx: ref, rat: SHOP.rats[ref] };
+  }
+  if (ref.src === 'box'){
+    var b = SHOP.box || [];
+    if (ref.idx < 0 || !b[ref.idx]) return null;
+    return { src: 'box', idx: ref.idx, rat: b[ref.idx] };
+  }
+  if (ref.src === 'rats'){
+    if (ref.idx < 0 || !SHOP.rats || !SHOP.rats[ref.idx]) return null;
+    return { src: 'rats', idx: ref.idx, rat: SHOP.rats[ref.idx] };
+  }
+  return null;
+}
+
+function fuseSameRef(a, b){
+  var ra = fuseResolve(a), rb = fuseResolve(b);
+  return !!(ra && rb && ra.src === rb.src && ra.idx === rb.idx);
+}
+
+/* 组装留存概率等级（不向玩家暴露量化百分比，仅显示直观概率等级） */
+function fuseProbTier(p){
+  if (p >= 0.99) return { label: '必留', col: '#ffd98a', bg: 'rgba(255,217,138,.22)' };
+  if (p >= 0.75) return { label: '极高', col: '#7be8a8', bg: 'rgba(123,232,168,.20)' };
+  if (p >= 0.60) return { label: '较高', col: '#8fd4ff', bg: 'rgba(143,212,255,.20)' };
+  if (p >= 0.42) return { label: '中等', col: '#c7b6ff', bg: 'rgba(199,182,255,.20)' };
+  return { label: '较低', col: '#ff9e80', bg: 'rgba(255,158,128,.20)' };
+}
+
+function fusePreview(mainRef, subRef){
+  var ma = fuseResolve(mainRef), sb = fuseResolve(subRef);
+  if (!ma || !sb || (ma.src === sb.src && ma.idx === sb.idx)) return null;
+  var a = ma.rat, b = sb.rat;
+  var fc = (RULES.fuse) || {};
+  var keepMain = fc.keepMain || 0.70;
+  var keepSub = fc.keepSub || 0.55;
+  var eatSkill = (typeof fc.eatSkill === 'number') ? fc.eatSkill : 0.08;
+  var eatTalent = (typeof fc.eatTalent === 'number') ? fc.eatTalent : 0.025;
+
+  /* 槽1 职业天赋：固定必留，副鼠同名则取较高等级 */
+  var s1 = (a.talents && a.talents[0]) ? a.talents[0] : null;
+  var s1lv = s1 ? (s1.lv || 1) : 1;
+  var s1id = s1 ? s1.id : a.line;
+  for (var si = 0; si < (b.talents || []).length; si++){
+    if (b.talents[si].id === s1id) s1lv = Math.max(s1lv, b.talents[si].lv || 1);
+  }
+  var slot1 = { id: s1id, lv: s1lv, who: '主', chance: 1, tier: fuseProbTier(1) };
+
+  /* 额外天赋列表（保留原 extras 给 fuseRats 执行逐条判定） */
+  var extras = [];
+  var pushExtra = function(list, who, chance){
+    for (var i = 0; i < (list || []).length; i++){
+      var t = list[i];
+      if (who === '主' && i === 0) continue;
+      extras.push({ id: t.id, lv: t.lv || 1, who: who, chance: chance });
+    }
+  };
+  pushExtra(a.talents, '主', keepMain);
+  pushExtra(b.talents, '副', keepSub);
+
+  /* 汇总展示用的「输出技能」与「天赋技能」留存概率等级（同名合并计算双保险概率） */
+  var skillMap = {}, skillRows = [];
+  var addSk = function(list, who, baseKeep){
+    var eff = (1 - eatSkill) * baseKeep;
+    for (var i = 0; i < (list || []).length; i++){
+      var s = list[i];
+      if (!s || !s.id) continue;
+      var cur = skillMap[s.id];
+      if (!cur){
+        cur = { id: s.id, lv: s.lv || 1, who: who, prob: eff };
+        skillMap[s.id] = cur;
+        skillRows.push(cur);
+      } else {
+        cur.lv = Math.max(cur.lv, s.lv || 1);
+        cur.who = (cur.who === who) ? who : '双';
+        cur.prob = 1 - (1 - cur.prob) * (1 - eff);
+      }
+    }
+  };
+  addSk(a.skills, '主', keepMain);
+  addSk(b.skills, '副', keepSub);
+  for (var skI = 0; skI < skillRows.length; skI++) skillRows[skI].tier = fuseProbTier(skillRows[skI].prob);
+
+  var talMap = {}, talentRows = [slot1];
+  talMap[slot1.id] = slot1;
+  var addTal = function(list, who, baseKeep){
+    var eff = (1 - eatTalent) * baseKeep;
+    for (var i = 0; i < (list || []).length; i++){
+      var t = list[i];
+      if (!t || !t.id) continue;
+      if (who === '主' && i === 0) continue;
+      var cur = talMap[t.id];
+      if (!cur){
+        cur = { id: t.id, lv: t.lv || 1, who: who, prob: eff };
+        talMap[t.id] = cur;
+        talentRows.push(cur);
+      } else if (cur !== slot1){
+        cur.lv = Math.max(cur.lv, t.lv || 1);
+        cur.who = (cur.who === who) ? who : '双';
+        cur.prob = 1 - (1 - cur.prob) * (1 - eff);
+      }
+    }
+  };
+  addTal(a.talents, '主', keepMain);
+  addTal(b.talents, '副', keepSub);
+  for (var tlI = 1; tlI < talentRows.length; tlI++) talentRows[tlI].tier = fuseProbTier(talentRows[tlI].prob);
+
+  return {
+    main: a, sub: b, slot1: slot1, extras: extras,
+    skillRows: skillRows, talentRows: talentRows,
+    skillsMain: (a.skills || []).slice(),
+    skillsSub: (b.skills || []).slice(),
+    keepMain: keepMain, keepSub: keepSub,
+    eatSkill: eatSkill, eatTalent: eatTalent,
+    cost: fc.cost || 30, refund: fc.refundIfNone || 3
+  };
+}
+
+/* ---------- 天赋洗练（P5）：花碎片重掷某一槽的等级，可升可降 ---------- */
+var REROLL_COST = 6;
+var REROLL_ARM = '';        /* 两段确认：第一次点只是"上膛" */
+
+function rerollTalent(ratIdx, slotIdx){
+  var rat = SHOP.rats[ratIdx];
+  if (!rat || !rat.talents || !rat.talents[slotIdx]) return null;
+  if ((SHOP.shard | 0) < REROLL_COST){ sfx('invalid'); return null; }
+  addShard(-REROLL_COST);
+  var t = rat.talents[slotIdx];
+  var from = t.lv || 1;
+  var to = rollTalentGrade();
+  t.lv = to;
+  rebuildUnitsIfShop();
+  shopSave();
+  sfx(to > from ? 'pick' : 'invalid');
+  return { from: from, to: to, id: t.id };
+}
+
+function fuseRats(mainIdx, subIdx){
+  var pv = fusePreview(mainIdx, subIdx);
+  if (!pv) return null;
+  if (SHOP.coins < pv.cost){ sfx('invalid'); return null; }
+  SHOP.coins -= pv.cost;
+
+  var kept = [{ id: pv.slot1.id, lv: pv.slot1.lv }];   /* 槽1 职业天赋：免疫 */
+  var lostSkills = [], lostTalents = [];
+
+  /* 1) 技能：先判"被吃"（8%），再判继承（主 70% / 副 55%），同名合并升级 */
+  function mergeSkill(t){
+    for (var i = 0; i < kept.length; i++){
+      if (kept[i].id === t.id){ kept[i].lv = Math.max(kept[i].lv, t.lv || 1); return; }
+    }
+    kept.push({ id: t.id, lv: t.lv || 1, isSkill: true });
+  }
+  var skAll = [];
+  for (var i = 0; i < pv.skillsMain.length; i++) skAll.push({ t: pv.skillsMain[i], keep: pv.keepMain, who: '主' });
+  for (var j = 0; j < pv.skillsSub.length; j++) skAll.push({ t: pv.skillsSub[j], keep: pv.keepSub, who: '副' });
+  for (var k = 0; k < skAll.length; k++){
+    var e = skAll[k];
+    if (Math.random() < pv.eatSkill){ lostSkills.push(e.t); continue; }
+    if (Math.random() < (e.keep || 0.6)) mergeSkill(e.t);
+  }
+
+  /* 2) 额外天赋：先判"被吃"（2.5%），再判继承（70%） */
+  for (var m = 0; m < pv.extras.length; m++){
+    var x = pv.extras[m];
+    if (Math.random() < pv.eatTalent){ lostTalents.push(x); continue; }
+    if (Math.random() < (x.chance || 0.6)){
+      var merged = false;
+      for (var n = 0; n < kept.length; n++){
+        if (kept[n].id === x.id){ kept[n].lv = Math.max(kept[n].lv, x.lv || 1); merged = true; break; }
+      }
+      if (!merged) kept.push({ id: x.id, lv: x.lv || 1 });
+    }
+  }
+
+  /* 3) 分开技能/天赋，各自按上限整理（技能不限、天赋最多 3 个槽） */
+  var tal = [], sk = [];
+  for (var q = 0; q < kept.length; q++) (kept[q].isSkill ? sk : tal).push(kept[q]);
+  tal = tal.slice(0, 3);
+
+  var ma = fuseResolve(mainIdx), sb = fuseResolve(subIdx);
+  if (!ma || !sb) return null;
+  var main = ma.rat;
+  var fused = {
+    line: main.line, tier: main.tier, mod: '',
+    talents: tal.map(function(t){ return { id: t.id, lv: t.lv }; }),
+    skills: sk.map(function(t){ return { id: t.id, lv: t.lv }; })
+  };
+  if (ma.src === 'box'){
+    SHOP.box[ma.idx] = fused;
+  } else {
+    SHOP.rats[ma.idx] = fused;
+  }
+  if (sb.src === 'box'){
+    SHOP.box.splice(sb.idx, 1);
+  } else {
+    SHOP.rats.splice(sb.idx, 1);
+    SHOP.squad = SHOP.squad.map(function(v){
+      if (v === sb.idx) return -1;
+      return v > sb.idx ? v - 1 : v;
+    });
+  }
+  if (ma.src === 'rats'){
+    var nextMain = (sb.src === 'rats' && sb.idx < ma.idx) ? (ma.idx - 1) : ma.idx;
+    SHOP.sel = Math.max(0, Math.min(nextMain, SHOP.rats.length - 1));
+  } else {
+    SHOP.sel = Math.max(0, Math.min(SHOP.sel, SHOP.rats.length - 1));
+  }
+
+  var refunded = 0;
+  var gotExtra = Math.max(0, tal.length - 1) + sk.length;
+  if (!gotExtra){ refunded = pv.refund; addShard(refunded); }
+
+  /* 精确计算本次组装「已保留」与「已丢失（未继承/超槽/被吃）」的天赋与主动技能 */
+  var keptTalIds = {};
+  for (var ktI = 0; ktI < fused.talents.length; ktI++) keptTalIds[fused.talents[ktI].id] = true;
+  var keptSkIds = {};
+  for (var ksI = 0; ksI < fused.skills.length; ksI++) keptSkIds[fused.skills[ksI].id] = true;
+
+  var missedTalents = [], seenMissT = {};
+  var inTal = [pv.slot1].concat(pv.extras || []);
+  for (var itI = 0; itI < inTal.length; itI++){
+    var tx = inTal[itI];
+    if (!tx || !tx.id || keptTalIds[tx.id] || seenMissT[tx.id]) continue;
+    seenMissT[tx.id] = true;
+    missedTalents.push({ id: tx.id, lv: tx.lv || 1 });
+  }
+  var missedSkills = [], seenMissS = {};
+  var inSk = (pv.skillsMain || []).concat(pv.skillsSub || []);
+  for (var isI = 0; isI < inSk.length; isI++){
+    var sx = inSk[isI];
+    if (!sx || !sx.id || keptSkIds[sx.id] || seenMissS[sx.id]) continue;
+    seenMissS[sx.id] = true;
+    missedSkills.push({ id: sx.id, lv: sx.lv || 1 });
+  }
+
+  rebuildUnitsIfShop();
+  shopSave();
+  sfx('pick');
+  return { fused: fused, gotExtra: gotExtra, refunded: refunded, kept: kept,
+           keptTalents: fused.talents.slice(), keptSkills: fused.skills.slice(),
+           missedTalents: missedTalents, missedSkills: missedSkills,
+           lostSkills: lostSkills, lostTalents: lostTalents };
+}
+
+/* 新抽到的鼠：在补给站里挂一个 NEW 角标，进过详情就清掉 */
+function markFresh(idx){
+  SHOP.fresh = SHOP.fresh || {};
+  SHOP.fresh[idx] = performance.now();
+}
+function isFresh(idx){
+  return !!(SHOP.fresh && SHOP.fresh[idx]);
+}
+function clearFresh(idx){
+  if (SHOP.fresh) delete SHOP.fresh[idx];
+}
+
+function decompRat(idx){
+  var rat = SHOP.rats[idx];
+  if (!rat) return 0;
+  if (SHOP.squad.indexOf(idx) >= 0) return -1;     /* 场上的不能拆 */
+  if (SHOP.rats.length <= 1) return -1;            /* 至少留一只 */
+  var gain = shardValueOf(rat);
+  SHOP.rats.splice(idx, 1);
+  SHOP.squad = SHOP.squad.map(function(v){ return v === idx ? -1 : (v > idx ? v - 1 : v); });
+  SHOP.sel = Math.max(0, Math.min(SHOP.sel, SHOP.rats.length - 1));
+  addShard(gain);
+  rebuildUnitsIfShop();
+  shopSave();
+  sfx('pick');
+  return gain;
+}
+
 var SHOP_KEY = 'hamsterSnackFactory.shop.v2';
 var SHOP_KEY_V1 = 'hamsterSnackFactory.shop.v1';
 var SQUAD_SLOTS = function(){ return Math.max(1, CFG.slots || 5); };
@@ -4973,7 +10896,9 @@ var SHOP = {
   codex: false,
   offers: [],
   refreshLeft: 3,
-  earned: 0
+  earned: 0,
+  tutDone: { step1: false, step2: false, step3: false, combo: false, gacha: false },
+  unlockMsg: null
 };
 
 /* 编队工具：-1 = 空位；同一条线最多 compose.maxSameLine 只 */
@@ -4991,7 +10916,58 @@ function squadLineCount(line){
   }
   return n;
 }
-function maxSameLine(){
+/* 队伍上限（仓鼠存栏数）：默认 12，抽卡满员才折碎片 */
+/* ---------- 仓鼠盒：仓鼠栏（可上场，12）满了就往盒子里放 ---------- */
+function boxCap(){
+  var v = (RULES && RULES.boxCap);
+  return (typeof v === 'number' && v > 0) ? Math.round(v) : 60;
+}
+function boxList(){
+  if (!SHOP.box) SHOP.box = [];
+  return SHOP.box;
+}
+function boxAdd(rat){
+  var box = boxList();
+  if (box.length >= boxCap()) return -1;
+  box.push(rat);
+  shopSave();
+  return box.length - 1;
+}
+/* 取出到仓鼠栏；栏满则返回 false */
+function boxTake(idx){
+  var box = boxList();
+  var rat = box[idx];
+  if (!rat) return false;
+  if (SHOP.rats.length >= rosterCap()) return false;
+  box.splice(idx, 1);
+  SHOP.rats.push(rat);
+  SHOP.sel = SHOP.rats.length - 1;
+  markFresh(SHOP.sel);
+  rebuildUnitsIfShop();
+  shopSave();
+  sfx('pick');
+  return true;
+}
+function boxDecomp(idx){
+  var box = boxList();
+  var rat = box[idx];
+  if (!rat) return 0;
+  var gain = shardValueOf(rat);
+  box.splice(idx, 1);
+  addShard(gain);
+  shopSave();
+  sfx('pick');
+  return gain;
+}
+
+function rosterCap(){
+  var v = (RULES && RULES.rosterCap);
+  return (typeof v === 'number' && v >= 6) ? Math.round(v) : 12;
+}
+
+/* 同线最多几只上场：白板（none）没有职业线，所以不占这条限制 */
+function maxSameLine(line){
+  if (line === 'none') return fieldCap();
   var c = (RULES.rpg || {}).compose || {};
   return Math.max(1, c.maxSameLine || 2);
 }
@@ -5000,7 +10976,8 @@ function squadIndexOf(idx){
   return -1;
 }
 function squadFirstEmpty(){
-  for (var i = 0; i < SHOP.squad.length; i++) if (!(SHOP.squad[i] >= 0)) return i;
+  var cap = Math.min(SHOP.squad.length, typeof fieldCap === 'function' ? fieldCap() : SHOP.squad.length);
+  for (var i = 0; i < cap; i++) if (!(SHOP.squad[i] >= 0)) return i;
   return -1;
 }
 function squadNormalize(){
@@ -5012,14 +10989,86 @@ function squadNormalize(){
   SHOP.squad = out;
 }
 
+/* v2 → v3：配件下线（每个折 2 碎片），天赋槽1 补齐 */
+function migrateRats(rats){
+  var gained = 0;
+  var cfg = (RULES && RULES.shard) || {};
+  var per = cfg.legacyMod || 2;
+  for (var i = 0; i < (rats || []).length; i++){
+    var r = rats[i];
+    if (!r) continue;
+    if (r.mod){
+      gained += per;
+      r.mod = '';
+    }
+    if (typeof ensureTalentSlot1 === 'function') ensureTalentSlot1(r);
+  }
+  if (gained) addShard(gained);
+  return gained;
+}
+
+/* ---------- 可转职闪烁提醒状态：进过该鼠详情页（无论用不用）即清除闪烁 ---------- */
+function ratUsableGearSig(rat){
+  if (!rat) return '';
+  var g = SHOP.gears || {};
+  var curT = rat.tier || 1, curL = rat.line || 'none';
+  var hits = [];
+  for (var k in g){
+    var n = g[k] | 0;
+    if (n <= 0) continue;
+    var p = k.split('-'), gl = p[0], gt = parseInt(p[1], 10);
+    if (gt !== curT + 1) continue;
+    if (curL !== 'none' && curL !== gl) continue;
+    hits.push(k + ':' + n);
+  }
+  hits.sort();
+  return hits.join(',');
+}
+function ratHasUnseenGear(idx){
+  var r = SHOP.rats && SHOP.rats[idx];
+  var sig = ratUsableGearSig(r);
+  if (!sig) return false;
+  return !SHOP.seenGearSig || SHOP.seenGearSig[idx] !== sig;
+}
+function markRatGearSeen(idx){
+  var r = SHOP.rats && SHOP.rats[idx];
+  if (!r) return;
+  SHOP.seenGearSig = SHOP.seenGearSig || {};
+  SHOP.seenGearSig[idx] = ratUsableGearSig(r);
+  shopSave();
+}
+
 function shopSave(){
   try {
     localStorage.setItem(SHOP_KEY, JSON.stringify({
-      version: 2,
+      version: 3,
       coins: SHOP.coins, level: SHOP.level, best: SHOP.best,
-      rats: SHOP.rats, squad: SHOP.squad
+      rats: SHOP.rats, squad: SHOP.squad, box: SHOP.box || [], gears: SHOP.gears || {},
+      shard: SHOP.shard | 0, gachaPity: SHOP.gachaPity | 0, tier2Pity: SHOP.tier2Pity | 0,
+      nextBuff: SHOP.nextBuff || null,
+      seenGearSig: SHOP.seenGearSig || {},
+      tutDone: SHOP.tutDone || { step1: false, step2: false, step3: false, combo: false, gacha: false }
     }));
   } catch (e) {}
+}
+
+function sanitizeSavedRat(r){
+  var line = r && r.line;
+  if (LINE_MIGRATE[line]) line = LINE_MIGRATE[line];   /* 老五线 → 新五线 */
+  var out = {
+    line: line || 'none',
+    tier: Math.min(4, Math.max(1, (r && r.tier) || 1)),
+    mod: (r && r.mod) || ''
+  };
+  if (r && Array.isArray(r.talents)){
+    out.talents = r.talents.filter(function(t){ return t && t.id; })
+      .map(function(t){ return { id: t.id, lv: Math.min(3, Math.max(1, (t.lv | 0) || 1)) }; });
+  }
+  if (r && Array.isArray(r.skills)){
+    out.skills = r.skills.filter(function(s){ return s && s.id; })
+      .map(function(s){ return { id: s.id, lv: Math.min(3, Math.max(1, (s.lv | 0) || 1)) }; });
+  }
+  return out;
 }
 
 function shopLoad(){
@@ -5033,21 +11082,30 @@ function shopLoad(){
     if (typeof o.level === 'number') SHOP.level = Math.max(1, o.level);
     if (typeof o.best === 'number') SHOP.best = Math.max(1, o.best);
     if (Array.isArray(o.rats) && o.rats.length){
-      SHOP.rats = o.rats.map(function(r){
-        var line = r && r.line;
-        if (LINE_MIGRATE[line]) line = LINE_MIGRATE[line];   /* 老五线 → 新五线 */
-        return {
-          line: line || 'none',
-          tier: Math.min(4, Math.max(1, (r && r.tier) || 1)),
-          mod: (r && r.mod) || ''
-        };
-      });
+      SHOP.rats = o.rats.map(sanitizeSavedRat);
+    }
+    if (Array.isArray(o.box)){
+      SHOP.box = o.box.filter(Boolean).map(sanitizeSavedRat);
+    }
+    if (o.gears && typeof o.gears === 'object'){
+      SHOP.gears = o.gears;
+    }
+    if (typeof o.tier2Pity === 'number') SHOP.tier2Pity = Math.max(0, o.tier2Pity | 0);
+    if (typeof o.nextBuff === 'string' && o.nextBuff) SHOP.nextBuff = o.nextBuff;
+    if (o.seenGearSig && typeof o.seenGearSig === 'object') SHOP.seenGearSig = o.seenGearSig;
+    if (o.tutDone && typeof o.tutDone === 'object'){
+      SHOP.tutDone = { step1: !!o.tutDone.step1, step2: !!o.tutDone.step2, step3: !!o.tutDone.step3, combo: !!o.tutDone.combo, gacha: !!o.tutDone.gacha };
     }
     if (Array.isArray(o.squad)) SHOP.squad = o.squad.slice();
     squadNormalize();
     if (!squadOnCount()){ SHOP.squad[0] = 0; }
     if (SHOP.sel >= SHOP.rats.length) SHOP.sel = 0;
   } catch (e) {}
+  SHOP.box = Array.isArray(SHOP.box) ? SHOP.box : [];
+  SHOP.gears = (SHOP.gears && typeof SHOP.gears === 'object') ? SHOP.gears : {};
+  shardLoad();
+  if (SHOP.rats && SHOP.rats.length) migrateRats(SHOP.rats);
+  if (SHOP.box && SHOP.box.length) migrateRats(SHOP.box);
 }
 
 shopLoad();
@@ -5060,8 +11118,10 @@ function ratLabel(rat){
 }
 
 function ratLineLabel(rat){
-  var base = LINE_NAME[rat.line] || '白板';
-  return base + ' · ' + (TIER_LABEL[rat.tier || 1] || '白板');
+  if (!rat) return '';
+  var tier = rat.tier || 1;
+  if (!rat.line || rat.line === 'none') return '工鼠 · 1阶';
+  return (LINE_NAME[rat.line] || rat.line) + ' · ' + (TIER_LABEL[tier] || '');
 }
 
 /* ---------- 4. 用编队生成我方单位（覆盖 RPG 层的 buildSquad） ---------- */
@@ -5069,28 +11129,40 @@ var _shopBuildSquad = buildSquad;
 buildSquad = function(){
   R.units = [];
   var slots = CFG.slots || 5;
-  /* 编队里放了几只就上几只（最多 slots=5）。
-     循序渐进靠"你一开始只有 2 只仓鼠 + 敌人一关比一关多"，不靠砍上场位 ——
-     玩家凑齐 5 只就该看见 5 只站在台上。 */
+  var cap = fieldCap();
+  /* 循序渐进解锁上场位：1关2只 → 2~3关3只 → 4~5关4只 → 6关起5只满编 */
   for (var s = 0; s < slots; s++){
+    if (s >= cap){ R.units.push(null); continue; }
     var idx = SHOP.squad[s];
     var rat = (typeof idx === 'number' && idx >= 0) ? SHOP.rats[idx] : null;
     if (!rat){ R.units.push(null); continue; }
     var u = makeUnit(ratId(rat), s);
     u.ratIndex = idx;
+    ensureTalentSlot1(rat);
+    u.talents = (rat.talents || []).slice();
+    u.skills = (rat.skills || []).map(function(t){ return { id: t.id, lv: t.lv || 1, readyAt: 0 }; });
+    u.rat = rat;
     applyMod(u, rat.mod);
     R.units.push(u);
   }
   for (var j = 0; j < R.units.length; j++) if (R.units[j]) R.units[j].slot = j;
 };
 
-/* 上场上限：编队位就是上限（5）。留这个函数给商店/顶栏读，避免各处自己算 */
+/* 循序渐进上场上限：第1关 2 只 → 第2~3关 3 只 → 第4~5关 4 只 → 第6关起 5 只 */
 function fieldCap(){
-  return CFG.slots || 5;
+  var maxS = CFG.slots || 5;
+  var lv = (SHOP && SHOP.level) || 1;
+  if (typeof S !== 'undefined' && S && S.phase === 'shop'){
+    var isPrepCur = !!SHOP.fromTitle || SHOP.advance === false;
+    lv = isPrepCur ? lv : (lv + 1);
+  }
+  var cap = lv <= 1 ? 2 : (lv <= 3 ? 3 : (lv <= 5 ? 4 : maxS));
+  return Math.min(maxS, cap);
 }
 
 /* 配件在"造单位"的时候一次性烤进数值，避免战斗中反复换算 */
 function applyMod(u, modId){
+  /* P1：配件不再出售，但老存档里残留的 mod 仍然按原规则生效（避免读档后手感突变） */
   var m = MODS[modId];
   if (!u || !m) return;
   u.modId = modId;
@@ -5107,9 +11179,9 @@ function applyMod(u, modId){
 }
 
 var _shopApplyUnitDamage = applyUnitDamage;
-applyUnitDamage = function(u, dmg, pierce){
+applyUnitDamage = function(u, dmg, pierce, kind){
   if (u && u.defMul) dmg = Math.max(1, Math.round(dmg * u.defMul));
-  return _shopApplyUnitDamage(u, dmg, pierce);
+  return _shopApplyUnitDamage(u, dmg, pierce, kind);
 };
 
 /* ---------- 5. 关卡递增：改为读关卡表（applyLevelCfg）的修饰符，别再按关数硬乘 ----------
@@ -5120,8 +11192,7 @@ applyUnitDamage = function(u, dmg, pierce){
 /* ---------- 6. 货架：三个固定类目（转职 / 属性 / 招募） ---------- */
 var SHOP_SECTIONS = [
   { key: 'gear', label: '转职（工种证）' },
-  { key: 'mod', label: '属性（配件）' },
-  { key: 'rat', label: '招募（白板仓鼠）' }
+  { key: 'rat', label: '招募（工鼠）' }
 ];
 
 /* 解锁池：证按关卡开放，别让第 1 关就刷到仓管专精证 */
@@ -5161,20 +11232,36 @@ function rollOffers(){
   else pool = cand;
   var g = pool[Math.floor(Math.random() * pool.length)];
 
-  var modKeys = Object.keys(MODS);
-  var m = modKeys[Math.floor(Math.random() * modKeys.length)];
-
+  /* 五件：两张证（一张推荐、一张随机）+ 小碎片包 + 技能书 + 仓鼠 */
+  var g2 = cand[Math.floor(Math.random() * cand.length)] || g;
+  var isTut1 = (SHOP.level === 1 && SHOP.advance !== false && SHOP.tutDone && !SHOP.tutDone.step1);
+  var isTut2 = (SHOP.level === 2 && SHOP.advance !== false && SHOP.tutDone && !SHOP.tutDone.step2);
   SHOP.offers = [
     { kind: 'gear', line: g.line, tier: g.tier, price: g.price, sold: false },
-    { kind: 'mod', mod: m, price: MODS[m].price, sold: false },
-    { kind: 'rat', price: 35, sold: false }
+    { kind: 'gear', line: g2.line, tier: g2.tier, price: g2.price, sold: false },
+    { kind: 'shard', amount: 2, price: 10, sold: false },
+    (function(){
+      var pr = (RULES && RULES.skillBooks) || {};
+      var lines = Object.keys(pr);
+      var ln = lines[Math.floor(Math.random() * lines.length)] || 'blade';
+      /* 第2课新手引导：确保技能书匹配当前选中的仓鼠职业且价格亲民 */
+      if (isTut2 && rat && rat.line && pr[rat.line] && pr[rat.line].length){
+        ln = rat.line;
+      }
+      var pool = pr[ln] || ['chongya'];
+      var sid = pool[Math.floor(Math.random() * pool.length)];
+      var bp = isTut2 ? 20 : ((RULES.bookPrice | 0) || 45);
+      return { kind: 'book', line: ln, skill: sid, price: bp, sold: false };
+    })(),
+    { kind: 'rat', price: isTut1 ? 20 : 35, sold: false }
   ];
 }
 
 function offerTitle(o){
-  if (o.kind === 'gear') return (LINE_NAME[o.line] || '') + (TIER_LABEL[o.tier] || '') + '证';
-  if (o.kind === 'mod') return MODS[o.mod].name;
-  return '新仓鼠（白板）';
+  if (o.kind === 'gear') return (LINE_NAME[o.line] || '') + (TIER_LABEL[o.tier] || '') + '转职证';
+  if (o.kind === 'shard') return '碎片包 ×' + (o.amount || 2);
+  if (o.kind === 'book') return '《' + skillName(o.skill) + '》技能书';
+  return '新工鼠';
 }
 
 function offerDesc(o){
@@ -5184,8 +11271,9 @@ function offerDesc(o){
     if (o.tier >= 3) return '升到四级前必须逐阶转（' + nm + '）';
     return '转职为 ' + nm;
   }
-  if (o.kind === 'mod') return MODS[o.mod].desc;
-  return '白板仓鼠，可再买证转职';
+  if (o.kind === 'shard') return '分解仓鼠或购买得到的碎片，攒着能换抽卡';
+  if (o.kind === 'book') return (LINE_NAME[o.line] || '') + '专属 · 只能给本职业学';
+  return '基础工鼠，可再用转职证转职';
 }
 
 /* ---------- 7. 结算与进店 ---------- */
@@ -5198,7 +11286,9 @@ checkBattleEnd = function(){
 
 function onLevelWin(){
   // 无限步之后，"剩余步数"不再存在：改用存活仓鼠数 + 护甲余量结算
-  var coins = 12 + aliveUnits().length * 6 + (R.armor >= R.armorMax * 0.8 ? 8 : 0);
+  var bonus = (R && R.overclockBonus) ? (R.overclockBonus | 0) : 0;
+  if (R) R.overclockBonus = 0;
+  var coins = 12 + aliveUnits().length * 6 + (R.armor >= R.armorMax * 0.8 ? 8 : 0) + bonus;
   SHOP.earned = coins;
   SHOP.coins += coins;
   SHOP.best = Math.max(SHOP.best, SHOP.level);
@@ -5213,6 +11303,120 @@ function onLevelLose(){
   shopSave();
 }
 
+/* ---------- 战前「工厂奇遇」二选一事件（每过 2 关触发一次，像素风弹窗） ---------- */
+var FACTORY_EVENTS = [
+  {
+    id: 'stray_rat', tag: '奇遇 · 车间通道', title: '流浪仓鼠求助', accent: '#8be0a8',
+    lines: ['一只沾满面粉的流浪仓鼠蹲在传送带旁，', '手里攥着半张皱巴巴的转职申请表。'],
+    optA: {
+      label: '花 20 金币收编', sub: '随机招募 1 只仓鼠加入队伍/仓鼠盒',
+      cost: 20,
+      run: function(){
+        SHOP.coins -= 20;
+        var rat = rollRat();
+        var toBox = SHOP.rats.length >= rosterCap();
+        if (toBox) boxAdd(rat);
+        else { SHOP.rats.push(rat); SHOP.sel = SHOP.rats.length - 1; markFresh(SHOP.sel); }
+        var nm = (CLASS_NAME[rat.line] || '工鼠') + ' · ' + rat.tier + '阶';
+        shopSave();
+        return '收编了「' + nm + '」，已放入' + (toBox ? '仓鼠盒！' : '仓鼠栏！');
+      }
+    },
+    optB: {
+      label: '送它一袋瓜子', sub: '免费 · 获得 +6 碎片',
+      cost: 0,
+      run: function(){
+        addShard(6);
+        shopSave();
+        return '它感激地留下 6 枚碎片，挥手跑远了。';
+      }
+    }
+  },
+  {
+    id: 'overclock', tag: '奇遇 · 配电室', title: '流水线超频', accent: '#ff944d',
+    lines: ['老旧的电压表指针微微颤动，', '拉下红闸就能让整条产线进入超频状态。'],
+    optA: {
+      label: '拉闸超频', sub: '下关我方攻速+30% · 敌攻+20% · 过关+40金',
+      cost: 0,
+      run: function(){
+        SHOP.nextBuff = 'overclock';
+        shopSave();
+        return '产线已超频！下一关过关额外奖励 +40 金币。';
+      }
+    },
+    optB: {
+      label: '稳健巡检', sub: '安全保底 · 立即获得 +18 金币',
+      cost: 0,
+      run: function(){
+        SHOP.coins += 18;
+        shopSave();
+        return '检修省下一笔电费，稳稳入账 +18 金币！';
+      }
+    }
+  },
+  {
+    id: 'inspector', tag: '奇遇 · 质检口', title: '神秘质检员', accent: '#7de0ff',
+    lines: ['戴着金丝眼镜的质检鼠拿起你的饼干盒，', '似乎对仓鼠工厂的新工艺很感兴趣。'],
+    optA: {
+      label: '请它品尝新饼干', sub: '获得祝福 · 下关全队开局满护盾',
+      cost: 0,
+      run: function(){
+        SHOP.nextBuff = 'fullShield';
+        shopSave();
+        return '质检员赞不绝口！下关全队开局获得满护盾。';
+      }
+    },
+    optB: {
+      label: '收下它的补给箱', sub: '立即获得 +25 金币 + 3 碎片',
+      cost: 0,
+      run: function(){
+        SHOP.coins += 25;
+        addShard(3);
+        shopSave();
+        return '打开补给箱：收获 +25 金币与 +3 碎片！';
+      }
+    }
+  },
+  {
+    id: 'black_market', tag: '奇遇 · 工厂后巷', title: '黑市转职摊', accent: '#c7b6ff',
+    lines: ['后巷的神秘仓鼠摆出一张旧工作台，', '神秘兮兮地掀开盖着蓝布的转职证盒。'],
+    optA: {
+      label: '花 15 金币淘转职证', sub: '随机 1 张二级转职证 + 4 碎片',
+      cost: 15,
+      run: function(){
+        SHOP.coins -= 15;
+        var ln = CLASS_LINES[Math.floor(Math.random() * CLASS_LINES.length)] || 'tank';
+        gearAdd(ln, 2, 1);
+        addShard(4);
+        shopSave();
+        return '淘到好货！获得「' + (CLASS_NAME[ln] || ln) + ' · 二级转职证」+ 4 碎片。';
+      }
+    },
+    optB: {
+      label: '礼貌路过', sub: '免费 · 顺手捡到 +15 金币',
+      cost: 0,
+      run: function(){
+        SHOP.coins += 15;
+        shopSave();
+        return '顺手在路边捡到 15 枚亮晶晶的金币！';
+      }
+    }
+  }
+];
+
+function triggerFactoryEvent(forceIdx){
+  var idx = (typeof forceIdx === 'number' && forceIdx >= 0)
+    ? (forceIdx % FACTORY_EVENTS.length)
+    : Math.floor(Math.random() * FACTORY_EVENTS.length);
+  var def = FACTORY_EVENTS[idx];
+  SHOP.event = { def: def, result: null };
+}
+window.__openFactoryEvent = function(idx){
+  if (S.phase !== 'shop') openShop(true);
+  triggerFactoryEvent(typeof idx === 'number' ? idx : 0);
+  return SHOP.event && SHOP.event.def ? SHOP.event.def.title : null;
+};
+
 function openShop(afterWin){
   if (S.phase === 'shop') return;      // 幂等：事件顺序兜底，别重复摇货架
   window.__counters.openShop++;
@@ -5222,10 +11426,25 @@ function openShop(afterWin){
   SHOP.refreshLeft = 3;
   SHOP.sel = Math.min(SHOP.sel, SHOP.rats.length - 1);
   rollOffers();
+  /* 里程碑通关解锁新上场位提示 */
+  SHOP.unlockMsg = null;
+  if (SHOP.advance){
+    if (SHOP.level === 1) SHOP.unlockMsg = '解锁第 3 个上场位！（上限 3 只）';
+    else if (SHOP.level === 3) SHOP.unlockMsg = '解锁第 4 个上场位！（上限 4 只）';
+    else if (SHOP.level === 5) SHOP.unlockMsg = '解锁第 5 个满编上场位！（全员出击）';
+  }
+  /* 每过 2 关触发一次战前「工厂奇遇」二选一弹窗 */
+  if (SHOP.advance && SHOP.level >= 2 && SHOP.level % 2 === 0){
+    triggerFactoryEvent();
+  } else {
+    SHOP.event = null;
+  }
   shopSave();
 }
 
 function startNextLevel(){
+  SHOP.fromTitle = false;
+  SHOP.unlockMsg = null;
   SHOP.level += SHOP.advance === false ? 0 : 1;
   shopSave();
   // 正常流程里 rng 早就有了；这条只在测试/异常路径下兜底
@@ -5257,7 +11476,12 @@ function hitShop(pt){
   for (var i = HITS.length - 1; i >= 0; i--){
     var r = HITS[i];
     if (pt[0] >= r.x && pt[0] <= r.x + r.w && pt[1] >= r.y && pt[1] <= r.y + r.h){
-      r.fn();
+      try {
+        r.fn();
+      } catch (e) {
+        try { console.warn("shop tap failed:", e && e.message); } catch (e2) {}
+        shopRecover("tap");
+      }
       return true;
     }
   }
@@ -5265,18 +11489,493 @@ function hitShop(pt){
 }
 
 var _shopDraw = draw;
+/* 一层兜底：某一页画崩了就把状态拉回「队伍页」，绝不让整个渲染循环死掉 */
+function shopRecover(where){
+  if (window.__shopErr && window.__shopErr.where === where && performance.now() - window.__shopErr.t < 800) return;
+  window.__shopErr = { where: where, t: performance.now() };
+  try {
+    SHOP.page = '';
+    SHOP.codex = false;
+    SHOP.codexPage = 0;
+    SHOP.detail = -1;
+    SHOP.detailTab = 0;
+    SHOP.decompArm = null;
+    SHOP.rats = SHOP.rats || [];
+    SHOP.sel = Math.max(0, Math.min(SHOP.sel | 0, SHOP.rats.length - 1));
+    if (typeof SHOP.mainTab === "undefined") SHOP.mainTab = "team";
+  } catch (e) {}
+  try { console.warn("shop page recovered from:", where); } catch (e) {}
+}
+/* ---------- 战前「工厂奇遇」像素风二选一弹窗 ---------- */
+function drawFactoryEvent(){
+  var ev = SHOP.event;
+  if (!ev || !ev.def) return;
+  var def = ev.def;
+  var accent = def.accent || '#ffd466';
+
+  /* 弹窗接管点击，防止误触底下的商店按钮 */
+  HITS = [];
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(12,8,22,0.74)';
+  ctx.fillRect(0, 0, W, H);
+
+  var mw = Math.min(338, W - 26);
+  var mh = ev.result ? 238 : 304;
+  var mx = Math.round((W - mw) / 2);
+  var my = Math.round((H - mh) / 2) - 10;
+
+  pxPanel(mx, my, mw, mh, '#241c35', accent, 1.8);
+
+  /* 顶部像素风标签条 + 右侧当前金币 */
+  var tagW = 108, tagH = 20;
+  rr(mx + 14, my + 14, tagW, tagH, 5);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = accent; ctx.stroke();
+  txt(def.tag, mx + 14 + tagW / 2, my + 27.5, 9.5, accent, 'center', true);
+  txt('金币 ' + SHOP.coins, mx + mw - 14, my + 27.5, 10, '#ffd466', 'right', true);
+
+  /* 像素小图标 + 奇遇标题 */
+  var iconBox = 44, ix = mx + 14, iy = my + 44;
+  pxPanel(ix, iy, iconBox, iconBox, 'rgba(18,13,30,0.88)', 'rgba(199,182,255,0.38)', 1);
+  var headImg = (typeof ratArt64 === 'function')
+    ? ratArt64({ line: def.id === 'inspector' ? 'care' : (def.id === 'overclock' ? 'hex' : (def.id === 'black_market' ? 'shot' : 'none')), tier: def.id === 'stray_rat' ? 1 : 2 })
+    : null;
+  if (headImg){
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(headImg, ix + 4, iy + 4, iconBox - 8, iconBox - 8);
+    ctx.restore();
+  }
+  txt(def.title, ix + iconBox + 12, iy + 18, 15, '#fff6e0', 'left', true);
+  txt('工厂随机奇遇 · 请做出选择', ix + iconBox + 12, iy + 36, 9.5, '#b5acc9', 'left', false);
+
+  /* 剧情描述底框 */
+  var sy = my + 98, sh = 54;
+  pxPanel(mx + 14, sy, mw - 28, sh, 'rgba(18,13,30,0.72)', 'rgba(255,255,255,0.10)', 1);
+  for (var li = 0; li < def.lines.length; li++){
+    txt(def.lines[li], mx + 24, sy + 22 + li * 18, 10.5, '#e8e0f5', 'left', false);
+  }
+
+  if (!ev.result){
+    var opts = [def.optA, def.optB];
+    var btnY0 = sy + sh + 14;
+    var btnH = 58, btnGap = 10;
+    for (var oi = 0; oi < opts.length; oi++){
+      var op = opts[oi];
+      var by = btnY0 + oi * (btnH + btnGap);
+      var cost = op.cost || 0;
+      var ok = SHOP.coins >= cost;
+      var isPrimary = oi === 0;
+      if (ok){
+        pxBtn(mx + 14, by, mw - 28, btnH,
+              isPrimary ? C.amber : '#392d52',
+              isPrimary ? '#9c5f18' : '#1b1429',
+              isPrimary ? '#ffe1a3' : 'rgba(199,182,255,0.55)', true);
+      } else {
+        pxBtn(mx + 14, by, mw - 28, btnH, '#2a2238', '#1a1426', '#453b59', false);
+      }
+      var titleCol = !ok ? '#7d7396' : (isPrimary ? '#24150e' : '#f2ecff');
+      var subCol = !ok ? '#655c7a' : (isPrimary ? '#4a2b14' : '#c7b6ff');
+      txt((oi === 0 ? 'A. ' : 'B. ') + op.label + (!ok ? '（金币不足）' : ''),
+          mx + 26, by + 23, 12, titleCol, 'left', true);
+      txt(op.sub, mx + 26, by + 41, 9.5, subCol, 'left', false);
+
+      (function(opt, canAfford){
+        shopHit(mx + 14, by, mw - 28, btnH, function(){
+          if (!canAfford){ sfx('invalid'); return; }
+          ev.result = opt.run();
+          sfx('pick');
+        });
+      })(op, ok);
+    }
+  } else {
+    /* 已做选择：展示结果与确认按钮 */
+    var ry = sy + sh + 12, rh = 34;
+    rr(mx + 14, ry, mw - 28, rh, 6);
+    ctx.fillStyle = 'rgba(255,212,102,0.14)'; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = '#ffd466'; ctx.stroke();
+    txt(ev.result, mx + mw / 2, ry + 21, 10.5, '#ffe89a', 'center', true);
+
+    var cy = ry + rh + 12, ch = 36;
+    pxBtn(mx + 44, cy, mw - 88, ch, C.amber, '#9c5f18', '#ffe1a3', true);
+    txt('收下继续 ▶', mx + mw / 2, cy + 22, 12, '#24150e', 'center', true);
+    shopHit(mx + 44, cy, mw - 88, ch, function(){
+      SHOP.event = null;
+      sfx('tap');
+    });
+  }
+
+  ctx.restore();
+}
+
+/* ---------- 第一章循序渐进新手引导（4步分散到第1~3关通关后的准备页） ---------- */
+function markTutDone(key){
+  if (!SHOP.tutDone) SHOP.tutDone = { step1: false, step2: false, step3: false, combo: false, gacha: false };
+  if (SHOP.tutDone[key]) return;
+  SHOP.tutDone[key] = true;
+  shopSave();
+}
+
+function hasAnyItemInBag(){
+  if (typeof gearCountAll === 'function' && gearCountAll() > 0) return true;
+  var bks = SHOP.books || {};
+  for (var k in bks) if ((bks[k] | 0) > 0) return true;
+  return false;
+}
+
+function activeShopTut(){
+  if (S.phase !== 'shop' || SHOP.codex || SHOP.event || SHOP.comboGuide) return null;
+  if (!SHOP.tutDone) SHOP.tutDone = { step1: false, step2: false, step3: false, combo: false, gacha: false };
+  var isPrepCur = !!SHOP.fromTitle || SHOP.advance === false;
+  var nextLv = isPrepCur ? (SHOP.level || 1) : ((SHOP.level || 1) + 1);
+  if (nextLv === 2 && !SHOP.tutDone.step1){
+    if (SHOP.rats.length < 3){
+      return {
+        key: 'step1',
+        title: '新手课 1/4 · 招募新仓鼠',
+        msg: '点顶部「商店」买或抽1只新鼠，准备派第3只上场！',
+        pulse: 'shop'
+      };
+    }
+    return {
+      key: 'step1',
+      title: '新手课 1/4 · 派仓鼠上场',
+      msg: '切回「队伍」，双击未上场的仓鼠（或点详情→上场）',
+      pulse: 'team'
+    };
+  }
+  if (nextLv === 2 && SHOP.tutDone.step1 && !SHOP.tutDone.combo){
+    return {
+      key: 'combo',
+      title: '合击小贴士 · 职业搭配',
+      msg: '点下方「可触发合击」，看2连消触发合击与职业搭配！',
+      pulse: 'combo'
+    };
+  }
+  if (nextLv === 3 && !SHOP.tutDone.step2){
+    if (!hasAnyItemInBag()){
+      return {
+        key: 'step2',
+        title: '新手课 2/4 · 商店买道具',
+        msg: '去「商店」买一本技能书或转职证，强化你的主力鼠！',
+        pulse: 'shop'
+      };
+    }
+    return {
+      key: 'step2',
+      title: '新手课 2/4 · 给仓鼠用道具',
+      msg: '点「详情」进技能/转职证页，把刚买的道具用到仓鼠身上！',
+      pulse: 'detail'
+    };
+  }
+  if (((nextLv === 3 && SHOP.tutDone.step2) || (nextLv === 4 && SHOP.tutDone.step3)) && !SHOP.tutDone.gacha){
+    if (SHOP.page !== 'gacha'){
+      return {
+        key: 'gacha',
+        title: '新手课 3/4 · 商店抽卡',
+        msg: SHOP.mainTab === 'shop'
+          ? '点下方「去抽奖」，认识仓鼠池（抽新工鼠）与道具池！'
+          : '除了货架直购，进「商店 → 去抽奖」还能抽新工鼠和道具！',
+        pulse: 'shop'
+      };
+    }
+    if (GACHA_TAB !== 'item'){
+      return {
+        key: 'gacha',
+        title: '新手课 3/4 · 仓鼠池（抽新工鼠）',
+        msg: '除货架买外，这里可抽带天赋/技能的高阶工鼠！点「道具池」继续',
+        pulse: 'gachaItem'
+      };
+    }
+    return {
+      key: 'gacha',
+      title: '新手课 3/4 · 道具池（抽转职证/金币）',
+      msg: '可抽转职证、金币与碎片，10连必出转职证！可试抽或点完成',
+      pulse: 'gachaPull',
+      doneBtn: true
+    };
+  }
+  if (nextLv === 4 && !SHOP.tutDone.step3){
+    return {
+      key: 'step3',
+      title: '新手课 4/4 · 组装合体毕业',
+      msg: '点顶部「组装」，选2只仓鼠合体继承技能，4人位已解锁！',
+      pulse: 'fuse'
+    };
+  }
+  return null;
+}
+
+var TUT_TARGET = null;
+function setTutTarget(x, y, w, h, label){
+  if (!TUT_TARGET) TUT_TARGET = { x: x, y: y, w: w, h: h, label: label || '点这里' };
+}
+
+function drawTutPulse(x, y, w, h){
+  var pulse = 0.55 + 0.45 * Math.sin(performance.now() * 0.009);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,214,102,' + pulse.toFixed(2) + ')';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(Math.round(x) - 2, Math.round(y) - 2, Math.round(w) + 4, Math.round(h) + 4);
+  ctx.restore();
+}
+
+function drawTutSpotlight(tg){
+  if (!tg) return;
+  var t = performance.now();
+  var pulse = 0.65 + 0.35 * Math.sin(t * 0.009);
+  var bob = Math.round(Math.sin(t * 0.0095) * 4);
+  var pad0 = 4;
+  var rx = Math.max(0, Math.round(tg.x) - pad0);
+  var ry = Math.max(0, Math.round(tg.y) - pad0);
+  var rw = Math.min(W - rx, Math.round(tg.w) + pad0 * 2);
+  var rh = Math.min(H - ry, Math.round(tg.h) + pad0 * 2);
+
+  ctx.save();
+  /* 四边半透明压暗，让目标按钮以 100% 亮度跳出来（不拦截点击，随时可点跳过） */
+  ctx.fillStyle = 'rgba(8,5,16,0.46)';
+  ctx.fillRect(0, 0, W, ry);
+  ctx.fillRect(0, ry + rh, W, Math.max(0, H - (ry + rh)));
+  ctx.fillRect(0, ry, rx, rh);
+  ctx.fillRect(rx + rw, ry, Math.max(0, W - (rx + rw)), rh);
+
+  /* 外层呼吸金光 + 内层清晰像素金框 */
+  ctx.strokeStyle = 'rgba(255,214,102,' + (pulse * 0.55).toFixed(2) + ')';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(rx - 2, ry - 2, rw + 4, rh + 4);
+  ctx.strokeStyle = '#ffd166';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(rx, ry, rw, rh);
+
+  /* 四角白色像素高光角标 */
+  var cl = 8;
+  ctx.fillStyle = '#fff5cc';
+  ctx.fillRect(rx - 2, ry - 2, cl, 2); ctx.fillRect(rx - 2, ry - 2, 2, cl);
+  ctx.fillRect(rx + rw - cl + 2, ry - 2, cl, 2); ctx.fillRect(rx + rw, ry - 2, 2, cl);
+  ctx.fillRect(rx - 2, ry + rh, cl, 2); ctx.fillRect(rx - 2, ry + rh - cl + 2, 2, cl);
+  ctx.fillRect(rx + rw - cl + 2, ry + rh, cl, 2); ctx.fillRect(rx + rw, ry + rh - cl + 2, 2, cl);
+
+  /* 弹跳金色指引气泡（空间不够时自动翻到目标下方） */
+  var label = tg.label || '点这里';
+  var pillH = 24;
+  var pillW = Math.max(76, Math.min(148, label.length * 12 + 24));
+  var putBelow = ry < 78;
+  var cx = Math.max(L.pad + pillW / 2, Math.min(W - L.pad - pillW / 2, rx + rw / 2));
+  var px = Math.round(cx - pillW / 2);
+  var py = putBelow ? (ry + rh + 10 + bob) : (ry - pillH - 10 + bob);
+  var ax = Math.max(px + 10, Math.min(px + pillW - 10, Math.round(rx + rw / 2)));
+
+  /* 气泡投影 + 金色像素胶囊 */
+  ctx.fillStyle = 'rgba(12,7,22,0.85)';
+  ctx.fillRect(px + 2, py + 3, pillW, pillH);
+  pxPanel(px, py, pillW, pillH, '#ffd166', '#331b12', 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.fillRect(px + 3, py + 2, pillW - 6, 2);
+
+  /* 指向目标的小三角 */
+  ctx.fillStyle = '#ffd166';
+  ctx.beginPath();
+  if (putBelow){
+    ctx.moveTo(ax, py - 7); ctx.lineTo(ax - 6, py + 1); ctx.lineTo(ax + 6, py + 1);
+  } else {
+    ctx.moveTo(ax, py + pillH + 7); ctx.lineTo(ax - 6, py + pillH - 1); ctx.lineTo(ax + 6, py + pillH - 1);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#331b12'; ctx.lineWidth = 1.5; ctx.stroke();
+
+  txt(label, px + pillW / 2, py + 16, 10.5, '#24150e', 'center', true);
+  ctx.restore();
+}
+
+function drawShopTutBar(){
+  if (SHOP.codex || SHOP.event) return;
+  if (typeof FUSE !== 'undefined' && (FUSE.anim || FUSE.confirm)) return;
+  if (typeof GACHA !== 'undefined' && GACHA && GACHA.reveal) return;
+  if (typeof revealActive === 'function' && revealActive()) return;
+  var tut = activeShopTut();
+  var unlock = SHOP.unlockMsg;
+  if (!tut && !unlock) return;
+
+  /* 先画聚光灯+弹跳箭头，再把底部教学条画在最上层 */
+  if (tut && TUT_TARGET) drawTutSpotlight(TUT_TARGET);
+
+  var pad = L.pad;
+  var bw = W - pad * 2;
+  var btnH = Math.round(Math.min(48, H * 0.058));
+  var by = H - btnH - Math.round(H * 0.030);
+  /* 放在底部合击条上方，绝不遮挡底部出战/确认按钮 */
+  var barH = tut ? 50 : 34;
+  var barY = SHOP.page === 'gacha'
+    ? (H - barH - 22)
+    : ((SHOP.page === '' || !SHOP.page) && SHOP.mainTab !== 'shop'
+      ? (by - 36 - barH - (tut && tut.key === 'combo' ? 42 : 6))
+      : (H - barH - 96));
+
+  ctx.save();
+  pxPanel(pad, barY, bw, barH, 'rgba(28,20,46,.96)', '#ffd166', 1.8);
+  /* 顶部像素金色装饰细线 */
+  ctx.fillStyle = 'rgba(255,214,102,.32)';
+  ctx.fillRect(pad + 3, barY + 2, bw - 6, 2);
+
+  if (tut){
+    txt(tut.title, pad + 10, barY + 18, 10.5, '#ffd98a', 'left', true);
+    /* 右上角「跳过」或「完成」按钮 */
+    var skW = 42, skH = 20, skX = pad + bw - skW - 8, skY = barY + 6;
+    if (unlock){
+      var uW = 62, uX = skX - uW - 6;
+      pxPanel(uX, barY + 7, uW, 17, 'rgba(42,96,62,.92)', '#7be098', 1);
+      txt('+1 上场位', uX + uW / 2, barY + 18.5, 8.5, '#b8ffd0', 'center', true);
+    }
+    txt(tut.msg, pad + 10, barY + 37, 9.5, '#eee6ff', 'left', false);
+    pxPanel(skX, skY, skW, skH,
+      tut.doneBtn ? 'rgba(46,96,64,.95)' : 'rgba(52,40,78,.92)',
+      tut.doneBtn ? '#7be098' : 'rgba(199,182,255,.45)', 1);
+    txt(tut.doneBtn ? '完成' : '跳过', skX + skW / 2, skY + 13.5, 9,
+      tut.doneBtn ? '#eafff0' : '#d8ccff', 'center', true);
+    (function(k, isDone){
+      shopHit(skX, skY, skW, skH, function(){
+        markTutDone(k);
+        SHOP.unlockMsg = null;
+        if (isDone) toast('已了解商店抽卡：仓鼠池抽新工鼠，道具池抽转职证！');
+        sfx('tap');
+      });
+    })(tut.key, !!tut.doneBtn);
+  } else if (unlock){
+    txt(unlock, pad + 12, barY + 21, 10.5, '#b8ffd0', 'left', true);
+    var okW = 50, okH = 22, okX = pad + bw - okW - 8, okY = barY + 6;
+    pxPanel(okX, okY, okW, okH, 'rgba(46,96,64,.92)', '#7be098', 1);
+    txt('知道了', okX + okW / 2, okY + 14.5, 9, '#eafff0', 'center', true);
+    shopHit(okX, okY, okW, okH, function(){ SHOP.unlockMsg = null; sfx('tap'); });
+  }
+  ctx.restore();
+}
+
+/* ---------- 职业合击与触发说明弹窗（随时点击「可触发合击」打开） ---------- */
+var COMBO_GUIDE_ROWS = [
+  { name: '盾墙狙击', req: '盾 + 射', eff: '全队+16厚盾 · 贯穿破甲激光', check: function(c){ return c.tank && c.shot; } },
+  { name: '十字裂空斩', req: '盾/刃 ≥2', eff: '对角破甲重创 · 双鼠+14盾', check: function(c){ return (c.tank + c.blade) >= 2; } },
+  { name: '熔岩震地', req: '盾 + 法', eff: '全屏灼烧 · 震退减速敌群', check: function(c){ return c.tank && c.hex; } },
+  { name: '弹幕追击斩', req: '刃 + 射', eff: '弹雨压制 · Z字疾风连斩', check: function(c){ return c.blade && c.shot; } },
+  { name: '炎刃龙卷', req: '刃 + 法', eff: '烈焰横扫灼烧 · 全队攻+30%', check: function(c){ return c.blade && c.hex; } },
+  { name: '星火陨弹', req: '射 + 法', eff: '裂隙星弹轰炸全屏', check: function(c){ return c.shot && c.hex; } },
+  { name: '圣光加护', req: '奶 + 任意', eff: '全队回血+12盾 · 净化冲击', check: function(c, n){ return c.care && n >= 2; } },
+  { name: '圣盾三角阵', req: '盾+奶+输出', eff: '攻防奶全能 · 回血+盾+技', check: function(c){ return c.tank && c.care && (c.blade + c.shot + c.hex) > 0; } },
+  { name: '乱舞火雨阵', req: '3输出(刃射法)', eff: '天降流星清场 · 全队攻+25%', check: function(c){ return (c.blade + c.shot + c.hex) >= 3; } },
+  { name: '全军总攻/五芒星', req: '5人满编', eff: '五鼠齐射 · 全队狂热加速', check: function(c, n){ return n >= 5; } }
+];
+
+function drawComboGuideModal(){
+  HITS = [];
+  ctx.save();
+  ctx.fillStyle = 'rgba(10,7,18,0.82)';
+  ctx.fillRect(0, 0, W, H);
+
+  var pad = L.pad;
+  var mw = W - pad * 2;
+  var mh = Math.min(H - 64, 598);
+  var mx = pad, my = Math.round((H - mh) / 2);
+  pxPanel(mx, my, mw, mh, '#211933', '#ffd166', 2);
+
+  /* 顶部标题 */
+  txt('合击触发与职业搭配', mx + mw / 2, my + 26, 13.5, '#ffe5a3', 'center', true);
+
+  /* 1. 怎么触发合击（醒目摘要盒） */
+  var bx = mx + 12, bw = mw - 24, by0 = my + 38, bh0 = 76;
+  pxPanel(bx, by0, bw, bh0, 'rgba(38,29,60,.94)', 'rgba(255,212,102,.52)', 1);
+  txt('一、合击怎么触发？', bx + 10, by0 + 18, 10, '#ffd166', 'left', true);
+  txt('1. 单次消除触发 2连消（掉落连锁），且命中 ≥2 只仓鼠', bx + 10, by0 + 36, 9, '#f0e9ff', 'left', false);
+  txt('2. 舞台慢动作亮起手势轨道，限时一笔划出即释放！', bx + 10, by0 + 52, 9, '#f0e9ff', 'left', false);
+  txt('小技巧：4连消直接号召全队参战；不同职业搭配不同招式', bx + 10, by0 + 68, 8.5, '#9ce8b2', 'left', false);
+
+  /* 2. 统计当前上场职业，实时点亮已激活合击 */
+  var onCls = { tank: 0, blade: 0, shot: 0, hex: 0, care: 0 };
+  var onTotal = 0;
+  for (var qi = 0; qi < (SHOP.squad || []).length; qi++){
+    var rIdx = SHOP.squad[qi];
+    var ur = (typeof rIdx === 'number' && rIdx >= 0) ? SHOP.rats[rIdx] : null;
+    if (!ur) continue;
+    onTotal++;
+    if (onCls[ur.line] !== undefined) onCls[ur.line]++;
+  }
+
+  var ly0 = by0 + bh0 + 18;
+  txt('二、职业搭配决定合击效果', bx, ly0, 10, '#ffd166', 'left', true);
+  txt('亮金 = 当前阵容可触发', bx + bw, ly0, 8.5, '#9ce8b2', 'right', false);
+
+  var rowY = ly0 + 10;
+  var rowH = Math.floor((mh - (rowY - my) - 62) / COMBO_GUIDE_ROWS.length);
+  rowH = Math.max(32, Math.min(40, rowH));
+  for (var i = 0; i < COMBO_GUIDE_ROWS.length; i++){
+    var row = COMBO_GUIDE_ROWS[i];
+    var ry = rowY + i * rowH;
+    var active = !!row.check(onCls, onTotal);
+    rr(bx, ry, bw, rowH - 4, 6);
+    ctx.fillStyle = active ? 'rgba(66,50,28,.92)' : 'rgba(28,22,42,.84)';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = active ? 'rgba(255,212,102,.72)' : 'rgba(255,255,255,.10)';
+    ctx.stroke();
+
+    txt(row.name, bx + 8, ry + 13.5, 9.5, active ? '#ffe299' : '#c6bddb', 'left', true);
+    /* 职业需求小标签 */
+    txt(row.req, bx + bw - (active ? 44 : 8), ry + 13.5, 8.5, active ? '#9ce8b2' : '#958aad', 'right', true);
+    if (active){
+      rr(bx + bw - 38, ry + 3.5, 32, 13, 6);
+      ctx.fillStyle = 'rgba(121,201,138,.28)'; ctx.fill();
+      txt('可用', bx + bw - 22, ry + 12.5, 7.5, '#a8f5be', 'center', true);
+    }
+    txt(row.eff, bx + 8, ry + rowH - 9, 8.3, active ? '#ede5ff' : '#8b80a0', 'left', false);
+  }
+
+  /* 底部关闭按钮 */
+  var cW = Math.min(180, mw - 40), cH = 38;
+  var cX = mx + Math.round((mw - cW) / 2), cY = my + mh - cH - 12;
+  pxBtn(cX, cY, cW, cH, C.amber, '#9c5f18', '#ffe3a8', true);
+  txt('我知道了', cX + cW / 2, cY + 23, 11.5, '#24150e', 'center', true);
+  shopHit(cX, cY, cW, cH, function(){ SHOP.comboGuide = false; sfx('tap'); });
+  /* 点遮罩外部也可关闭 */
+  shopHit(0, 0, W, my, function(){ SHOP.comboGuide = false; sfx('tap'); });
+  shopHit(0, my + mh, W, H - (my + mh), function(){ SHOP.comboGuide = false; sfx('tap'); });
+  ctx.restore();
+}
+
 draw = function(){
   if (S.phase !== 'shop'){ _shopDraw(); return; }
-  var scene = SHOP.codex ? drawCodex : drawShop;
-  if (SAFE_TOP || SAFE_BOT){
-    ctx.save();
-    ctx.fillStyle = C.bg;
-    ctx.fillRect(0, 0, W, H + SAFE_TOP + SAFE_BOT);
-    ctx.translate(0, SAFE_TOP);
-    scene();
-    ctx.restore();
-  } else {
-    scene();
+  TUT_TARGET = null;
+  var where = SHOP.codex ? "codex"
+    : (SHOP.page === 'gacha' ? 'gacha'
+    : (SHOP.page === 'fuse' ? 'fuse'
+    : (SHOP.page === 'rat' ? 'rat'
+    : (SHOP.page === 'box' ? 'box' : 'team'))));
+  var scene = where === "codex" ? drawCodex
+    : (where === 'gacha' ? drawGacha
+    : (where === 'fuse' ? drawFuse
+    : (where === 'rat' ? drawRatDetail
+    : (where === 'box' ? drawBoxPage : drawShop))));
+  try {
+    if (SAFE_TOP || SAFE_BOT){
+      ctx.save();
+      ctx.fillStyle = C.bg;
+      ctx.fillRect(0, 0, W, H + SAFE_TOP + SAFE_BOT);
+      ctx.translate(0, SAFE_TOP);
+      scene();
+      if (SHOP.event) drawFactoryEvent();
+      else if (SHOP.comboGuide) drawComboGuideModal();
+      else drawShopTutBar();
+      ctx.restore();
+    } else {
+      scene();
+      if (SHOP.event) drawFactoryEvent();
+      else if (SHOP.comboGuide) drawComboGuideModal();
+      else drawShopTutBar();
+    }
+  } catch (e) {
+    try { ctx.restore(); } catch (e2) {}
+    try { console.warn("shop draw failed:", where, e && e.message); } catch (e2) {}
+    shopRecover(where);
+    try { drawShop(); } catch (e3) {}
   }
 };
 
@@ -5291,7 +11990,7 @@ function codexRows(){
       var def = ROSTER[id] || {};
       cells.push({
         line: line, tier: t,
-        name: t === 1 ? '白板鼠' : (def.name || ''),
+        name: t === 1 ? '工鼠' : (def.name || ''),
         weapon: t === 1 ? '拳头' : ((WEAPON_NAME[line] || [])[t - 1] || ''),
         hp: def.hp || 0,
         atk: def.act ? (def.act.kind === 'heal' ? '治疗' + def.act.dmg : def.act.dmg) : (def.baseDmg || 0)
@@ -5303,132 +12002,2653 @@ function codexRows(){
 }
 window.__codex = codexRows;
 
+/* ---------- 图鉴 · 天赋页（P0） ---------- */
+var TALENT_FIELD_NAME = {
+  dr: '减伤', heal: '击杀回血', atk: '攻速', pierce: '穿甲', crit: '暴击',
+  burn: '灼烧/秒', stack: '层数', amp: '易伤',
+  overflow: '溢出转盾', armor: '盾上限', haste: '攻速'
+};
+
+function talentLevelText(def, lv){
+  if (!def || !def.levels || !def.levels[lv - 1]) return '—';
+  var o = def.levels[lv - 1], parts = [];
+  for (var k in o){
+    var v = o[k];
+    var label = TALENT_FIELD_NAME[k] || k;
+    if (k === 'dr' || k === 'pierce' || k === 'crit' || k === 'atk' || k === 'amp' || k === 'haste'){
+      parts.push(label + ' +' + Math.round(v * 100) + '%');
+    } else {
+      parts.push(label + ' ' + v);
+    }
+  }
+  return parts.join(' · ');
+}
+
+function drawCodexTalents(pad){
+  var top = 64, rowH = 104, gap = 10;
+  var lines = ['tank', 'blade', 'shot', 'hex', 'care'];
+  for (var i = 0; i < lines.length; i++){
+    var id = lines[i];
+    var def = (TALENT_DEF || {})[id] || {};
+    var y = top + i * (rowH + gap);
+    rr(pad, y, W - pad * 2, rowH, 12);
+    ctx.fillStyle = 'rgba(34,27,48,.88)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(232,172,80,.42)'; ctx.lineWidth = 1; ctx.stroke();
+
+    var hasT = drawTalentIcon(id, pad + 20, y + 20, 20);
+    txt((LINE_NAME[id] || id) + ' · ' + (def.name || ''), pad + (hasT ? 36 : 12), y + 24,
+        Math.round(W * 0.036), '#ffd98a', 'left', true);
+    txt('槽1 必带 · 槽2/3 可跨职业', W - pad - 12, y + 23,
+        Math.max(9, Math.round(W * 0.023)), '#a89ec0', 'right');
+
+    /* Ⅰ/Ⅱ/Ⅲ 各一行，完整显示 */
+    for (var lv = 1; lv <= 3; lv++){
+      var ly = y + 46 + (lv - 1) * 20;
+      txt('ⅠⅡⅢ'.charAt(lv - 1), pad + 14, ly, Math.max(10, Math.round(W * 0.026)), '#ffd98a', 'left', true);
+      txt(talentLevelText(def, lv), pad + 34, ly,
+          Math.max(10, Math.round(W * 0.025)), C.ink, 'left');
+    }
+  }
+  txt('等级概率：Ⅰ 62% · Ⅱ 30% · Ⅲ 8%（Ⅲ 级抽到会全屏播报）',
+      pad, top + 5 * (rowH + gap) + 12, Math.max(10, Math.round(W * 0.025)), '#b5acc9', 'left');
+}
+
+
+function drawCodexSkills(pad){
+  var ids = Object.keys(skillTable());
+  var top = 64, rowH = 50, gap = 7;
+  var shown = Math.min(ids.length, 11);
+  for (var i = 0; i < shown; i++){
+    var id = ids[i];
+    var d = skillTable()[id];
+    var y = top + i * (rowH + gap);
+    rr(pad, y, W - pad * 2, rowH, 10);
+    ctx.fillStyle = 'rgba(34,27,48,.86)'; ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = d.kind === 'mag' ? 'rgba(143,184,255,.42)'
+      : (d.kind === 'buff' ? 'rgba(121,201,138,.42)' : 'rgba(255,179,122,.42)');
+    ctx.stroke();
+    var col = d.kind === 'mag' ? '#8fb8ff' : (d.kind === 'buff' ? '#79c98a' : '#ffb37a');
+    /* 技能图标（codex2 出的 11 张）+ 名称 */
+    var hasIc = drawSkillIcon(id, pad + 23, y + 25, 28);
+    var tx = pad + (hasIc ? 44 : 12);
+    txt(d.name || id, tx, y + 20, Math.max(11, Math.round(W * 0.029)), col, 'left', true);
+    txt(skillKindLabel(d.kind), pad + W - pad * 2 - 10, y + 20,
+        Math.max(9, Math.round(W * 0.023)), '#b5acc9', 'right', true);
+    var t2 = (d.targets || []).join(' / ');
+    var c2 = (d.cd || []).map(function(v){ return Math.round(v / 1000) + 's'; }).join(' / ');
+    txt('目标 ' + t2 + ' · 冷却 ' + c2, tx, y + 39,
+        Math.max(9, Math.round(W * 0.022)), '#a89ec0', 'left');
+    txt(d.desc || '', pad + W - pad * 2 - 10, y + 39,
+        Math.max(9, Math.round(W * 0.022)), '#cfc6e2', 'right');
+  }
+}
+
+
 function drawCodex(){
   HITS = [];
   var pad = L.pad;
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
-  txt('图鉴 · 五职业 × 四阶', pad, 42, Math.round(W * 0.045), C.ink, 'left', true);
-  txt('点任意处返回', W - pad, 42, Math.max(10, Math.round(W * 0.028)), C.muted, 'right');
+  drawShopBg();
+  SHOP.codexPage = SHOP.codexPage | 0;
+  var pageName = ['图鉴 · 五职业 × 四阶', '图鉴 · 天赋', '图鉴 · 技能'][SHOP.codexPage | 0] || '图鉴';
+  txt(pageName, pad, 39,
+      Math.round(W * 0.044), C.ink, 'left', true);
+  /* 顶栏按钮：统一在 y=16, h=34，和下方内容拉开安全间距 */
+  var tbw = 64, tbh = 34;
+  var tbx = W - pad - tbw, tby = 16;
+  var bbw = 54;
+  rr(tbx - bbw - 8, tby, bbw, tbh, 12);
+  ctx.fillStyle = 'rgba(42,34,58,.92)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(199,182,255,.5)'; ctx.lineWidth = 1; ctx.stroke();
+  txt('返回', tbx - bbw - 8 + bbw / 2, tby + 22, Math.max(10, Math.round(W * 0.027)), C.ink, 'center', true);
+  shopHit(tbx - bbw - 8, tby, bbw, tbh, function(){
+    SHOP.codex = false; SHOP.codexPage = 0;
+    if (SHOP.codexFromTitle){ SHOP.codexFromTitle = false; S.phase = 'title'; }
+    sfx('tap');
+  });
+  rr(tbx, tby, tbw, tbh, 12);
+  ctx.fillStyle = SHOP.codexPage ? C.amber : 'rgba(232,172,80,.2)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(232,172,80,.75)'; ctx.lineWidth = 1; ctx.stroke();
+  var nextName = ['天赋', '技能', '形态'][SHOP.codexPage | 0] || '天赋';
+  txt(nextName, tbx + tbw / 2, tby + 22,
+      Math.max(10, Math.round(W * 0.027)), SHOP.codexPage ? '#241d2e' : '#ffd98a', 'center', true);
+  shopHit(tbx, tby, tbw, tbh, function(){
+    SHOP.codexPage = ((SHOP.codexPage | 0) + 1) % 3;
+    sfx('tap');
+  });
+  if ((SHOP.codexPage | 0) === 1){
+    drawCodexTalents(pad);
+    return;
+  }
+  if ((SHOP.codexPage | 0) === 2){
+    drawCodexSkills(pad);
+    return;
+  }
+  /* 收集进度：放在顶栏下方独立一行，绝不压卡片 */
+  var owned = {};
+  (SHOP.rats || []).forEach(function(r){ owned[(r.line || "none") + "-" + (r.tier || 1)] = 1; });
+  (boxList() || []).forEach(function(r){ owned[(r.line || "none") + "-" + (r.tier || 1)] = 1; });
+  var ownedN = 0, totalN = 0;
+  for (var oi = 0; oi < 5; oi++){ for (var ot = 2; ot <= 4; ot++){ totalN++; if (owned[["tank","blade","shot","hex","care"][oi] + "-" + ot]) ownedN++; } }
+  txt('已收集 ' + ownedN + '/' + totalN + ' 形态', W - pad, 66, Math.max(10, Math.round(W * 0.026)), '#ffd98a', 'right', true);
   var rows = codexRows();
-  var top = 62, gapX = 5, gapY = 8;
-  var cw = Math.round((W - pad * 2 - gapX * 3) / 4), chh = 98;
+  var top = 84, gapX = 6, gapY = 16;
+  var cw = Math.round((W - pad * 2 - gapX * 3) / 4), chh = 106;
   for (var r = 0; r < rows.length; r++){
     var y = top + r * (chh + gapY);
+    txt(rows[r].label, pad + 2, y - 4, 10, '#ffd98a', 'left', true);
     for (var c = 0; c < rows[r].cells.length; c++){
       var cell = rows[r].cells[c];
       var x = pad + c * (cw + gapX);
-      rr(x, y, cw, chh, 8);
-      ctx.fillStyle = C.panel; ctx.fill();
-      ctx.strokeStyle = c === 0 ? C.line : 'rgba(232,172,80,.35)';
-      ctx.lineWidth = 1; ctx.stroke();
-      var artS = 28;
-      drawHamsterArt(x + cw / 2 - artS * 0.75, y + 8, artS,
-                     { line: cell.line, cls: cell.line, tier: cell.tier, name: cell.name });
-      drawWeapon(cell.line, cell.tier, x + cw / 2 + 4, y + 32, 32, 1, 0, false);
-      txt(cell.name, x + cw / 2, y + 54, 9, C.ink, 'center', true);
-      txt(cell.weapon || '—', x + cw / 2, y + 66, 8, C.muted, 'center');
-      txt('HP ' + cell.hp + ' · ' + cell.atk, x + cw / 2, y + 80, 8, '#8f86a6', 'center');
+      var hasOwned = !!owned[cell.line + '-' + cell.tier];
+      rr(x, y, cw, chh, 10);
+      ctx.fillStyle = hasOwned ? 'rgba(42,34,58,.9)' : 'rgba(28,22,40,.84)'; ctx.fill();
+      ctx.strokeStyle = hasOwned ? 'rgba(232,172,80,.62)' : (c === 0 ? 'rgba(255,255,255,.12)' : 'rgba(232,172,80,.28)');
+      ctx.lineWidth = hasOwned ? 1.5 : 1; ctx.stroke();
+      /* 优先画 64×64 像素立绘，缺失时退回矢量仓鼠 */
+      var pxImg = (typeof ratArt64 === 'function') ? ratArt64({ line: c === 0 ? 'none' : cell.line, tier: cell.tier }) : null;
+      if (pxImg){
+        ctx.save(); ctx.imageSmoothingEnabled = false;
+        var ps = 44;
+        ctx.drawImage(pxImg, Math.round(x + (cw - ps) / 2), Math.round(y + 6), ps, ps);
+        ctx.restore();
+      } else {
+        var artS = 28;
+        drawHamsterArt(x + cw / 2 - artS * 0.75, y + 10, artS,
+                       { line: cell.line, cls: cell.line, tier: cell.tier, name: cell.name });
+        drawWeapon(cell.line, cell.tier, x + cw / 2 + 4, y + 34, 32, 1, 0, false);
+      }
+      txt(cell.name, x + cw / 2, y + 64, 10, C.ink, 'center', true);
+      txt(cell.weapon || '—', x + cw / 2, y + 80, 9, '#b5acc9', 'center');
+      txt('HP ' + cell.hp + ' · ' + cell.atk, x + cw / 2, y + 96, 9, '#9d93b5', 'center');
+      if (hasOwned){
+        var bw3 = 28, bh3 = 13, bx3 = x + cw - bw3 - 4, by3 = y + 4;
+        rr(bx3, by3, bw3, bh3, 6);
+        ctx.fillStyle = 'rgba(121,201,138,.9)'; ctx.fill();
+        txt('已有', bx3 + bw3 / 2, by3 + 10, 8, '#12301c', 'center', true);
+      }
     }
-    txt(rows[r].label, pad - 2, top + r * (chh + gapY) - 2, 8, '#6a6480', 'left');
   }
-  /* 一行加点建议：省得每条线都要自己试 */
-  var noteY = top + rows.length * (chh + gapY) + 8;
-  txt('加点：肉盾/近战攒零件 · 远程攒零件 · 魔法/增益攒能量',
-      pad, noteY, Math.max(9, Math.round(W * 0.026)), '#8f86a6', 'left');
-  txt('战斗里：花生→能量 · 饼干→护甲 · 瓜子→零件',
-      pad, noteY + 16, Math.max(9, Math.round(W * 0.026)), '#6a6480', 'left');
-  shopHit(0, 0, W, H, function(){ SHOP.codex = false; sfx('tap'); });
+  /* 底部一行精简提示 */
+  var noteY = top + rows.length * (chh + gapY) + 4;
+  if (noteY + 26 < H){
+    txt('列位直连：消哪一列零食，就优先喂给正上方仓鼠',
+        pad, noteY, Math.max(9, Math.round(W * 0.025)), '#a89ec0', 'left');
+    txt('战斗里：花生→技能充能 · 饼干→个人护盾 · 瓜子→攻击+25%',
+        pad, noteY + 16, Math.max(9, Math.round(W * 0.025)), '#a89ec0', 'left');
+  }
+}
+
+/* ================= 抽奖页（独立页面） ================= */
+var GACHA_TAB = 'rat';                 /* 'rat' | 'item' */
+var GACHA_FLASH = { t0: 0, text: '', tier: 0 };
+
+function gachaBackBtn(pad){
+  var bw = 58, bh = 34, bx = W - pad - bw, by = 16;
+  rr(bx, by, bw, bh, 12);
+  ctx.fillStyle = 'rgba(42,34,58,.92)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(199,182,255,.5)'; ctx.stroke();
+  txt('返回', bx + bw / 2, by + 22, Math.max(10, Math.round(W * 0.028)), C.ink, 'center', true);
+  shopHit(bx, by, bw, bh, function(){
+    SHOP.page = "";
+    SHOP.codex = false;
+    SHOP.decompArm = null;
+    SHOP.rats = SHOP.rats || [];
+    SHOP.sel = Math.max(0, Math.min(SHOP.sel | 0, SHOP.rats.length - 1));
+    if (SHOP.detail >= SHOP.rats.length) SHOP.detail = SHOP.sel;
+    sfx('tap');
+  });
+}
+
+/* 池子展示条：五条线的成年鼠横排，让玩家一眼看到"能抽到什么" */
+function drawPoolStrip(pad, y, h){
+  var lines = ['tank', 'blade', 'shot', 'hex', 'care'];
+  var n = lines.length;
+  var cell = Math.floor((W - pad * 2) / n);
+  rr(pad, y, W - pad * 2, h, 12);
+  ctx.fillStyle = 'rgba(255,255,255,.03)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.stroke();
+  for (var i = 0; i < n; i++){
+    var cx = pad + cell * i + cell / 2;
+    var rat = { line: lines[i], tier: 3, talents: [] };
+    drawRatAt(rat, cx, y + h * 0.52, Math.min(44, h * 0.62), 0.95);
+    txt(LINE_NAME[lines[i]] || '', cx, y + h - 6,
+        Math.max(8, Math.round(W * 0.022)), C.muted, 'center');
+  }
+}
+
+/* 保底进度条：0 → 满 */
+function drawPityBar(x, y, w, cur, max, color){
+  var h = 6;
+  rr(x, y, w, h, 3);
+  ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fill();
+  var k = Math.max(0, Math.min(1, cur / Math.max(1, max)));
+  if (k > 0){
+    rr(x, y, Math.max(4, w * k), h, 3);
+    ctx.fillStyle = color || C.amber; ctx.fill();
+  }
+}
+
+function drawGachaTabs(pad, y){
+  var tabs = [['rat', '仓鼠池'], ['item', '道具池']];
+  var bw = 92, bh = 40, gap = 8;
+  var _tutGT = activeShopTut();
+  for (var i = 0; i < tabs.length; i++){
+    var x = pad + i * (bw + gap);
+    var on = GACHA_TAB === tabs[i][0];
+    rr(x, y, bw, bh, 20);
+    ctx.strokeStyle = on ? C.amber : 'rgba(199,182,255,.45)';
+    ctx.lineWidth = 1;
+    ctx.fillStyle = on ? C.amber : 'rgba(255,255,255,.05)';
+    ctx.fill();
+    ctx.stroke();
+    txt(tabs[i][1], x + bw / 2, y + 26, Math.max(11, Math.round(W * 0.031)),
+        on ? '#241d2e' : C.ink, 'center', true);
+    if (_tutGT && _tutGT.key === 'gacha' && _tutGT.pulse === 'gachaItem' && tabs[i][0] === 'item'){
+      setTutTarget(x, y, bw, bh, '点这里看道具池');
+    }
+    (function(key){
+      shopHit(x, y, bw, bh, function(){ GACHA_TAB = key; sfx('tap'); });
+    })(tabs[i][0]);
+  }
+}
+
+/* ================= 仓鼠详情页（梦幻西游式宠物面板） ================= */
+function ratStats(rat){
+  var id = ratId(rat);
+  var r = ROSTER[id] || ROSTER.worker;
+  var tal = rat.talents || [];
+  return {
+    name: r.name || '工鼠',
+    line: rat.line || 'none',
+    tier: rat.tier || 1,
+    hp: r.hp || 0,
+    atkMs: r.atkMs || 0,
+    baseDmg: r.baseDmg || 0,
+    act: r.act ? r.act.dmg : 0,
+    actKind: r.act ? r.act.kind : '',
+    need: r.need || 0,
+    eats: r.eats || '—',
+    talents: tal
+  };
+}
+
+function talentEffectText(id, lv){
+  var def = TALENT_DEF[id];
+  if (!def || !def.levels) return '';
+  var o = def.levels[Math.max(0, Math.min(def.levels.length, lv) - 1)] || {};
+  var names = { dr: '减伤', heal: '击杀回血', atk: '攻速', pierce: '穿甲', crit: '暴击',
+                burn: '每秒灼烧', stack: '最大层数', amp: '易伤',
+                overflow: '溢出转盾', armor: '盾上限', haste: '攻速增益' };
+  var parts = [];
+  for (var k in o){
+    var v = o[k];
+    if (k === 'dr' || k === 'pierce' || k === 'crit' || k === 'atk' || k === 'amp' || k === 'haste'){
+      parts.push(names[k] + ' +' + Math.round(v * 100) + '%');
+    } else {
+      parts.push(names[k] + ' ' + v);
+    }
+  }
+  return parts.join(' · ');
+}
+
+/* 四维雷达：生命 / 输出 / 续航 / 辅助（都按 0–1 归一，便于横向比较） */
+function ratRadarStats(rat){
+  var r = ROSTER[ratId(rat)] || {};
+  var hp = r.hp || 1;
+  var dmg = (r.baseDmg || 0) + ((r.act && r.act.dmg) || 0) * 1.2;
+  var tal = rat.talents || [];
+  var hasCare = tal.some(function(t){ return t.id === 'care'; });
+  var hasHex = tal.some(function(t){ return t.id === 'hex'; });
+  var hasBlade = tal.some(function(t){ return t.id === 'blade'; });
+  var clamp01 = function(v){ return Math.max(0.08, Math.min(1, v)); };
+  return [
+    { k: '生命', v: clamp01(hp / 200) },
+    { k: '输出', v: clamp01(dmg / 40) },
+    { k: '续航', v: clamp01(0.25 + hp / 500 + (hasBlade ? 0.25 : 0)) },
+    { k: '辅助', v: clamp01(0.2 + tal.length * 0.22 + (hasCare ? 0.25 : 0) + (hasHex ? 0.12 : 0)) }
+  ];
+}
+
+function drawRatRadar(cx, cy, R, rat){
+  var st = ratRadarStats(rat);
+  var n = st.length;
+  ctx.save();
+  /* 背景网格：三层 */
+  for (var ring = 1; ring <= 3; ring++){
+    var rr0 = R * ring / 3;
+    ctx.beginPath();
+    for (var i = 0; i <= n; i++){
+      var a = -Math.PI / 2 + (i % n) * (Math.PI * 2 / n);
+      var x = cx + Math.cos(a) * rr0, y = cy + Math.sin(a) * rr0;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = ring === 3 ? 'rgba(232,172,80,.35)' : 'rgba(255,255,255,.09)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  for (var j = 0; j < n; j++){
+    var ang = -Math.PI / 2 + j * (Math.PI * 2 / n);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R);
+    ctx.strokeStyle = 'rgba(255,255,255,.08)';
+    ctx.stroke();
+  }
+  /* 数据多边形 */
+  ctx.beginPath();
+  for (var k = 0; k <= n; k++){
+    var idx = k % n;
+    var a2 = -Math.PI / 2 + idx * (Math.PI * 2 / n);
+    var rv = R * st[idx].v;
+    var px = cx + Math.cos(a2) * rv, py = cy + Math.sin(a2) * rv;
+    if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(232,172,80,.30)';
+  ctx.fill();
+  ctx.strokeStyle = '#ffd166';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  /* 顶点小方块 + 轴标签 */
+  for (var m = 0; m < n; m++){
+    var a3 = -Math.PI / 2 + m * (Math.PI * 2 / n);
+    var vx = cx + Math.cos(a3) * R * st[m].v, vy = cy + Math.sin(a3) * R * st[m].v;
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(Math.round(vx) - 2, Math.round(vy) - 2, 4, 4);
+    var lx = cx + Math.cos(a3) * (R + 12), ly = cy + Math.sin(a3) * (R + 10);
+    txt(st[m].k, lx, ly + 4, Math.max(8, Math.round(W * 0.023)), C.muted, 'center');
+  }
+  ctx.restore();
+}
+
+/* 详情页的「可用转职证」：能吃的证列出来，点一下就用在这只鼠身上 */
+function drawGearBag(x, y, w, rat, idx){
+  var opts = gearOptionsFor(rat);
+  var rowH = 28;
+  var h = 26 + Math.max(1, opts.length) * rowH + 6;
+  rr(x, y, w, h, 12);
+  ctx.fillStyle = 'rgba(255,255,255,.03)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.stroke();
+  txt('可用转职证', x + 12, y + 18, Math.max(9, Math.round(W * 0.026)), C.amber, 'left', true);
+  txt('已有 ' + gearCountAll() + ' 张', x + w - 12, y + 18,
+      Math.max(8, Math.round(W * 0.023)), C.muted, 'right');
+
+  if (!opts.length){
+    txt(rat.tier >= 4 ? '已经满阶，用不上了' : '没有能用的转职证 —— 商店 / 道具池可获得',
+        x + 12, y + 44, Math.max(9, Math.round(W * 0.024)), C.muted, 'left');
+    return;
+  }
+  for (var i = 0; i < opts.length && i < 3; i++){
+    var o = opts[i];
+    var by = y + 28 + i * rowH;
+    var bw = w - 24, bh = 26;
+    rr(x + 12, by, bw, bh, 13);
+    ctx.fillStyle = 'rgba(232,172,80,.16)'; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(232,172,80,.6)'; ctx.stroke();
+    /* 证书图标：cert-<阶>（青/银/金/深红），有就画在左边 */
+    var certImg = (typeof artFromMap === 'function') ? artFromMap(unitArtMap(), ['cert-' + (o.tier - 1)]) : null;
+    if (certImg){
+      ctx.save(); ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(certImg, x + 16, by + 2, 22, 22);
+      ctx.restore();
+    }
+    txt('使用 ' + (LINE_NAME[o.line] || o.line) + (TIER_LABEL[o.tier] || '') + '证 ×' + o.count,
+        x + 44, by + 18, Math.max(10, Math.round(W * 0.027)), '#ffd98a', 'left', true);
+    txt('→ ' + (LINE_NAME[o.line] || o.line) + ' · ' + (TIER_LABEL[o.tier] || ''),
+        x + w - 22, by + 18, Math.max(9, Math.round(W * 0.024)), C.muted, 'right');
+    (function(key){
+      shopHit(x + 12, by, bw, bh, function(){
+        if (gearUse(idx, key)){
+          floatText('转职成功', W / 2, Math.round(H * 0.34), '#ffd98a', true);
+        } else { sfx('invalid'); }
+      });
+    })(o.key);
+  }
+}
+
+/* 详情页「技能」：名称 + 等级 + 类型 + 目标数 + 冷却（S2 只展示） */
+function drawSkillBlock(x, y, w, rat){
+  var list = rat.skills || [];
+  var rows = Math.min(3, Math.max(1, list.length));
+  var h = 26 + rows * 26 + 4;
+  rr(x, y, w, h, 12);
+  ctx.fillStyle = 'rgba(255,255,255,.03)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.stroke();
+  txt('技能', x + 12, y + 18, Math.max(9, Math.round(W * 0.026)), C.amber, 'left', true);
+  txt(list.length ? ('共 ' + list.length + ' 个' + (list.length > 3 ? '（显示前 3）' : '')) : '暂无',
+      x + w - 12, y + 18, Math.max(8, Math.round(W * 0.023)), C.muted, 'right');
+
+  if (!list.length){
+    txt('抽卡有机会携带（含魔法/增益），组装可以继续堆', x + 12, y + 42,
+        Math.max(9, Math.round(W * 0.0235)), C.muted, 'left');
+    return;
+  }
+  var roman = ['Ⅰ', 'Ⅱ', 'Ⅲ'];
+  for (var i = 0; i < list.length && i < 3; i++){
+    var sk = list[i];
+    var def = skillDefs()[sk.id] || {};
+    var ry = y + 26 + i * 26;
+    var kindCol = def.kind === 'mag' ? '#8fb8ff' : (def.kind === 'buff' ? '#79c98a' : '#ffb37a');
+    txt((def.name || sk.id) + ' ' + (roman[(sk.lv || 1) - 1] || ''),
+        x + 12, ry + 12, Math.max(10, Math.round(W * 0.027)), kindCol, 'left', true);
+    var tgt = (def.targets || [1, 1, 1])[(sk.lv || 1) - 1] || 1;
+    var cd = Math.round(((def.cd || [0, 0, 0])[(sk.lv || 1) - 1] || 0) / 1000);
+    txt(skillKindLabel(def.kind) + ' · ' + tgt + ' 目标 · ' + cd + 's',
+        x + w - 12, ry + 12, Math.max(8, Math.round(W * 0.023)), C.muted, 'right');
+  }
+
+}
+
+/* ================= 仓鼠详情（页签式，一屏放得下） =================
+   原来把天赋 / 技能 / 转职证 / 能力全堆在一屏，手机上会被裁掉且无法下拉。
+   现在拆成四个页签，每页只画一块内容，底部操作固定。 */
+function drawRatDetail(){
+  /* 索引兜底：仓鼠被存盒/分解后可能越界 */
+  if (!SHOP.rats || !SHOP.rats[SHOP.detail | 0]){
+    SHOP.page = '';
+    SHOP.detail = Math.max(0, Math.min(SHOP.sel | 0, (SHOP.rats || []).length - 1));
+    drawShop();
+    return;
+  }
+  HITS = [];
+  var pad = L.pad;
+  var idx = SHOP.detail | 0;
+  var rat = SHOP.rats[idx];
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  drawShopBg();
+
+  txt("仓鼠详情", pad, 39, Math.round(W * 0.045), C.ink, "left", true);
+  gachaBackBtn(pad);
+
+  if (!rat){
+    txt("这只仓鼠不在了（可能被分解 / 组装了）", W / 2, H * 0.4,
+        Math.max(11, Math.round(W * 0.032)), C.muted, "center");
+    return;
+  }
+
+  var st = ratStats(rat);
+  var onSquad = SHOP.squad.indexOf(idx) >= 0;
+
+  /* ---------- 顶部：立绘 + 概要 ---------- */
+  var cardY = 60, cardH = 118;
+  rr(pad, cardY, W - pad * 2, cardH, 14);
+  ctx.fillStyle = 'rgba(34,27,48,.9)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = "rgba(232,172,80,.42)"; ctx.stroke();
+
+  var headImg = ratArt64(rat);
+  var box = 90, ax = pad + 12, ay = cardY + 14;
+  rr(ax, ay, box, box, 12);
+  ctx.fillStyle = "rgba(255,255,255,.04)"; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = "rgba(255,255,255,.07)"; ctx.stroke();
+  if (headImg){
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    var drawSide = 64;
+    ctx.drawImage(headImg,
+      Math.round(ax + (box - drawSide) / 2),
+      Math.round(ay + (box - drawSide) / 2), drawSide, drawSide);
+    ctx.restore();
+  }
+  if (rat.line && rat.line !== "none") drawClassGlyph(rat.line, ax + box - 14, ay + box - 14, 22);
+
+  var tx = ax + box + 14;
+  txt(st.name, tx, cardY + 30, Math.round(W * 0.045), C.ink, "left", true);
+  txt(ratLineLabel(rat) + (onSquad ? " · 上场中" : ""), tx, cardY + 51,
+      Math.max(10, Math.round(W * 0.027)), onSquad ? "#79c98a" : '#b5acc9', "left", true);
+  var dg = drawGradeBadge(rat, W - pad - 12, cardY + 14, false);
+  txt(dg.key + "级·" + dg.name + "  ·  天赋 " + (rat.talents || []).length + "/3  ·  技能 " + (rat.skills || []).length,
+      tx, cardY + 72, Math.max(10, Math.round(W * 0.025)), dg.col, "left", true);
+  var uTmp = makeUnit(ratId(rat), 0);
+  var magVal = (typeof unitMag === "function") ? unitMag(uTmp) : 0;
+  txt("生命 " + st.hp + " · 出手 " + (st.atkMs ? (st.atkMs / 1000).toFixed(1) + "s" : "不攻击") +
+      " · 法强 " + magVal,
+      tx, cardY + 93, Math.max(10, Math.round(W * 0.024)), '#b5acc9', "left");
+
+  /* ---------- 页签 ---------- */
+  var tabs = ["天赋", "技能", "转职证", "能力"];
+  var tabY = cardY + cardH + 10, tabH = 38;
+  var tw = Math.floor((W - pad * 2 - 3 * 6) / 4);
+  SHOP.detailTab = Math.max(0, Math.min(3, SHOP.detailTab | 0));
+  var _tutDTab = activeShopTut();
+  var _wantDTab = -1;
+  if (_tutDTab && _tutDTab.key === 'step2' && hasAnyItemInBag()){
+    var hasBk = false;
+    for (var _bk in (SHOP.books || {})) if ((SHOP.books[_bk] | 0) > 0) hasBk = true;
+    _wantDTab = hasBk ? 1 : 2;
+  }
+  for (var i = 0; i < tabs.length; i++){
+    var bx = pad + i * (tw + 6);
+    var on = (SHOP.detailTab | 0) === i;
+    rr(bx, tabY, tw, tabH, 19);
+    ctx.fillStyle = on ? C.amber : 'rgba(34,27,48,.86)'; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = on ? C.amber : 'rgba(199,182,255,.42)'; ctx.stroke();
+    txt(tabs[i], bx + tw / 2, tabY + 24, Math.max(11, Math.round(W * 0.029)),
+        on ? "#241d2e" : C.ink, "center", true);
+    if (i === _wantDTab && !on){
+      setTutTarget(bx, tabY, tw, tabH, i === 1 ? '点进技能页学习' : '点进转职证页使用');
+    }
+    (function(k){
+      shopHit(bx, tabY, tw, tabH, function(){ SHOP.detailTab = k; sfx("tap"); });
+    })(i);
+  }
+
+  var cy0 = tabY + tabH + 12;
+
+  /* ---------- 页签内容 ---------- */
+  if ((SHOP.detailTab | 0) === 0){
+    var slotH = 60, sy = cy0;
+    for (var t = 0; t < 3; t++){
+      var tal = (rat.talents || [])[t];
+      var y = sy + t * (slotH + 10);
+      rr(pad, y, W - pad * 2, slotH, 12);
+      ctx.fillStyle = tal ? "rgba(46,36,52,.9)" : "rgba(28,22,40,.8)"; ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = tal ? "rgba(232,172,80,.52)" : 'rgba(255,255,255,.1)'; ctx.stroke();
+      txt("槽" + (t + 1), pad + 10, y + 20, 10, '#a89ec0', "left", true);
+      if (!tal){
+        txt(t === 0 ? "本职业天赋（转职后觉醒）" : "未开启（抽卡有概率携带）",
+            pad + 46, y + 35, Math.max(10, Math.round(W * 0.026)), "#8f86a6", "left");
+        continue;
+      }
+      var def = TALENT_DEF[tal.id] || {};
+      var roman = ["Ⅰ", "Ⅱ", "Ⅲ"];
+      drawTalentIcon(tal.id, pad + 26, y + 34, 24);
+      txt((def.name || tal.id) + " " + (roman[(tal.lv || 1) - 1] || ""),
+          pad + 48, y + 24, Math.max(12, Math.round(W * 0.032)), "#ffd98a", "left", true);
+      txt(talentEffectText(tal.id, tal.lv || 1), pad + 48, y + 45,
+          Math.max(10, Math.round(W * 0.025)), C.ink, "left");
+      var rbw = 52, rbh = 26, rbx = W - pad - rbw - 10, rby = y + Math.round((slotH - rbh) / 2);
+      var armed = REROLL_ARM === (idx + ":" + t);
+      var canR = (SHOP.shard | 0) >= REROLL_COST;
+      rr(rbx, rby, rbw, rbh, 13);
+      ctx.fillStyle = armed ? "rgba(217,109,85,.65)" : (canR ? "rgba(199,182,255,.22)" : "rgba(36,29,46,.85)"); ctx.fill();
+      ctx.strokeStyle = armed ? "#d96d55" : (canR ? "rgba(199,182,255,.78)" : "#3c3352");
+      ctx.lineWidth = 1; ctx.stroke();
+      txt(armed ? "确认?" : ("洗 " + REROLL_COST), rbx + rbw / 2, rby + 17,
+          Math.max(9, Math.round(W * 0.024)), armed ? "#fff" : (canR ? "#e4dcff" : "#7d7396"), "center", true);
+      (function(slotIndex){
+        shopHit(rbx, rby, rbw, rbh, function(){
+          if ((SHOP.shard | 0) < REROLL_COST){ sfx("invalid"); return; }
+          var key = idx + ":" + slotIndex;
+          if (REROLL_ARM !== key){ REROLL_ARM = key; sfx("tap"); return; }
+          REROLL_ARM = "";
+          var res = rerollTalent(idx, slotIndex);
+          if (res) floatText("洗练 " + ["Ⅰ","Ⅱ","Ⅲ"][res.from - 1] + "→" + ["Ⅰ","Ⅱ","Ⅲ"][res.to - 1],
+                              W / 2, Math.round(H * 0.33), res.to > res.from ? "#ffd98a" : "#d96d55", true);
+        });
+      })(t);
+    }
+    txt("洗练消耗 " + REROLL_COST + " 碎片 · 概率 Ⅰ 62% / Ⅱ 30% / Ⅲ 8%", pad, sy + 3 * (slotH + 10) + 10,
+        Math.max(10, Math.round(W * 0.025)), "#b5acc9", "left");
+  } else if ((SHOP.detailTab | 0) === 1){
+    /* ---------- 技能：已学会 / 可学习(有书) / 缺书 ---------- */
+    var roman2 = ["Ⅰ", "Ⅱ", "Ⅲ"];
+    var known = rat.skills || [];
+    var pool = (((RULES && RULES.skillBooks) || {})[rat.line] || []);
+    var books = SHOP.books || {};
+    var knownIds = {};
+    for (var kk = 0; kk < known.length; kk++) knownIds[known[kk].id] = 1;
+    var learnOk = [], learnNo = [];
+    for (var pp = 0; pp < pool.length; pp++){
+      var sid0 = pool[pp];
+      if (knownIds[sid0]) continue;
+      if ((books[sid0] | 0) > 0) learnOk.push(sid0); else learnNo.push(sid0);
+    }
+
+    var bookCount = 0;
+    for (var bk in books) bookCount += (books[bk] | 0);
+    txt("已学 " + known.length + " · 可学 " + learnOk.length + " · 已有技能书 " + bookCount + " 本",
+        pad, cy0 + 4, Math.max(10, Math.round(W * 0.025)), '#b5acc9', "left");
+
+    var yy1 = cy0 + 24;
+    function secTitle(label, color, yAt){
+      txt(label, pad, yAt, Math.max(11, Math.round(W * 0.028)), color, "left", true);
+    }
+    function skillRow(sid, yAt, tone, rightLabel, rightOn, onTap, sub, descLine){
+      var rh = 48;
+      rr(pad, yAt, W - pad * 2, rh, 10);
+      ctx.fillStyle = tone.bg; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = tone.line; ctx.stroke();
+      var hasIc = drawSkillIcon(sid, pad + 22, yAt + 24, 24);
+      var d0 = skillDefs()[sid] || {};
+      var lx0 = pad + (hasIc ? 42 : 12);
+      txt((d0.name || sid) + (sub || ""), lx0, yAt + (descLine ? 20 : 29),
+          Math.max(11, Math.round(W * 0.028)), tone.text, "left", true);
+      if (descLine){
+        txt(descLine, lx0, yAt + 38, Math.max(9, Math.round(W * 0.023)), '#b5acc9', "left");
+      }
+      if (rightLabel){
+        var bw0 = 72, bx0 = W - pad - bw0 - 8;
+        rr(bx0, yAt + 11, bw0, 26, 13);
+        ctx.fillStyle = rightOn ? C.amber : "#241d2e"; ctx.fill();
+        if (!rightOn){ ctx.lineWidth = 1; ctx.strokeStyle = "#3c3352"; ctx.stroke(); }
+        txt(rightLabel, bx0 + bw0 / 2, yAt + 28, Math.max(10, Math.round(W * 0.025)),
+            rightOn ? "#241d2e" : "#8f86a6", "center", true);
+        if (rightOn){
+          var _tutSk = activeShopTut();
+          if (_tutSk && _tutSk.key === 'step2') setTutTarget(bx0, yAt + 11, bw0, 26, '点这里学习技能');
+        }
+        if (onTap) shopHit(bx0, yAt + 11, bw0, 26, onTap);
+      }
+    }
+
+    secTitle("已学会 " + known.length, C.ink, yy1 + 12);
+    yy1 += 24;
+    if (!known.length){
+      txt("还没有技能 —— 抽卡有概率携带 / 用技能书学", pad, yy1 + 14,
+          Math.max(10, Math.round(W * 0.024)), "#a89ec0", "left");
+      yy1 += 28;
+    } else {
+      for (var k2 = 0; k2 < known.length && yy1 < H - 220; k2++){
+        var d2 = skillDefs()[known[k2].id] || {};
+        var lv2 = Math.min(3, Math.max(1, known[k2].lv || 1));
+        var tg = (d2.targets || [1,1,1])[lv2 - 1] || 1;
+        var cd2 = Math.round(((d2.cd || [0,0,0])[lv2 - 1] || 0) / 1000);
+        var kindCol2 = d2.kind === 'mag' ? '#8fb8ff' : (d2.kind === 'buff' ? '#79c98a' : '#ffb37a');
+        var desc2 = (d2.desc || '') + (cd2 ? (' · ' + tg + '体/' + cd2 + 's') : '');
+        skillRow(known[k2].id, yy1,
+          { bg: "rgba(34,27,48,.88)", line: "rgba(255,255,255,.14)", text: kindCol2 },
+          null, false, null, " " + roman2[lv2 - 1], desc2);
+        yy1 += 54;
+      }
+    }
+
+    if (rat.line === "none"){
+      yy1 += 6;
+      pxPanel(pad, yy1, W - pad * 2, 34, 'rgba(34,27,48,.88)', 'rgba(232,172,80,.35)', 1);
+      txt("工鼠尚未转职 —— 先在「转职证」页转职，才能学技能书", pad + 12, yy1 + 21,
+          Math.max(10, Math.round(W * 0.024)), "#ffd98a", "left");
+      yy1 += 44;
+    } else if (learnOk.length){
+      secTitle("可学习（已有本职业技能书）", "#ffd98a", yy1 + 14);
+      yy1 += 24;
+      for (var lo = 0; lo < learnOk.length && yy1 < H - 200; lo++){
+        var sid1 = learnOk[lo];
+        var d1 = skillDefs()[sid1] || {};
+        (function(sidX, descX){
+          skillRow(sidX, yy1,
+            { bg: "rgba(56,42,26,.88)", line: "rgba(232,172,80,.68)", text: "#ffd98a" },
+            "学习 ×" + (SHOP.books[sidX] | 0), true, function(){
+              if ((SHOP.books[sidX] | 0) <= 0){ sfx("invalid"); return; }
+              SHOP.books[sidX]--;
+              rat.skills = rat.skills || [];
+              rat.skills.push({ id: sidX, lv: 1 });
+              pushLog("学会了《" + skillName(sidX) + "》");
+              if (SHOP.tutDone && !SHOP.tutDone.step2){
+                markTutDone('step2');
+                if (typeof floatText === 'function') floatText('完成第2课 · 强化成功！', W / 2, Math.round(H * 0.36), '#ffd166', true);
+              }
+              rebuildUnitsIfShop(); shopSave(); sfx("pick");
+            }, "", descX);
+        })(sid1, d1.desc || '');
+        yy1 += 54;
+      }
+    }
+    if (!learnOk.length && yy1 < H - 170){
+      var gy0 = Math.min(yy1 + 6, H - 196);
+      pxBtn(pad, gy0, W - pad * 2, 42, 'rgba(72,58,116,.92)', '#332659', 'rgba(199,182,255,.72)', true);
+      txt(bookCount > 0 ? ('已有 ' + bookCount + ' 本其它职业技能书 · 去商店逛逛') : '暂无可用技能书 · 去商店购买',
+          W / 2, gy0 + 24, Math.max(10, Math.round(W * 0.026)), "#efeaff", "center", true);
+      shopHit(pad, gy0, W - pad * 2, 42, function(){ SHOP.page = ''; SHOP.mainTab = 'shop'; sfx('tap'); });
+      yy1 = gy0 + 50;
+    }
+
+    if (learnNo.length && yy1 < H - 165){
+      secTitle("未拥有本职业技能书", '#b5acc9', yy1 + 14);
+      yy1 += 24;
+      for (var ln = 0; ln < learnNo.length && yy1 < H - 180; ln++){
+        var dNo = skillDefs()[learnNo[ln]] || {};
+        skillRow(learnNo[ln], yy1,
+          { bg: "rgba(28,22,40,.82)", line: "rgba(255,255,255,.08)", text: "#9d93b5" },
+          "缺书", false, null, "", dNo.desc || '');
+        yy1 += 52;
+      }
+    }
+
+  } else if ((SHOP.detailTab | 0) === 2){
+    /* ---------- 转职证：分成「能用 / 不能用+原因」 ---------- */
+    var g = gearList();
+    var usable = [], useless = [];
+    var curTier = rat.tier || 1, curLine = rat.line || "none";
+    for (var key in g){
+      var n0 = g[key] | 0;
+      if (n0 <= 0) continue;
+      var kp = key.split("-"), gl = kp[0], gt = parseInt(kp[1], 10);
+      var okLine = (curLine === "none") ? true : (curLine === gl);
+      var okTier = (gt === curTier + 1);
+      var item = { key: key, line: gl, tier: gt, count: n0 };
+      if (okLine && okTier) usable.push(item);
+      else {
+        item.why = (curTier >= 4) ? "已满阶" : (!okLine ? "线路不符" : "需 " + (curTier + 1) + " 阶证");
+        useless.push(item);
+      }
+    }
+    txt("已有转职证 " + gearCountAll() + " 张 · 这只鼠可用 " + usable.length + " 种",
+        pad, cy0 + 4, Math.max(10, Math.round(W * 0.025)), '#b5acc9', "left");
+    txt("当前：" + (curLine === "none" ? "工鼠（未转职）" : ((LINE_NAME[curLine] || "工鼠") + " " + (TIER_LABEL[curTier] || ""))),
+        W - pad, cy0 + 4, Math.max(10, Math.round(W * 0.025)), "#ffd98a", "right", true);
+
+    var cy1 = cy0 + 30;
+    function certRow(it, yAt, canUse){
+      rr(pad, yAt, W - pad * 2, 42, 10);
+      ctx.fillStyle = canUse ? "rgba(56,42,26,.88)" : "rgba(28,22,40,.82)"; ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = canUse ? "rgba(232,172,80,.7)" : "rgba(255,255,255,.1)"; ctx.stroke();
+      var cImg = (typeof artFromMap === "function") ? artFromMap(unitArtMap(), ["cert-" + (it.tier - 1)]) : null;
+      if (cImg){
+        ctx.save(); ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(cImg, pad + 8, yAt + 7, 28, 28);
+        ctx.restore();
+      }
+      txt((LINE_NAME[it.line] || it.line) + (TIER_LABEL[it.tier] || "") + "转职证 ×" + it.count,
+          pad + (cImg ? 44 : 12), yAt + 26, Math.max(11, Math.round(W * 0.027)),
+          canUse ? "#ffd98a" : "#9d93b5", "left", true);
+      if (canUse){
+        var bw1 = 64, bx1 = W - pad - bw1 - 8;
+        rr(bx1, yAt + 8, bw1, 26, 13);
+        ctx.fillStyle = C.amber; ctx.fill();
+        txt("使用", bx1 + bw1 / 2, yAt + 25, Math.max(10, Math.round(W * 0.025)), "#241d2e", "center", true);
+        var _tutG = activeShopTut();
+        if (_tutG && _tutG.key === 'step2') setTutTarget(bx1, yAt + 8, bw1, 26, '点这里转职');
+      } else {
+        txt(it.why || "不可用", W - pad - 12, yAt + 26, Math.max(10, Math.round(W * 0.025)), "#a89ec0", "right");
+      }
+    }
+
+    txt("可用于这只鼠", pad, cy1, Math.max(11, Math.round(W * 0.028)), "#ffd98a", "left", true);
+    cy1 += 18;
+    if (!usable.length){
+      txt(curTier >= 4 ? "已经满阶，用不上了" : "没有能用的转职证 —— 商店 / 道具池可获得",
+          pad, cy1 + 14, Math.max(10, Math.round(W * 0.024)), "#a89ec0", "left");
+      cy1 += 34;
+    } else {
+      for (var u0 = 0; u0 < usable.length && cy1 < H - 200; u0++){
+        (function(it0){
+          certRow(it0, cy1, true);
+          shopHit(pad, cy1, W - pad * 2, 42, function(){
+            if (gearUse(idx, it0.key)) floatText("转职成功", W / 2, Math.round(H * 0.30), "#ffd98a", true);
+            else sfx("invalid");
+          });
+        })(usable[u0]);
+        cy1 += 48;
+      }
+    }
+
+    if (useless.length && cy1 < H - 170){
+      txt("不可用 · " + useless.length, pad, cy1 + 10, Math.max(11, Math.round(W * 0.027)), '#b5acc9', "left", true);
+      cy1 += 24;
+      for (var v0 = 0; v0 < useless.length && cy1 < H - 190; v0++){
+        certRow(useless[v0], cy1, false);
+        cy1 += 48;
+      }
+    }
+    txt("提示：工鼠转二级有 30% 概率随机失去 1 个技能", pad, Math.min(cy1 + 14, H - 144),
+        Math.max(10, Math.round(W * 0.024)), "#a89ec0", "left");
+
+  } else {
+    /* ---------- 能力页：雷达卡 + 详细属性网格（消除下方 300px 大空白） ---------- */
+    var radCardH = 216;
+    rr(pad, cy0, W - pad * 2, radCardH, 14);
+    ctx.fillStyle = 'rgba(34,27,48,.86)'; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(232,172,80,.35)'; ctx.stroke();
+    drawRatRadar(W / 2, cy0 + Math.round(radCardH / 2), 68, rat);
+
+    var statY = cy0 + radCardH + 12;
+    var statH = 128;
+    rr(pad, statY, W - pad * 2, statH, 14);
+    ctx.fillStyle = 'rgba(34,27,48,.86)'; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.1)'; ctx.stroke();
+    txt('详细属性', pad + 14, statY + 22, Math.max(11, Math.round(W * 0.028)), '#ffd98a', 'left', true);
+
+    var resP = (typeof unitRes === 'function') ? Math.round(unitRes(uTmp, 'phys') * 100) : 0;
+    var resM = (typeof unitRes === 'function') ? Math.round(unitRes(uTmp, 'mag') * 100) : 0;
+    var rowsL = [
+      ['最大生命', String(st.hp)],
+      ['基础物攻', st.atkMs ? String(st.baseDmg) : '—'],
+      ['强化伤害', st.act ? String(st.act) : '—']
+    ];
+    var rowsR = [
+      ['出手间隔', st.atkMs ? (st.atkMs / 1000).toFixed(1) + ' s' : '不攻击'],
+      ['法术强度', String(magVal)],
+      ['物抗 / 魔抗', resP + '% / ' + resM + '%']
+    ];
+    var mid2 = pad + Math.round((W - pad * 2) * 0.52);
+    var sFs = Math.max(10, Math.round(W * 0.026));
+    for (var si2 = 0; si2 < 3; si2++){
+      var sy2 = statY + 48 + si2 * 26;
+      txt(rowsL[si2][0], pad + 14, sy2, sFs, '#a89ec0', 'left');
+      txt(rowsL[si2][1], mid2 - 14, sy2, sFs, C.ink, 'right', true);
+      txt(rowsR[si2][0], mid2, sy2, sFs, '#a89ec0', 'left');
+      txt(rowsR[si2][1], W - pad - 14, sy2, sFs, C.ink, 'right', true);
+    }
+  }
+
+  /* ---------- 底部操作 ---------- */
+  var bh = 44, byy = H - 98;
+  var bw = Math.round((W - pad * 2 - 16) / 3);
+  function act(i, label, enabled, color, depthCol, borderCol, onTap){
+    var bx = pad + i * (bw + 8);
+    pxBtn(bx, byy, bw, bh, enabled ? color : "rgba(36,29,46,.88)", depthCol,
+          enabled ? (borderCol || color) : "rgba(255,255,255,.14)", enabled);
+    txt(label, bx + bw / 2, byy + (enabled ? 26 : 27), Math.max(11, Math.round(W * 0.029)),
+        enabled ? "#24150e" : "#8f86a6", "center", true);
+    shopHit(bx, byy, bw, bh, onTap);
+  }
+  var _tutDetUp = activeShopTut();
+  if (_tutDetUp && _tutDetUp.key === 'step1' && !onSquad && squadOnCount() < fieldCap()){
+    setTutTarget(pad, byy, bw, bh, '点这里上场');
+  }
+  act(0, onSquad ? "下场" : "上场", true, onSquad ? "rgba(232,172,80,.88)" : C.amber, '#9c5f18', '#331b12', function(){
+    if (onSquad){
+      var kk = SHOP.squad.indexOf(idx);
+      if (kk >= 0) SHOP.squad[kk] = -1;
+    } else {
+      if (squadOnCount() >= fieldCap()){
+        var capNow2 = fieldCap();
+        var nextUnlock2 = capNow2 <= 2 ? '第2关' : (capNow2 <= 3 ? '第4关' : '第6关');
+        if (typeof floatText === 'function' && capNow2 < squadSlots()){
+          floatText('当前上限 ' + capNow2 + ' 只（' + nextUnlock2 + '解锁）', W / 2, Math.round(H * 0.42), '#ffd166', true);
+        }
+        sfx("invalid"); return;
+      }
+      if (squadLineCount(rat.line) >= maxSameLine(rat.line)){ sfx("invalid"); return; }
+      var slot = squadFirstEmpty();
+      if (slot >= 0){
+        SHOP.squad[slot] = idx;
+        if (squadOnCount() >= 3 && SHOP.tutDone && !SHOP.tutDone.step1){
+          markTutDone('step1');
+          if (typeof floatText === 'function') floatText('完成第1课 · 成功上场！', W / 2, Math.round(H * 0.36), '#ffd166', true);
+        }
+      }
+    }
+    rebuildUnitsIfShop(); shopSave(); sfx("tap");
+  });
+  act(1, "组装", true, "rgba(199,182,255,.92)", '#5c4b94', '#382a5e', function(){
+    SHOP.page = "fuse"; FUSE.main = idx; FUSE.sub = -1; FUSE.result = null; sfx("tap");
+  });
+  act(2, "分解", !onSquad && SHOP.rats.length > 1, "rgba(217,109,85,.92)", '#8a3424', '#4d1b12', function(){
+    if (onSquad || SHOP.rats.length <= 1){ sfx("invalid"); return; }
+    var gain = decompRat(idx);
+    if (gain > 0){ SHOP.page = ""; floatText("碎片 +" + gain, W / 2, Math.round(H * 0.4), "#c7b6ff", true); }
+  });
+  txt("双击仓鼠卡也能进这里 · 四个页签看不同信息", W / 2, H - 36,
+      Math.max(10, Math.round(W * 0.025)), "#a89ec0", "center");
+}
+
+/* 取某只鼠的像素贴图（没有就返回 null） */
+/* 职业图标（16×16 头像+武器，Tessera 生成）：用于卡片角标，一眼看出是什么职业 */
+/* 职业纹章：纯矢量绘制（盾 / 剑 / 弓 / 法杖 / 药箱），放在头像右边 */
+/* 技能图标（32×32 档，按 18px 绘制）：skill-<id> */
+function drawSkillIcon(id, cx, cy, size){
+  if (!id) return false;
+  var img = (typeof artFromMap === 'function') ? artFromMap(unitArtMap(), ['skill-' + id]) : null;
+  if (!img) return false;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(img, Math.round(cx - size / 2), Math.round(cy - size / 2), size, size);
+  ctx.restore();
+  return true;
+}
+
+function drawTalentIcon(id, cx, cy, size){
+  if (!id) return false;
+  var img = (typeof artFromMap === 'function') ? artFromMap(unitArtMap(), ['talent-' + id]) : null;
+  if (!img) return false;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(img, Math.round(cx - size / 2), Math.round(cy - size / 2), size, size);
+  ctx.restore();
+  return true;
+}
+
+function drawClassGlyph(line, cx, cy, size){
+  if (!line || line === 'none') return false;
+  var s2 = size / 16;                       /* 以 16 为设计网格 */
+  ctx.save();
+  ctx.translate(cx - size / 2, cy - size / 2);
+  ctx.scale(s2, s2);
+  ctx.lineWidth = 1.4;
+  var steel = '#b9c2cf', steelD = '#6f7787', wood = '#96623a', green = '#5cac6c',
+      blue = '#5ca8f4', ink = '#2a1d18';
+  ctx.lineJoin = 'round';
+  if (line === 'tank'){                       /* 盾 */
+    ctx.beginPath();
+    ctx.moveTo(3, 3); ctx.lineTo(13, 3); ctx.lineTo(13, 9);
+    ctx.quadraticCurveTo(13, 13, 8, 15);
+    ctx.quadraticCurveTo(3, 13, 3, 9);
+    ctx.closePath();
+    ctx.fillStyle = steel; ctx.fill();
+    ctx.strokeStyle = ink; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(8, 4); ctx.lineTo(8, 13);
+    ctx.strokeStyle = steelD; ctx.stroke();
+  } else if (line === 'blade'){               /* 剑 */
+    ctx.beginPath();
+    ctx.moveTo(8, 1); ctx.lineTo(10, 9); ctx.lineTo(8, 11);
+    ctx.lineTo(6, 9); ctx.closePath();
+    ctx.fillStyle = steel; ctx.fill();
+    ctx.strokeStyle = ink; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(5, 11); ctx.lineTo(11, 11);
+    ctx.strokeStyle = steelD; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(8, 11); ctx.lineTo(8, 15);
+    ctx.strokeStyle = wood; ctx.lineWidth = 2; ctx.stroke();
+  } else if (line === 'shot'){                /* 弓 */
+    ctx.beginPath();
+    ctx.arc(5, 8, 6, -Math.PI * 0.42, Math.PI * 0.42);
+    ctx.strokeStyle = wood; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(5, 2); ctx.lineTo(5, 14);
+    ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(3, 8); ctx.lineTo(14, 8);
+    ctx.strokeStyle = steel; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(14, 8); ctx.lineTo(11, 6); ctx.lineTo(11, 10);
+    ctx.closePath();
+    ctx.fillStyle = steel; ctx.fill();
+  } else if (line === 'hex'){                 /* 法杖 + 蓝晶 */
+    ctx.beginPath(); ctx.moveTo(9, 5); ctx.lineTo(9, 15);
+    ctx.strokeStyle = wood; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath(); ctx.arc(9, 4, 3, 0, Math.PI * 2);
+    ctx.fillStyle = blue; ctx.fill();
+    ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.stroke();
+    ctx.beginPath(); ctx.arc(8, 3, 1, 0, Math.PI * 2);
+    ctx.fillStyle = '#d8ecff'; ctx.fill();
+  } else {                                    /* 药箱 */
+    ctx.beginPath();
+    ctx.rect(2, 5, 12, 9);
+    ctx.fillStyle = green; ctx.fill();
+    ctx.strokeStyle = ink; ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(8, 7); ctx.lineTo(8, 12);
+    ctx.moveTo(5.5, 9.5); ctx.lineTo(10.5, 9.5);
+    ctx.strokeStyle = '#f4f8ff'; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.beginPath();
+    ctx.rect(6, 3, 4, 2);
+    ctx.fillStyle = '#9ad6a4'; ctx.fill();
+    ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.stroke();
+  }
+  ctx.restore();
+  return true;
+}
+
+function classIconImg(line){
+  if (!line || line === 'none') return null;
+  return (typeof artFromMap === 'function') ? artFromMap(unitArtMap(), ['class-' + line]) : null;
+}
+function drawClassIcon(line, cx, cy, size){
+  var img = classIconImg(line);
+  if (!img) return false;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, Math.round(cx - size / 2), Math.round(cy - size / 2), size, size);
+  ctx.restore();
+  return true;
+}
+
+/* 取某只鼠的 64×64 形象：优先 UNIT_FRAMES 的 idle1（新美术），再退回静态贴图 */
+function ratArt64(rat){
+  if (!rat) return null;
+  var key = (rat.line || 'none') + '-' + (rat.tier || 1);
+  try {
+    if (typeof unitFrameImg === 'function'){
+      var f = unitFrameImg(key, 'idle1');
+      if (f) return f;
+    }
+  } catch (e) {}
+  return (typeof artFromMap === 'function')
+    ? artFromMap(unitArtMap(), [key, 'none-1', 'none-1']) : null;
+}
+
+function ratArtImg(rat){
+  return ratArt64(rat);
+}
+
+/* 在 (cx, cy) 画一只鼠（贴图优先，矢量兜底），size 为边长 */
+function drawRatAt(rat, cx, cy, size, alpha){
+  var img = ratArtImg(rat);
+  ctx.save();
+  if (typeof alpha === 'number') ctx.globalAlpha = alpha;
+  if (img){
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, Math.round(cx - size / 2), Math.round(cy - size / 2), size, size);
+  } else if (typeof drawHamsterArt === 'function'){
+    drawHamsterArt(cx - size * 0.5, cy - size * 0.42, size * 0.9,
+                   { line: rat && rat.line, cls: rat && rat.line, tier: rat && rat.tier });
+  }
+  ctx.restore();
+}
+
+/* 天赋串：硬化Ⅲ 复苏Ⅱ */
+function talentText(rat){
+  var ts = (rat && rat.talents) || [];
+  var roman = ['Ⅰ', 'Ⅱ', 'Ⅲ'];
+  return ts.map(function(t){
+    return (TALENT_DEF[t.id] ? TALENT_DEF[t.id].name : t.id) + roman[(t.lv || 1) - 1];
+  }).join(' ');
+}
+
+function drawGacha(){
+  HITS = [];
+  var pad = L.pad;
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  drawShopBg();
+  if (revealActive()){ drawGachaReveal(); return; }
+  txt('抽奖', pad, 39, Math.round(W * 0.048), C.ink, 'left', true);
+  gachaBackBtn(pad);
+  txt('金币 ' + SHOP.coins, W - pad, 70, Math.max(11, Math.round(W * 0.029)), C.amber, 'right', true);
+  txt('碎片 ' + (SHOP.shard | 0), W - pad, 90, Math.max(11, Math.round(W * 0.029)), '#c7b6ff', 'right', true);
+
+  drawGachaTabs(pad, 58);
+
+  var cfg = gachaCfg();
+  var isRat = GACHA_TAB === 'rat';
+  var c = isRat ? cfg.rat : cfg.item;
+  var pityMax = isRat ? (c.pityDouble || 20) : (c.pityGear || 10);
+  var pityLeft = Math.max(0, pityMax - (SHOP.gachaPity | 0));
+
+  /* 概率面板 */
+  var py = 104, ph = 256;
+  rr(pad, py, W - pad * 2, ph, 14);
+  ctx.fillStyle = 'rgba(34,27,48,.9)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(232,172,80,.42)'; ctx.stroke();
+
+  if (isRat){
+    txt('仓鼠池 · 单抽 ' + c.cost + ' · 十连 ' + (c.tenCost || c.cost * 9), pad + 14, py + 23,
+        Math.round(W * 0.034), C.ink, 'left', true);
+    txt('获取新工鼠途径之二：可抽工鼠/二/三级，自带天赋与主动技', pad + 14, py + 41,
+        Math.max(9.5, Math.round(W * 0.024)), '#b8ffd0', 'left');
+    txt('工鼠 91.5% · 二级 8% · 三级 0.5%', pad + 14, py + 58,
+        Math.max(10, Math.round(W * 0.025)), '#ffd98a', 'left');
+    txt('技能 0/1/2/3 = 30/42/22/6% · 等级 Ⅰ62/Ⅱ30/Ⅲ8', pad + 14, py + 75,
+        Math.max(9.5, Math.round(W * 0.024)), '#ffd98a', 'left');
+    txt('十抽保底一只二级 —— 距保底 ' + pityLeft + ' 抽', pad + 14, py + 92,
+        Math.max(9.5, Math.round(W * 0.024)), '#b5acc9', 'left');
+    txt('槽1 必为本职业天赋，槽2/3 可跨职业', pad + 14, py + 108,
+        Math.max(9.5, Math.round(W * 0.0235)), '#a89ec0', 'left');
+  } else {
+    txt('道具池 · 单抽 ' + c.cost + ' · 十连 ' + (c.tenCost || c.cost * 9), pad + 14, py + 23,
+        Math.round(W * 0.034), C.ink, 'left', true);
+    txt('抽转职证、金币与碎片，多余碎片也能在下方免费换抽', pad + 14, py + 41,
+        Math.max(9.5, Math.round(W * 0.024)), '#b8ffd0', 'left');
+    txt('金币 +30 40% · 碎片 ×1 30%', pad + 14, py + 60,
+        Math.max(10, Math.round(W * 0.025)), '#ffd98a', 'left');
+    txt('转职证 25%（无鼠可升折 2 碎片）· 大奖 5%', pad + 14, py + 78,
+        Math.max(9.5, Math.round(W * 0.024)), '#ffd98a', 'left');
+    txt('十连保底：必出 1 张转职证 —— 距保底 ' + pityLeft + ' 抽', pad + 14, py + 96,
+        Math.max(9.5, Math.round(W * 0.024)), '#b5acc9', 'left');
+  }
+
+  /* 最近结果 */
+  var listY = py + 128;
+  txt(isRat ? '本次结果' : '上次结果', pad + 14, listY, Math.max(10, Math.round(W * 0.026)), '#b5acc9', 'left', true);
+  var hasResult = isRat ? (GACHA_LAST && GACHA_LAST.length > 0) : !!SLOT.last;
+  if (!hasResult){
+    txt(isRat ? '还没有抽过 —— 点下面「单抽」或「十连」开始' : '还没有摇过 —— 点下面「单抽」试试手气',
+        pad + 14, listY + 28, Math.max(10, Math.round(W * 0.025)), '#9d93b5', 'left');
+  }
+  if (isRat){
+    var recent = GACHA_LAST.slice(-10);
+    for (var i = 0; i < recent.length; i++){
+      var r = recent[i];
+      var ly = listY + 26 + Math.floor(i / 5) * 32;
+      var lx = pad + 14 + (i % 5) * 62;
+      rr(lx, ly - 12, 58, 28, 8);
+      ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fill();
+      var tal = (r.rat.talents || []).map(function(t){ return (TALENT_DEF[t.id] ? TALENT_DEF[t.id].name : t.id).slice(0,1) + t.lv; }).join(' ');
+      txt((LINE_NAME[r.rat.line] || '').slice(0, 1), lx + 12, ly + 4, 9, C.muted, 'center');
+      txt(tal || '—', lx + 34, ly + 4, 8, '#ffd98a', 'center', true);
+      if (r.shard) txt('+' + r.shard + '碎', lx + 29, ly + 13, 7, '#c7b6ff', 'center');
+    }
+  } else if (SLOT.last){
+    txt(SLOT.last, pad + 14, listY + 28,
+        Math.max(11, Math.round(W * 0.032)), '#ffd98a', 'left', true);
+  }
+
+  /* 抽卡按钮 */
+  var btnY = py + ph - 54, bw = Math.round((W - pad * 2 - 24) / 2), bh = 44;
+  var canOne = SHOP.coins >= (c.cost || 20);
+  var canTen = SHOP.coins >= (c.tenCost || (c.cost || 20) * 9);
+  var _tutGP = activeShopTut();
+  if (_tutGP && _tutGP.key === 'gacha' && _tutGP.pulse === 'gachaPull' && !isRat && canOne){
+    setTutTarget(pad + 8, btnY, bw, bh, '点这里试抽道具');
+  }
+  function gbtn(x, label, enabled, onTap){
+    pxBtn(x, btnY, bw, bh, enabled ? C.amber : '#241d2e', '#9c5f18', enabled ? '#331b12' : '#3c3352', enabled);
+    txt(label, x + bw / 2, btnY + (enabled ? 26 : 28), Math.max(11, Math.round(W * 0.035)),
+        enabled ? '#24150e' : '#7d7396', 'center', true);
+    shopHit(x, btnY, bw, bh, onTap);
+  }
+  gbtn(pad + 8, '单抽 ' + (c.cost || 20), canOne, function(){
+    if (SHOP.coins < (c.cost || 20)){ sfx('invalid'); return; }
+    if (isRat){
+      var r1 = ratGachaRoll();
+      if (r1) startReveal([r1]);
+    } else {
+      SHOP.coins -= (c.cost || 20);
+      var p1 = slotResolve();
+      if (SHOP.tutDone && !SHOP.tutDone.gacha) markTutDone('gacha');
+      startReveal([{ isItem: true, prize: p1 }]);
+    }
+    GACHA_FLASH = { t0: performance.now(), text: '', tier: 0 };
+  });
+  gbtn(pad + 16 + bw, '十连 ' + (c.tenCost || (c.cost || 20) * 9), canTen, function(){
+    if (isRat){
+      if (SHOP.coins < (c.tenCost || c.cost * 9)){ sfx('invalid'); return; }
+      var many = ratGachaTen();
+      if (many && many.length) startReveal(many);
+    } else {
+      if (SHOP.coins < (c.tenCost || c.cost * 9)){ sfx('invalid'); return; }
+      SHOP.coins -= (c.tenCost || c.cost * 9);
+      var tenList = [];
+      for (var i = 0; i < 10; i++){
+        var prize = slotResolve();
+        tenList.push({ isItem: true, prize: prize });
+      }
+      if (SHOP.tutDone && !SHOP.tutDone.gacha) markTutDone('gacha');
+      startReveal(tenList);
+      GACHA_FLASH = { t0: performance.now(), text: "", tier: 0 };
+    }
+  });
+
+
+  /* 池子展示 */
+  var stripY = py + ph + 10;
+  drawPoolStrip(pad, stripY, 80);
+
+  /* 保底进度 */
+  var pityCur = pityMax - pityLeft;
+  txt(isRat ? '距保底 ' + pityLeft + ' 抽' : '距十连保底 ' + pityLeft + ' 抽',
+      pad, stripY + 102, Math.max(10, Math.round(W * 0.026)), '#b5acc9', 'left');
+  drawPityBar(pad, stripY + 108, W - pad * 2, pityCur, pityMax,
+              isRat ? '#ffd166' : C.amber);
+
+  /* 碎片兑换：真按钮（加大到 44px 更好点） */
+  var exY = stripY + 124, exW = Math.round((W - pad * 2 - 10) / 2), exH = 44;
+  function shardExchange(x, label, cost, onTap){
+    var can = (SHOP.shard | 0) >= cost;
+    rr(x, exY, exW, exH, 16);
+    ctx.fillStyle = can ? 'rgba(199,182,255,.22)' : 'rgba(36,29,46,.86)'; ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = can ? 'rgba(199,182,255,.78)' : '#3c3352'; ctx.stroke();
+    txt(label, x + exW / 2, exY + 18, Math.max(10, Math.round(W * 0.027)),
+        can ? '#e4dcff' : '#7d7396', 'center', true);
+    txt(cost + ' 碎片', x + exW / 2, exY + 35, Math.max(9, Math.round(W * 0.024)),
+        can ? '#b5acc9' : '#5b526e', 'center');
+    shopHit(x, exY, exW, exH, onTap);
+  }
+  shardExchange(pad, '碎片换道具抽', cfg.item.shardCost, function(){
+    if ((SHOP.shard | 0) < cfg.item.shardCost){ sfx('invalid'); return; }
+    addShard(-cfg.item.shardCost);
+    var pEx = slotResolve();
+    startReveal([{ isItem: true, prize: pEx }]);
+  });
+  shardExchange(pad + exW + 10, '碎片换仓鼠抽', cfg.rat.shardCost, function(){
+    if ((SHOP.shard | 0) < cfg.rat.shardCost){ sfx('invalid'); return; }
+    addShard(-cfg.rat.shardCost);
+    var rr2 = ratGachaApply();
+    if (rr2) startReveal([rr2]);
+  });
+
+  drawLoopTips(pad, exY + exH + 14, W - pad * 2);
+
+  /* Ⅲ 级播报（金色横条 + 分享） */
+  var now = performance.now();
+  var g3 = null;
+  for (var k = GACHA_LAST.length - 1; k >= 0; k--){
+    var rr0 = GACHA_LAST[k];
+    if (rr0.t3) { g3 = rr0; break; }
+  }
+  if (g3 && now - (g3.t0 || 0) < 4000){
+    var bh2 = 54, by2 = Math.round(H * 0.30);
+    rr(pad, by2, W - pad * 2, bh2, 14);
+    ctx.fillStyle = 'rgba(232,172,80,.92)'; ctx.fill();
+    txt('★NEW★ Ⅲ 级天赋 · ' + g3.t3, W / 2 - 26, by2 + 24, Math.round(W * 0.042), '#241d2e', 'center', true);
+    txt('分享', W - pad - 30, by2 + 36, Math.max(10, Math.round(W * 0.03)), '#241d2e', 'center', true);
+    shopHit(W - pad - 58, by2 + 16, 48, 24, function(){
+      var msg = '我抽到了 Ⅲ 级天赋「' + g3.t3 + '」！';
+      try {
+        if (typeof wx !== 'undefined' && wx.shareAppMessage) wx.shareAppMessage({ title: msg });
+        else if (navigator.clipboard) navigator.clipboard.writeText(msg);
+      } catch (e) {}
+      sfx('pick');
+    });
+  }
+}
+
+/* ---------- 抽卡揭示动画（纯代码绘制） ----------
+   0–420ms 卡背脉动 → 420–720ms 翻牌 → 720–1200ms 结果亮相（Ⅲ 级金色爆光） */
+var REVEAL = { t0: 0, results: [], t3: '', pre: 0 };
+
+function revealActive(){ return REVEAL.results.length > 0 && performance.now() - REVEAL.t0 < 2200; }
+
+function startReveal(results){
+  if (!results || !results.length) return;
+  REVEAL.results = results.slice(0, 10);
+  REVEAL.t0 = performance.now();
+  REVEAL.pre = 320;                 /* 先播 0.32s 的"机器启动"，再翻牌 */
+  REVEAL.t3 = '';
+  for (var i = 0; i < REVEAL.results.length; i++){
+    if (REVEAL.results[i].t3){ REVEAL.t3 = REVEAL.results[i].t3; break; }
+  }
+  sfx('gachaFlip');
+  if (REVEAL.t3){
+    setTimeout(function(){ try { sfx('gachaGold'); } catch (e) {} }, 700);
+  } else {
+    setTimeout(function(){ try { sfx('pick'); } catch (e) {} }, 620);
+  }
+}
+
+function itemPrizeMeta(prize){
+  var p = String(prize || '金币 +30');
+  if (p.indexOf('大奖') >= 0){
+    return { tier: 3, key: 'SS', name: '大奖', col: '#ffd466', bg: 'rgba(66,46,20,.94)', border: '#ffd166', glow: 'rgba(255,209,102,.7)', iconId: 'buff-parts', shortLabel: '大奖', sub: '已加入金币与碎片！' };
+  }
+  if (p.indexOf('证') >= 0){
+    var lineKey = 'tank';
+    if (p.indexOf('近战') >= 0) lineKey = 'blade';
+    else if (p.indexOf('远程') >= 0) lineKey = 'shot';
+    else if (p.indexOf('魔法') >= 0) lineKey = 'hex';
+    else if (p.indexOf('增益') >= 0) lineKey = 'care';
+    return { tier: 2, key: 'S', name: '转职证', col: '#dfa8ff', bg: 'rgba(48,30,68,.94)', border: '#c37eff', glow: 'rgba(195,126,255,.65)', iconId: 'gear-' + lineKey, shortLabel: p.replace('转职证', '证'), sub: '已存入，去仓鼠详情即可转职！' };
+  }
+  if (p.indexOf('碎片') >= 0){
+    return { tier: 1, key: 'A', name: '碎片', col: '#c7b6ff', bg: 'rgba(34,29,56,.92)', border: '#9c8ce6', glow: '', iconId: 'buff-parts', shortLabel: p, sub: '攒碎片可在下方免费换抽卡或洗练天赋' };
+  }
+  return { tier: 1, key: 'A', name: '金币', col: '#ffd98a', bg: 'rgba(44,34,24,.92)', border: '#e8ac50', glow: '', iconId: 'coin', shortLabel: p, sub: '已直接加入当前金币！' };
+}
+
+function drawGachaReveal(){
+  var now = performance.now();
+  var age0 = now - REVEAL.t0;
+  var pre = REVEAL.pre || 0;
+  var list = REVEAL.results;
+  var isItemPool = !!(list[0] && list[0].isItem);
+
+  /* 启动帧：投币 + 扫描线，给抽卡一个"仪式感" */
+  if (age0 < pre){
+    var k0 = age0 / Math.max(1, pre);
+    ctx.save();
+    ctx.fillStyle = 'rgba(10,8,16,.92)';
+    ctx.fillRect(0, 0, W, H);
+    var cx0 = W / 2, cy0 = H * 0.42;
+    ctx.strokeStyle = 'rgba(232,172,80,' + (0.35 + 0.45 * Math.abs(Math.sin(now / 90))) + ')';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx0, cy0, 42, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx0, cy0, 30, now / 220, now / 220 + Math.PI * 1.2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.05)';
+    ctx.fillRect(0, H * 0.42 - 2 + Math.sin(now / 120) * 60, W, 3);
+    txt('投币…', W / 2, cy0 + 80, Math.max(11, Math.round(W * 0.032)), '#ffd98a', 'center', true);
+    ctx.restore();
+    shopHit(0, 0, W, H, function(){ REVEAL.t0 = 0; REVEAL.results = []; sfx('tap'); });
+    return;
+  }
+  var age = age0 - pre;
+  ctx.save();
+  ctx.fillStyle = 'rgba(10,8,16,.88)';
+  ctx.fillRect(0, 0, W, H);
+  /* 全屏"点一下关闭"先注册，后面的「去编队」按钮才能压在它上面 */
+  shopHit(0, 0, W, H, function(){ REVEAL.results = []; sfx('tap'); });
+
+  var cols = list.length > 5 ? 5 : list.length;
+  var rows = Math.ceil(list.length / cols);
+  var cell = list.length > 1 ? 58 : 108;
+  var gapX = 8, gapY = 12;
+  var gridW = cols * cell + (cols - 1) * gapX;
+  var gridH = rows * cell + (rows - 1) * gapY;
+  var x0 = (W - gridW) / 2, y0 = H * 0.34 - gridH / 2 + 40;
+
+  var topGrade = null;
+  for (var i = 0; i < list.length; i++){
+    var r = list[i];
+    var gr = r.isItem ? itemPrizeMeta(r.prize) : ratGrade(r.rat);
+    if (!topGrade || gr.tier > topGrade.tier) topGrade = gr;
+    var t = age - 420 - i * 55;                 /* 每张错开翻牌 */
+    var cx = x0 + (i % cols) * (cell + gapX) + cell / 2;
+    var cy = y0 + Math.floor(i / cols) * (cell + gapY) + cell / 2;
+
+    if (t < 0){
+      /* 卡背：高品级（S/SS/SSS）提前泛微光，拉满翻牌期待感 */
+      var pulse = 0.9 + 0.1 * Math.sin(now / 180 + i);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(pulse, pulse);
+      rr(-cell / 2 + 2, -cell / 2 + 2, cell - 4, cell - 4, 10);
+      ctx.fillStyle = gr.tier >= 3 ? 'rgba(255,212,102,.24)' : (gr.tier >= 2 ? 'rgba(195,126,255,.20)' : 'rgba(232,172,80,.14)');
+      ctx.fill();
+      ctx.lineWidth = gr.tier >= 2 ? 2.2 : 1.8;
+      ctx.strokeStyle = gr.tier >= 2 ? gr.border : 'rgba(232,172,80,.55)';
+      ctx.stroke();
+      txt('?', 0, 6, Math.round(cell * 0.42), gr.tier >= 2 ? gr.col : 'rgba(232,172,80,.75)', 'center', true);
+      ctx.restore();
+    } else {
+      /* 翻牌：横向从 0 展开 */
+      var k = Math.min(1, t / 260);
+      var sx = Math.abs(Math.cos(k * Math.PI));   /* 0→1→0 的翻页感 */
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(Math.max(0.02, sx), 1);
+      if (gr.glow && k >= 1){
+        ctx.shadowColor = gr.glow;
+        ctx.shadowBlur = gr.tier >= 3 ? 16 : 10;
+      }
+      rr(-cell / 2 + 2, -cell / 2 + 2, cell - 4, cell - 4, 10);
+      ctx.fillStyle = gr.bg; ctx.fill();
+      ctx.lineWidth = gr.tier >= 3 ? 2.4 : (gr.tier >= 2 ? 1.8 : 1.2);
+      ctx.strokeStyle = gr.border;
+      ctx.stroke();
+      ctx.restore();
+
+      if (k >= 1){
+        if (r.isItem){
+          var icS = list.length > 1 ? 26 : 48;
+          var icY = cy - (list.length > 1 ? 10 : 12);
+          if (gr.iconId === 'coin'){
+            ctx.save();
+            ctx.fillStyle = '#ffd166';
+            ctx.beginPath(); ctx.arc(cx, icY, icS * 0.46, 0, Math.PI * 2); ctx.fill();
+            ctx.lineWidth = 2; ctx.strokeStyle = '#9c5f18'; ctx.stroke();
+            txt('$', cx, icY + Math.round(icS * 0.16), Math.round(icS * 0.52), '#331b12', 'center', true);
+            ctx.restore();
+          } else {
+            var icImg = (typeof iconImg === 'function') ? iconImg(gr.iconId) : null;
+            if (icImg){
+              ctx.save(); ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(icImg, Math.round(cx - icS / 2), Math.round(icY - icS / 2), icS, icS);
+              ctx.restore();
+            }
+          }
+          if (list.length > 1){
+            var sLbl = gr.shortLabel.replace(/\s+/g, '');
+            if (sLbl.length > 6) sLbl = sLbl.slice(0, 6);
+            txt(sLbl, cx, cy + cell * 0.34, 8.5, gr.col, 'center', true);
+          } else {
+            txt(r.prize || gr.name, cx, cy + cell * 0.42, Math.round(W * 0.036), gr.col, 'center', true);
+            txt(gr.sub, cx, cy + cell * 0.58, Math.round(W * 0.027), '#d8ccff', 'center');
+          }
+        } else {
+          drawRatAt(r.rat, cx, cy - (list.length > 1 ? 4 : 8), 64, 1);
+          drawGradeBadge(r.rat, cx + cell / 2 - 4, cy - cell / 2 + 4, list.length > 1);
+          if (list.length === 1){
+            var ratHead = (!r.rat.line || r.rat.line === 'none')
+              ? '工鼠'
+              : ((LINE_NAME[r.rat.line] || '') + ' · ' + (TIER_LABEL[r.rat.tier || 1] || ''));
+            txt(ratHead + ' · ' + gr.key + '级' + gr.name,
+                cx, cy + cell * 0.44, Math.round(W * 0.032), gr.col, 'center', true);
+            txt(talentText(r.rat), cx, cy + cell * 0.58, Math.round(W * 0.028), '#ffd98a', 'center');
+            var skNames = (r.rat.skills || []).map(function(s){
+              var sd = skillDefs()[s.id] || {};
+              return (sd.name || s.id) + (['Ⅰ', 'Ⅱ', 'Ⅲ'][(s.lv || 1) - 1] || '');
+            });
+            if (skNames.length){
+              txt('主动技：' + skNames.join(' · '), cx, cy + cell * 0.72, Math.round(W * 0.026), '#8fb8ff', 'center', true);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /* 抽到 S / SS / SSS 或 Ⅲ 级天赋：全屏品级爆光 + 顶部出货欢呼横幅 */
+  var showBurst = (topGrade && topGrade.tier >= 2) || REVEAL.t3;
+  if (showBurst && age > 650){
+    var a = Math.min(1, (age - 650) / 300);
+    var bCol = (topGrade && topGrade.tier >= 4) ? '255,118,76'
+             : ((topGrade && topGrade.tier >= 3) || REVEAL.t3 ? '255,209,102' : '195,126,255');
+    var bTitle = isItemPool
+      ? ((topGrade && topGrade.tier >= 3) ? '★ 出金！道具池大奖！' : '★ 出货！获得转职证！')
+      : ((topGrade && topGrade.tier >= 4) ? '🔥 出彩！SSS 级神话仓鼠！'
+         : ((topGrade && topGrade.tier >= 3) ? '🌟 出金！SS 级传说仓鼠！'
+         : (REVEAL.t3 ? ('★NEW★ Ⅲ 级天赋 · ' + REVEAL.t3) : '✨ 出紫！S 级稀有仓鼠！')));
+    var bTxtCol = (topGrade && topGrade.tier >= 3) || REVEAL.t3 ? '#ffd466' : '#dfa8ff';
+    ctx.save();
+    ctx.globalAlpha = a * (0.72 + 0.28 * Math.sin(now / 150));
+    var g = ctx.createRadialGradient(W / 2, H * 0.34, 10, W / 2, H * 0.34, W * 0.8);
+    g.addColorStop(0, 'rgba(' + bCol + ',.48)');
+    g.addColorStop(1, 'rgba(' + bCol + ',0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+    txt(bTitle, W / 2, H * 0.16, Math.round(W * 0.044), bTxtCol, 'center', true);
+  }
+
+  var fy = H * 0.74;
+  if (isItemPool){
+    txt('道具已发放！当前 金币 ' + SHOP.coins + ' · 碎片 ' + (SHOP.shard | 0),
+        W / 2, fy, Math.max(10, Math.round(W * 0.028)), '#ffd98a', 'center', true);
+  } else {
+    /* 结果去向：加入队伍 / 满员折碎片 */
+    var joined = 0, sharded = 0, boxedN = 0;
+    for (var qi = 0; qi < list.length; qi++){
+      if (list[qi].shard) sharded += list[qi].shard;
+      else if (list[qi].boxed) boxedN++;
+      else joined++;
+    }
+    var msgParts = [];
+    if (boxedN) msgParts.push('进仓鼠盒 ' + boxedN + ' 只');
+    if (joined) msgParts.push('进仓鼠栏 ' + joined + ' 只');
+    if (sharded) msgParts.push('折成 ' + sharded + ' 碎片');
+    var msg = msgParts.join(' · ') + '（盒 ' + boxList().length + '/' + boxCap() +
+              ' · 栏 ' + SHOP.rats.length + '/' + rosterCap() + '）';
+    txt(msg, W / 2, fy, Math.max(10, Math.round(W * 0.028)), joined ? '#79c98a' : '#c7b6ff', 'center', true);
+
+    if (boxedN || joined){
+      var gbW = 148, gbH = 34, gbX = W / 2 - gbW / 2, gbY = fy + 14;
+      rr(gbX, gbY, gbW, gbH, 17);
+      ctx.fillStyle = C.amber; ctx.fill();
+      txt('去仓鼠盒挑人 →', W / 2, gbY + 23, Math.max(11, Math.round(W * 0.029)), '#241d2e', 'center', true);
+      shopHit(gbX, gbY, gbW, gbH, function(){
+        REVEAL.results = [];
+        SHOP.page = 'box';
+        BOX.sel = -1;
+        sfx('tap');
+      });
+    }
+  }
+
+  txt(list.length > 1 ? '十连结果 · 点屏幕继续' : '点屏幕继续', W / 2, H * 0.90,
+      Math.max(10, Math.round(W * 0.03)), C.muted, 'center');
+  ctx.restore();
+}
+
+/* ================= 组装页（独立页面） ================= */
+var FUSE = { main: -1, sub: -1, result: null, t0: 0, tab: 'all', page: 0 };
+
+/* 组装二次确认：写清"技能 8%/条、额外天赋 2.5%/条被吃，槽1 免疫" */
+function drawFuseConfirm(){
+  var c = FUSE.confirm;
+  var pv = fusePreview(c.main, c.sub);
+  if (!pv){ FUSE.confirm = null; return; }
+  var pad = L.pad;
+  ctx.save();
+  ctx.fillStyle = 'rgba(10,8,16,.88)';
+  ctx.fillRect(0, 0, W, H);
+  shopHit(0, 0, W, H, function(){ FUSE.confirm = null; sfx('tap'); });
+
+  var bx = pad, by = Math.round(H * 0.22), bw = W - pad * 2, bh = 300;
+  rr(bx, by, bw, bh, 14);
+  ctx.fillStyle = C.panel; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(232,172,80,.7)'; ctx.stroke();
+
+  txt('确认组装', bx + 16, by + 26, Math.round(W * 0.045), C.ink, 'left', true);
+  txt('消耗 ' + pv.cost + ' 金币 · 副鼠消失', bx + 16, by + 48,
+      Math.max(9, Math.round(W * 0.025)), C.muted, 'left');
+
+  var lines = [
+    '槽1 职业天赋：必留（不受损耗影响）',
+    '主动技能：主鼠「较高」留存 · 副鼠「中等」留存 · 双鼠共有「极高」留存',
+    '额外天赋：主鼠「较高」留存 · 副鼠「中等」留存（存在极小损耗）',
+    '同名技能 / 天赋合并保留较高等级（Ⅲ 封顶）'
+  ];
+  for (var i = 0; i < lines.length; i++){
+    txt('· ' + lines[i], bx + 16, by + 74 + i * 18,
+        Math.max(8, Math.round(W * 0.023)), '#b5acc9', 'left');
+  }
+  var skN = (pv.skillRows || []).length;
+  var talN = (pv.talentRows || []).length;
+  txt('本次预测：主动技能 ' + skN + ' 项 · 天赋技能 ' + talN + ' 项',
+      bx + 16, by + 156, Math.max(9, Math.round(W * 0.025)), '#ffd98a', 'left', true);
+
+  /* 两个按钮 */
+  var bw2 = Math.round((bw - 44) / 2), bh2 = 40, by2 = by + bh - 56;
+  rr(bx + 16, by2, bw2, bh2, 20);
+  ctx.fillStyle = '#241d2e'; ctx.fill();
+  ctx.strokeStyle = '#332b45'; ctx.lineWidth = 1; ctx.stroke();
+  txt('取消', bx + 16 + bw2 / 2, by2 + 26, Math.max(10, Math.round(W * 0.03)), C.muted, 'center', true);
+  shopHit(bx + 16, by2, bw2, bh2, function(){ FUSE.confirm = null; sfx('tap'); });
+
+  rr(bx + 28 + bw2, by2, bw2, bh2, 20);
+  ctx.fillStyle = C.amber; ctx.fill();
+  txt('确认组装', bx + 28 + bw2 + bw2 / 2, by2 + 26, Math.max(10, Math.round(W * 0.03)), '#241d2e', 'center', true);
+  shopHit(bx + 28 + bw2, by2, bw2, bh2, function(){
+    var ma0 = fuseResolve(c.main), sb0 = fuseResolve(c.sub);
+    var mainRat = ma0 ? ma0.rat : null, subRat = sb0 ? sb0.rat : null;
+    FUSE.confirm = null;
+    var res = fuseRats(c.main, c.sub);
+    if (!res) return;
+    if (SHOP.tutDone && !SHOP.tutDone.step3) markTutDone('step3');
+    FUSE.result = res;
+    FUSE.t0 = performance.now();
+    FUSE.anim = { t0: performance.now(), main: mainRat, sub: subRat, res: res.fused,
+                  gotExtra: res.gotExtra, refunded: res.refunded,
+                  keptTalents: res.keptTalents || (res.fused && res.fused.talents) || [],
+                  keptSkills: res.keptSkills || (res.fused && res.fused.skills) || [],
+                  missedTalents: res.missedTalents || [],
+                  missedSkills: res.missedSkills || [],
+                  lostSkills: res.lostSkills, lostTalents: res.lostTalents };
+    sfx('fuseClash');
+    setTimeout(function(){ try { sfx('fuseWin'); } catch (e) {} }, 700);
+    FUSE.main = -1; FUSE.sub = -1;
+  });
+  ctx.restore();
+}
+
+function drawFuseAnim(){
+  HITS = [];
+  var a = FUSE.anim;
+  var age = performance.now() - a.t0;
+  var cx = W / 2, cy = H * 0.25;
+  ctx.save();
+  ctx.fillStyle = 'rgba(10,8,16,.90)';
+  ctx.fillRect(0, 0, W, H);
+
+  var k = Math.min(1, age / 520);
+  var ease = 1 - Math.pow(1 - k, 3);
+  var spread = (1 - ease) * (W * 0.34) + 6;
+
+  if (age < 520){
+    drawRatAt(a.main, cx - spread, H * 0.42, 64, 1);
+    drawRatAt(a.sub, cx + spread, H * 0.42, 64, 1);
+    ctx.strokeStyle = 'rgba(232,172,80,.35)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - spread - 40, H * 0.42); ctx.lineTo(cx - spread - 8, H * 0.42);
+    ctx.moveTo(cx + spread + 40, H * 0.42); ctx.lineTo(cx + spread + 8, H * 0.42);
+    ctx.stroke();
+    shopHit(0, 0, W, H, function(){ a.t0 = performance.now() - 1200; sfx('tap'); });
+    ctx.restore();
+    return;
+  } else if (age < 700){
+    var f = (age - 520) / 180;
+    ctx.save();
+    ctx.globalAlpha = 1 - f * 0.3;
+    var g = ctx.createRadialGradient(cx, H * 0.42, 4, cx, H * 0.42, W * (0.25 + f * 0.5));
+    g.addColorStop(0, 'rgba(255,255,255,' + (0.95 - f * 0.5) + ')');
+    g.addColorStop(1, 'rgba(232,172,80,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+    shopHit(0, 0, W, H, function(){ a.t0 = performance.now() - 1200; sfx('tap'); });
+    ctx.restore();
+    return;
+  }
+
+  /* ---------- 组装结果结算卡（清晰列出「已保留」与「已丢失」的天赋/技能） ---------- */
+  var p = Math.min(1, (age - 700) / 360);
+  var pad = L.pad;
+  var mw = W - pad * 2;
+  var mh = Math.min(H - 96, 512);
+  var mx = pad, my = Math.round((H - mh) / 2);
+  var gr = ratGrade(a.res);
+
+  pxPanel(mx, my, mw, mh, '#211933', gr.tier >= 2 ? gr.border : '#ffd166', 2);
+
+  /* 顶部：立绘 + 评级 + 标题 */
+  var picY = my + 62;
+  var scale = 0.72 + 0.28 * p;
+  drawRatAt(a.res, cx, picY, 92 * scale, Math.min(1, p * 1.6));
+  if (p < 1){
+    ctx.save();
+    ctx.globalAlpha = 1 - p;
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(cx, picY, 44 + p * 66, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+  drawGradeBadge(mx + mw - 44, my + 12, gr, false);
+  txt('组装完成！', cx, my + 124, 15, '#ffd166', 'center', true);
+  txt(ratLabel(a.res) + ' · ' + ratLineLabel(a.res), cx, my + 144, 10, '#d8ccff', 'center');
+
+  var romanR = ['Ⅰ', 'Ⅱ', 'Ⅲ'];
+  function fmtTal(t){ return (TALENT_DEF[t.id] ? TALENT_DEF[t.id].name : t.id) + (romanR[(t.lv || 1) - 1] || t.lv || ''); }
+  function fmtSk(t){ return skillName(t.id) + (romanR[(t.lv || 1) - 1] || t.lv || ''); }
+
+  var bx = mx + 14, bw = mw - 28;
+  /* 区块 1：✓ 已保留（天赋在前，主动技能在后） */
+  var kY = my + 160, kH = 122;
+  pxPanel(bx, kY, bw, kH, 'rgba(30,48,38,.78)', 'rgba(121,201,138,.65)', 1.2);
+  txt('✓ 已保留（继承到新仓鼠）', bx + 10, kY + 19, 10.5, '#9ce8b2', 'left', true);
+
+  var kTal = (a.keptTalents || []).map(fmtTal);
+  var kSk = (a.keptSkills || []).map(fmtSk);
+  txt('天赋技能：', bx + 10, kY + 45, 9.5, '#ffd98a', 'left', true);
+  txt(kTal.length ? kTal.join(' · ') : '无', bx + 68, kY + 45, 9.5, kTal.length ? '#fff0c2' : '#8b80a0', 'left', kTal.length > 0);
+  txt('主动技能：', bx + 10, kY + 72, 9.5, '#8fd4ff', 'left', true);
+  var kSkStr = kSk.length ? kSk.join(' · ') : '无';
+  txt(kSkStr.length > 22 ? (kSkStr.slice(0, 22) + '…') : kSkStr, bx + 68, kY + 72, 9.5, kSk.length ? '#d8f0ff' : '#8b80a0', 'left', kSk.length > 0);
+  if (a.refunded > 0){
+    txt('未继承额外能力 · 保底返还 +' + a.refunded + ' 碎片', bx + 10, kY + 102, 9.5, '#ffd166', 'left', true);
+  } else {
+    txt('本次共保留 ' + kTal.length + ' 条天赋、' + kSk.length + ' 个主动技能', bx + 10, kY + 102, 9, '#b5e8c6', 'left');
+  }
+
+  /* 区块 2：✕ 已丢失（天赋在前，主动技能在后） */
+  var lY = kY + kH + 12, lH = 114;
+  var mTal = (a.missedTalents || []).map(fmtTal);
+  var mSk = (a.missedSkills || []).map(fmtSk);
+  var anyLost = mTal.length > 0 || mSk.length > 0;
+  pxPanel(bx, lY, bw, lH, anyLost ? 'rgba(54,28,32,.78)' : 'rgba(32,38,48,.74)',
+          anyLost ? 'rgba(217,109,85,.68)' : 'rgba(121,201,138,.40)', 1.2);
+  txt(anyLost ? '✕ 已丢失（本次未继承）' : '✕ 已丢失', bx + 10, lY + 19, 10.5, anyLost ? '#ff9d8a' : '#9ce8b2', 'left', true);
+  if (!anyLost){
+    txt('全部天赋与主动技能完美保留，无一丢失！', bx + 10, lY + 56, 10, '#9ce8b2', 'left', true);
+  } else {
+    txt('天赋技能：', bx + 10, lY + 47, 9.5, '#ffb4a3', 'left', true);
+    txt(mTal.length ? mTal.join(' · ') : '无丢失', bx + 68, lY + 47, 9.5, mTal.length ? '#ffd2c8' : '#8b80a0', 'left', mTal.length > 0);
+    txt('主动技能：', bx + 10, lY + 75, 9.5, '#ffb4a3', 'left', true);
+    var mSkStr = mSk.length ? mSk.join(' · ') : '无丢失';
+    txt(mSkStr.length > 22 ? (mSkStr.slice(0, 22) + '…') : mSkStr, bx + 68, lY + 75, 9.5, mSk.length ? '#ffd2c8' : '#8b80a0', 'left', mSk.length > 0);
+    txt('提示：双方共有的技能/天赋留存概率极高', bx + 10, lY + 100, 8.5, '#b5acc9', 'left');
+  }
+
+  /* 底部确认按钮 */
+  var btnW = Math.min(200, bw), btnH = 42;
+  var btnX = mx + Math.round((mw - btnW) / 2), btnY = my + mh - btnH - 16;
+  pxBtn(btnX, btnY, btnW, btnH, C.amber, '#9c5f18', '#ffe3a8', true);
+  txt('收下仓鼠', btnX + btnW / 2, btnY + 25, 12.5, '#24150e', 'center', true);
+  shopHit(btnX, btnY, btnW, btnH, function(){ FUSE.anim = null; sfx('tap'); });
+  ctx.restore();
+}
+
+/* 底部说明卡：把"抽 → 分解 → 洗练 → 组装"这条循环讲清楚 */
+function drawLoopTips(pad, y, w){
+  var h = 126;
+  rr(pad, y, w, h, 12);
+  ctx.fillStyle = 'rgba(255,255,255,.03)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.stroke();
+  txt('碎片的用法', pad + 12, y + 20, Math.max(10, Math.round(W * 0.028)), C.amber, 'left', true);
+  var lines = [
+    '抽到不想要的鼠 → 详情页「分解」换 2–12 碎片',
+    '碎片 → 洗练天赋等级（6 碎片）或再抽一次',
+    '两只鼠 → 组装（30 金币），主鼠槽1 天赋固定'
+  ];
+  for (var i = 0; i < lines.length; i++){
+    txt('· ' + lines[i], pad + 12, y + 40 + i * 17,
+        Math.max(9, Math.round(W * 0.0235)), '#8f86a6', 'left');
+  }
+}
+
+/* ================= 仓鼠盒（仓库页） ================= */
+var BOX = { page: 0, sel: -1 };
+
+/* ================= 背包（转职证 / 技能书） ================= */
+function drawBagPage(){
+  HITS = [];
+  var pad = L.pad;
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  drawShopBg();
+  txt('背包', pad, 39, Math.round(W * 0.045), C.ink, 'left', true);
+  gachaBackBtn(pad);
+
+  var selRat = SHOP.rats[SHOP.sel];
+  txt(selRat ? ('当前选中：' + (ratLabel(selRat) || '仓鼠') + ' · ' + ratLineLabel(selRat)) : '先在队伍里选一只仓鼠，再回来用道具',
+      pad, 68, Math.max(10, Math.round(W * 0.026)), '#b5acc9', 'left');
+
+  var y = 92;
+  /* ---- 转职证 ---- */
+  txt('转职证', pad, y, Math.max(12, Math.round(W * 0.03)), '#ffd98a', 'left', true);
+  y += 12;
+  var g = gearList();
+  var keys = [];
+  for (var k in g){ if (g[k] > 0) keys.push(k); }
+  if (!keys.length){
+    txt('没有存证 —— 商店 / 道具池可得', pad, y + 16, Math.max(10, Math.round(W * 0.025)), '#8f86a6', 'left');
+    y += 32;
+  } else {
+    var shownG = Math.min(keys.length, 6);
+    for (var gi = 0; gi < shownG; gi++){
+      var key = keys[gi], kp = key.split("-");
+      var line = kp[0], gt = parseInt(kp[1], 10);
+      var rowY = y + gi * 48;
+      rr(pad, rowY, W - pad * 2, 42, 10);
+      ctx.fillStyle = 'rgba(42,34,48,.88)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(232,172,80,.48)'; ctx.stroke();
+      var cImg = (typeof artFromMap === "function") ? artFromMap(unitArtMap(), ["cert-" + (gt - 1)]) : null;
+      if (cImg){
+        ctx.save(); ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(cImg, pad + 8, rowY + 7, 28, 28);
+        ctx.restore();
+      }
+      txt((LINE_NAME[line] || line) + (TIER_LABEL[gt] || "") + "证 ×" + g[key],
+          pad + (cImg ? 44 : 12), rowY + 26, Math.max(11, Math.round(W * 0.027)), C.ink, "left", true);
+      var curT = selRat ? (selRat.tier || 1) : 0;
+      var curL = selRat ? (selRat.line || "none") : "none";
+      var okL = selRat && (curL === "none" || curL === line);
+      var okT = selRat && (gt === curT + 1);
+      var canUse = !!(okL && okT);
+      var whyG = !selRat ? "未选鼠" : (curT >= 4 ? "已满阶" : (!okL ? "线路不符" : ("需" + (curT + 1) + "阶")));
+      var bw = 72, bx = W - pad - bw - 8;
+      rr(bx, rowY + 8, bw, 26, 13);
+      ctx.fillStyle = canUse ? C.amber : "#241d2e"; ctx.fill();
+      if (!canUse){ ctx.lineWidth = 1; ctx.strokeStyle = "#3c3352"; ctx.stroke(); }
+      txt(canUse ? "用给选中" : whyG, bx + bw / 2, rowY + 25, Math.max(9, Math.round(W * 0.024)),
+          canUse ? "#241d2e" : "#9d93b5", "center", true);
+      var _tutBg1 = activeShopTut();
+      if (_tutBg1 && _tutBg1.key === 'step2' && canUse) setTutTarget(bx, rowY + 8, bw, 26, '点这里使用');
+      (function(key2, ok){
+        shopHit(bx, rowY + 8, bw, 26, function(){
+          if (!ok){ sfx("invalid"); return; }
+          if (gearUse(SHOP.sel, key2)){ pushLog("用证成功"); } else { sfx("invalid"); }
+        });
+      })(key, canUse);
+    }
+    y += shownG * 48 + 10;
+  }
+
+  /* ---- 技能书 ---- */
+  txt('技能书', pad, y + 10, Math.max(12, Math.round(W * 0.03)), '#e4dcff', 'left', true);
+  y += 22;
+  var books = SHOP.books || {};
+  var bkeys = [];
+  for (var b in books){ if (books[b] > 0) bkeys.push(b); }
+  if (!bkeys.length){
+    txt('没有技能书 —— 商店可买', pad, y + 16, Math.max(10, Math.round(W * 0.025)), '#8f86a6', 'left');
+    y += 32;
+  } else {
+    var shownB = 0;
+    for (var bi = 0; bi < bkeys.length && bi < 6; bi++){
+      var sid = bkeys[bi];
+      var rowY2 = y + bi * 48;
+      if (rowY2 > H - 120) break;
+      shownB++;
+      rr(pad, rowY2, W - pad * 2, 42, 10);
+      ctx.fillStyle = 'rgba(38,31,54,.88)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(199,182,255,.48)'; ctx.stroke();
+      var hasIc = drawSkillIcon(sid, pad + 20, rowY2 + 21, 22);
+      txt("《" + skillName(sid) + "》 ×" + books[sid], pad + (hasIc ? 40 : 12), rowY2 + 26,
+          Math.max(11, Math.round(W * 0.027)), C.ink, "left", true);
+      var own = !!(selRat && (selRat.skills || []).some(function(x){ return x.id === sid; }));
+      var sameLine = selRat && selRat.line && selRat.line !== "none" &&
+        (((RULES && RULES.skillBooks) || {})[selRat.line] || []).indexOf(sid) >= 0;
+      var canLearn = !!(selRat && sameLine && !own);
+      var bw2 = 72, bx2 = W - pad - bw2 - 8;
+      rr(bx2, rowY2 + 8, bw2, 26, 13);
+      ctx.fillStyle = canLearn ? C.amber : "#241d2e"; ctx.fill();
+      if (!canLearn){ ctx.lineWidth = 1; ctx.strokeStyle = "#3c3352"; ctx.stroke(); }
+      txt(own ? "已学会" : (canLearn ? "学习" : "职业不符"), bx2 + bw2 / 2, rowY2 + 25,
+          Math.max(9, Math.round(W * 0.024)), canLearn ? "#241d2e" : "#9d93b5", "center", true);
+      var _tutBg2 = activeShopTut();
+      if (_tutBg2 && _tutBg2.key === 'step2' && canLearn) setTutTarget(bx2, rowY2 + 8, bw2, 26, '点这里学习');
+      (function(sid2, ok){
+        shopHit(bx2, rowY2 + 8, bw2, 26, function(){
+          if (!ok){ sfx("invalid"); return; }
+          SHOP.books[sid2]--;
+          selRat.skills = selRat.skills || [];
+          selRat.skills.push({ id: sid2, lv: 1 });
+          pushLog("学会了《" + skillName(sid2) + "》");
+          if (SHOP.tutDone && !SHOP.tutDone.step2){
+            markTutDone('step2');
+            if (typeof floatText === 'function') floatText('完成第2课 · 强化成功！', W / 2, Math.round(H * 0.36), '#ffd166', true);
+          }
+          rebuildUnitsIfShop(); shopSave(); sfx("pick");
+        });
+      })(sid, canLearn);
+    }
+    y += shownB * 48 + 8;
+  }
+
+  /* 底部小贴士卡片：收尾页面节奏 */
+  var tipY = Math.min(H - 96, Math.max(y + 12, H - 108));
+  rr(pad, tipY, W - pad * 2, 62, 12);
+  ctx.fillStyle = 'rgba(28,22,40,.84)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.09)'; ctx.stroke();
+  txt('获取途径：商店每日货架 / 抽奖道具池', pad + 14, tipY + 25, Math.max(10, Math.round(W * 0.025)), '#ffd98a', 'left', true);
+  txt('想给别的仓鼠用？先回「队伍」点选目标仓鼠', pad + 14, tipY + 46, Math.max(10, Math.round(W * 0.024)), '#a89ec0', 'left');
+}
+
+function drawBoxPage(){
+  HITS = [];
+  var pad = L.pad;
+  var box = boxList();
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  drawShopBg();
+  txt('仓鼠盒', pad, 39, Math.round(W * 0.045), C.ink, 'left', true);
+  gachaBackBtn(pad);
+  txt('盒 ' + box.length + '/' + boxCap() + ' · 仓鼠栏 ' + SHOP.rats.length + '/' + rosterCap() +
+      ' · 碎片 ' + (SHOP.shard | 0),
+      pad, 66, Math.max(10, Math.round(W * 0.026)), '#b5acc9', 'left');
+
+  if (!box.length){
+    txt('盒子里还没有仓鼠', W / 2, H * 0.36,
+        Math.max(13, Math.round(W * 0.034)), C.ink, 'center', true);
+    txt('抽卡得到的仓鼠会先进这里，再手动搬进「我的队伍」', W / 2, H * 0.36 + 28,
+        Math.max(10, Math.round(W * 0.025)), '#b5acc9', 'center');
+    var gbW = 180, gbH = 46, gbX = (W - gbW) / 2, gbY = H * 0.36 + 56;
+    rr(gbX, gbY, gbW, gbH, 23);
+    ctx.fillStyle = C.amber; ctx.fill();
+    txt('去抽卡 →', W / 2, gbY + 30, Math.max(11, Math.round(W * 0.031)), '#241d2e', 'center', true);
+    shopHit(gbX, gbY, gbW, gbH, function(){ SHOP.page = 'gacha'; sfx('tap'); });
+    return;
+  }
+
+  /* 3 列 × 3 行，每页 9 只（空槽画虚线框，版面更规整） */
+  var COLS = 3, ROWS = 3, PER = COLS * ROWS;
+  var gx = 8, gy = 8;
+  var cw = Math.round((W - pad * 2 - gx * (COLS - 1)) / COLS);
+  var ch = Math.round(cw * 0.86);
+  var top = 80;
+  var pages = Math.max(1, Math.ceil(box.length / PER));
+  BOX.page = Math.min(Math.max(0, BOX.page | 0), pages - 1);
+  var start = BOX.page * PER;
+
+  for (var slotI = 0; slotI < PER; slotI++){
+    var i = start + slotI;
+    var cx = pad + (slotI % COLS) * (cw + gx);
+    var cy = top + Math.floor(slotI / COLS) * (ch + gy);
+    if (i >= box.length){
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      rr(cx, cy, cw, ch, 10);
+      ctx.fillStyle = 'rgba(255,255,255,.02)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(140,130,168,.24)'; ctx.stroke();
+      ctx.restore();
+      continue;
+    }
+    var rat = box[i];
+    var sel = BOX.sel === i;
+    pxPanel(cx, cy, cw, ch,
+            sel ? 'rgba(64,48,30,.94)' : 'rgba(34,27,48,.9)',
+            sel ? '#ffd166' : 'rgba(255,255,255,.14)', sel ? 2 : 1);
+    drawRatAt(rat, cx + cw / 2, cy + ch * 0.43, Math.min(48, ch * 0.48), 1);
+    /* 顶部直接展示携带的主动技能图标（最多 4 个图标，一眼看清带了什么技能） */
+    var bSk = rat.skills || [];
+    if (bSk.length){
+      var maxIc = Math.min(4, bSk.length);
+      var icSz = 16, icGap = 3;
+      var sx0 = cx + 6, sy0 = cy + 6;
+      for (var bi2 = 0; bi2 < maxIc; bi2++){
+        var sItem = bSk[bi2];
+        var sd = skillDefs()[sItem.id] || {};
+        var sCol = sd.kind === 'mag' ? '#8fb8ff' : (sd.kind === 'buff' ? '#79c98a' : '#ffb37a');
+        var ix = sx0 + bi2 * (icSz + icGap);
+        rr(ix, sy0, icSz, icSz, 4);
+        ctx.fillStyle = 'rgba(20,16,32,.88)'; ctx.fill();
+        ctx.lineWidth = 1; ctx.strokeStyle = sCol; ctx.stroke();
+        var okIc = drawSkillIcon(sItem.id, ix + icSz / 2, sy0 + icSz / 2, 13);
+        if (!okIc){
+          txt((sd.name || sItem.id || '?').slice(0, 1), ix + icSz / 2, sy0 + 11.5, 8.5, sCol, 'center', true);
+        }
+        if ((sItem.lv || 1) > 1){
+          txt(String(sItem.lv), ix + icSz - 2, sy0 + icSz - 1.5, 7, '#ffe680', 'right', true);
+        }
+      }
+      if (bSk.length > maxIc){
+        txt('+' + (bSk.length - maxIc), sx0 + maxIc * (icSz + icGap) + 2, sy0 + 11.5, 8, '#b8d4ff', 'left', true);
+      }
+    }
+    var name = ratLabel(rat); if (name.length > 4) name = name.slice(0, 4);
+    txt(name, cx + cw / 2, cy + ch - 22, Math.max(10, Math.round(W * 0.027)), C.ink, 'center', true);
+    var ts = rat.talents || [];
+    if (ts.length){
+      var roman = ['Ⅰ', 'Ⅱ', 'Ⅲ'];
+      var t0 = ts[0];
+      txt((TALENT_DEF[t0.id] ? TALENT_DEF[t0.id].name : t0.id).slice(0, 2) + roman[(t0.lv || 1) - 1],
+          cx + cw / 2, cy + ch - 7, Math.max(9, Math.round(W * 0.023)), '#ffd98a', 'center');
+    } else {
+      txt(ratLineLabel(rat), cx + cw / 2, cy + ch - 7, Math.max(9, Math.round(W * 0.022)), '#9d93b5', 'center');
+    }
+    (function(idx){
+      shopHit(cx, cy, cw, ch, function(){ BOX.sel = (BOX.sel === idx) ? -1 : idx; sfx('tap'); });
+    })(i);
+  }
+
+  /* 翻页 */
+  if (pages > 1){
+    var pw = 34, phh = 26, pyy = top + ROWS * (ch + gy) + 6;
+    function pg(bx, label, dir, on){
+      rr(bx, pyy, pw, phh, 6);
+      ctx.fillStyle = on ? C.panel2 : '#241d2e'; ctx.fill();
+      ctx.strokeStyle = on ? C.line : '#332b45'; ctx.lineWidth = 1; ctx.stroke();
+      txt(label, bx + pw / 2, pyy + 17, 12, on ? C.ink : '#7d7396', 'center', true);
+      shopHit(bx, pyy, pw, phh, function(){
+        if (!on) { sfx('invalid'); return; }
+        BOX.page = Math.min(pages - 1, Math.max(0, BOX.page + dir)); BOX.sel = -1; sfx('tap');
+      });
+    }
+    pg(pad, '‹', -1, BOX.page > 0);
+    pg(pad + pw + 6, '›', 1, BOX.page < pages - 1);
+    txt((BOX.page + 1) + '/' + pages, pad + pw * 2 + 18, pyy + 17,
+        Math.max(10, Math.round(W * 0.025)), '#b5acc9', 'left');
+  }
+
+  /* 选中操作（展示天赋 + 携带技能，未选中时收成紧凑提示条） */
+  var hasSel = BOX.sel >= 0 && !!box[BOX.sel];
+  var panelH = hasSel ? 148 : 60;
+  var oy = H - panelH - 30;
+  pxPanel(pad, oy, W - pad * 2, panelH, 'rgba(30,24,44,.94)',
+          hasSel ? 'rgba(232,172,80,.48)' : 'rgba(255,255,255,.12)', 1);
+  if (!hasSel){
+    txt('↑ 先点上面的仓鼠，再查看技能并「取出 / 分解」', W / 2, oy + 36, Math.max(10, Math.round(W * 0.027)), '#cfc6e2', 'center', true);
+    return;
+  }
+  var cur = box[BOX.sel];
+  txt(ratLabel(cur) + ' · ' + ratLineLabel(cur), pad + 14, oy + 24,
+      Math.max(11, Math.round(W * 0.029)), C.ink, 'left', true);
+  drawGradeBadge(cur, W - pad - 12, oy + 12, false);
+
+  var romanB = ['Ⅰ', 'Ⅱ', 'Ⅲ'];
+  var tl = (cur.talents || []).map(function(t){
+    return (TALENT_DEF[t.id] ? TALENT_DEF[t.id].name : t.id) + (romanB[(t.lv || 1) - 1] || '');
+  }).join(' · ');
+  txt('天赋', pad + 14, oy + 46, Math.max(10, Math.round(W * 0.025)), '#a89ec0', 'left', true);
+  txt(tl || '无', pad + 48, oy + 46, Math.max(10, Math.round(W * 0.025)), tl ? '#ffd98a' : '#7d7396', 'left');
+
+  /* 携带技能行：图标 + 技能名 + 等级，超出则显示 +N */
+  var skB = cur.skills || [];
+  var skY = oy + 68;
+  txt('技能', pad + 14, skY, Math.max(10, Math.round(W * 0.025)), '#a89ec0', 'left', true);
+  if (!skB.length){
+    txt('无', pad + 48, skY, Math.max(10, Math.round(W * 0.025)), '#7d7396', 'left');
+  } else {
+    var cxB = pad + 48;
+    for (var sb = 0; sb < skB.length; sb++){
+      var dB = skillDefs()[skB[sb].id] || {};
+      var lblB = (dB.name || skB[sb].id) + (romanB[Math.min(3, Math.max(1, skB[sb].lv || 1)) - 1] || '');
+      var needB = 18 + lblB.length * 10 + 10;
+      if (cxB + needB > W - pad - 24) break;
+      var hasIcB = drawSkillIcon(skB[sb].id, cxB + 7, skY - 6, 15);
+      var colB = dB.kind === 'mag' ? '#8fb8ff' : (dB.kind === 'buff' ? '#79c98a' : '#ffb37a');
+      txt(lblB, cxB + (hasIcB ? 17 : 0), skY, Math.max(10, Math.round(W * 0.025)), colB, 'left', true);
+      cxB += needB;
+    }
+    if (sb < skB.length){
+      txt('+' + (skB.length - sb), W - pad - 14, skY, Math.max(10, Math.round(W * 0.025)), '#b5acc9', 'right', true);
+    }
+  }
+
+  var fits = SHOP.rats.length < rosterCap();
+  var bw = Math.round((W - pad * 2 - 36) / 2), bh = 42;
+  function act(i, label, enabled, color, depthCol, strokeCol, onTap){
+    var bx = pad + 14 + i * (bw + 8);
+    pxBtn(bx, oy + 92, bw, bh, enabled ? color : '#241d2e', depthCol, enabled ? strokeCol : '#3c3352', enabled);
+    txt(label, bx + bw / 2, oy + 92 + (enabled ? 25 : 27), Math.max(10, Math.round(W * 0.028)),
+        enabled ? '#24150e' : '#7d7396', 'center', true);
+    shopHit(bx, oy + 92, bw, bh, onTap);
+  }
+  act(0, fits ? '取出到仓鼠栏' : '仓鼠栏已满', fits, C.amber, '#9c5f18', '#331b12', function(){
+    if (!fits){ sfx('invalid'); return; }
+    if (boxTake(BOX.sel)) BOX.sel = -1;
+  });
+  act(1, '分解 ' + shardValueOf(cur) + ' 碎片', true, 'rgba(217,109,85,.92)', '#8a3424', '#4d1b12', function(){
+    var gain = boxDecomp(BOX.sel);
+    if (gain > 0){ BOX.sel = -1; floatText('碎片 +' + gain, W / 2, oy - 10, '#c7b6ff', true); }
+  });
+}
+
+function drawFuse(){
+  HITS = [];
+  var pad = L.pad;
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  drawShopBg();
+  txt('组装', pad, 39, Math.round(W * 0.048), C.ink, 'left', true);
+  gachaBackBtn(pad);
+  /* 货币放到返回按钮左侧，绝不再和返回按钮重叠 */
+  txt('金币 ' + SHOP.coins + ' · 碎片 ' + (SHOP.shard | 0), W - pad - 68, 39,
+      Math.max(10, Math.round(W * 0.027)), '#ffd98a', 'right', true);
+
+  var top = 66;
+  var maResolved = fuseResolve(FUSE.main);
+  var sbResolved = fuseResolve(FUSE.sub);
+  if (!maResolved) FUSE.main = -1;
+  if (!sbResolved) FUSE.sub = -1;
+
+  /* ①②③ 步骤条：现在该点哪一步，一眼看得见 */
+  var stepY = top, stepW = Math.floor((W - pad * 2 - 12) / 3);
+  var stepNames = ['①选主鼠', '②选副鼠', '③确认组装'];
+  var activeStep = !maResolved ? 0 : (!sbResolved ? 1 : 2);
+  for (var si = 0; si < 3; si++){
+    var sx = pad + si * (stepW + 6);
+    var on = si === activeStep;
+    rr(sx, stepY, stepW, 26, 13);
+    ctx.fillStyle = on ? 'rgba(232,172,80,.26)' : 'rgba(34,27,48,.86)'; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = on ? C.amber : 'rgba(255,255,255,.12)'; ctx.stroke();
+    txt(stepNames[si], sx + stepW / 2, stepY + 17, Math.max(10, Math.round(W * 0.025)),
+        on ? '#ffd98a' : '#a89ec0', 'center', true);
+  }
+  txt('代价：30 金币 · 副鼠消失 · 主动技能与天赋按概率等级留存',
+      pad, stepY + 41, Math.max(9, Math.round(W * 0.023)), '#a89ec0', 'left');
+
+  /* 来源筛选（全部 / 仓鼠栏 / 仓鼠盒）+ 翻页，仓鼠盒里的鼠也能直接当副鼠/主鼠 */
+  var ratsArr = SHOP.rats || [];
+  var boxArr = SHOP.box || [];
+  var tabY = stepY + 49, tabH = 22;
+  var curTab = FUSE.tab || 'all';
+  var tabs = [
+    { id: 'all',  label: '全部 ' + (ratsArr.length + boxArr.length) },
+    { id: 'rats', label: '仓鼠栏 ' + ratsArr.length },
+    { id: 'box',  label: '仓鼠盒 ' + boxArr.length }
+  ];
+  var tx0 = pad;
+  for (var ti = 0; ti < tabs.length; ti++){
+    var tb = tabs[ti];
+    var tw0 = ti === 0 ? 58 : 66;
+    var actT = curTab === tb.id;
+    rr(tx0, tabY, tw0, tabH, 11);
+    ctx.fillStyle = actT ? (tb.id === 'box' ? 'rgba(199,182,255,.26)' : 'rgba(232,172,80,.24)') : 'rgba(34,27,48,.82)';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = actT ? (tb.id === 'box' ? '#c7b6ff' : C.amber) : 'rgba(255,255,255,.12)';
+    ctx.stroke();
+    txt(tb.label, tx0 + tw0 / 2, tabY + 15, 9, actT ? C.ink : '#a89ec0', 'center', true);
+    (function(tid){
+      shopHit(tx0, tabY, tw0, tabH, function(){ FUSE.tab = tid; FUSE.page = 0; sfx('tap'); });
+    })(tb.id);
+    tx0 += tw0 + 5;
+  }
+
+  /* 组装候选列表：按标签合并仓鼠栏与仓鼠盒 */
+  var cand = [];
+  if (curTab === 'all' || curTab === 'rats'){
+    for (var ri = 0; ri < ratsArr.length; ri++){
+      if (ratsArr[ri]) cand.push({ src: 'rats', idx: ri, rat: ratsArr[ri] });
+    }
+  }
+  if (curTab === 'all' || curTab === 'box'){
+    for (var bi = 0; bi < boxArr.length; bi++){
+      if (boxArr[bi]) cand.push({ src: 'box', idx: bi, rat: boxArr[bi] });
+    }
+  }
+  var perPage = 6;
+  var totalPages = Math.max(1, Math.ceil(cand.length / perPage));
+  if ((FUSE.page | 0) >= totalPages) FUSE.page = totalPages - 1;
+  if ((FUSE.page | 0) < 0) FUSE.page = 0;
+  var pg = FUSE.page | 0;
+
+  /* 右侧翻页按钮（超过 6 只时显示） */
+  if (totalPages > 1){
+    var pBtnW = 24, pRx = W - pad;
+    rr(pRx - pBtnW, tabY, pBtnW, tabH, 11);
+    ctx.fillStyle = pg < totalPages - 1 ? 'rgba(232,172,80,.22)' : 'rgba(34,27,48,.6)'; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.stroke();
+    txt('▶', pRx - pBtnW / 2, tabY + 15, 9, pg < totalPages - 1 ? '#ffd98a' : '#5e5575', 'center', true);
+    shopHit(pRx - pBtnW, tabY, pBtnW, tabH, function(){
+      if (pg < totalPages - 1){ FUSE.page = pg + 1; sfx('tap'); }
+    });
+
+    txt((pg + 1) + '/' + totalPages, pRx - pBtnW - 18, tabY + 15, 9, '#b5acc9', 'center', true);
+
+    var pLx = pRx - pBtnW - 36 - pBtnW;
+    rr(pLx, tabY, pBtnW, tabH, 11);
+    ctx.fillStyle = pg > 0 ? 'rgba(232,172,80,.22)' : 'rgba(34,27,48,.6)'; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.stroke();
+    txt('◀', pLx + pBtnW / 2, tabY + 15, 9, pg > 0 ? '#ffd98a' : '#5e5575', 'center', true);
+    shopHit(pLx, tabY, pBtnW, tabH, function(){
+      if (pg > 0){ FUSE.page = pg - 1; sfx('tap'); }
+    });
+  }
+
+  var romanS = ['Ⅰ', 'Ⅱ', 'Ⅲ'];
+  var cw = Math.round((W - pad * 2 - 12) / 3), chh = 78;
+  var gridY = tabY + tabH + 6;
+  var slice = cand.slice(pg * perPage, pg * perPage + perPage);
+  if (!slice.length){
+    txt(curTab === 'box' ? '仓鼠盒里暂无仓鼠' : '暂无可组装的仓鼠',
+        W / 2, gridY + 64, 11, '#8b80a0', 'center');
+  }
+  for (var i = 0; i < slice.length; i++){
+    var item = slice[i];
+    var r = item.rat;
+    var ref = { src: item.src, idx: item.idx };
+    var cx = pad + (i % 3) * (cw + 6), cy = gridY + Math.floor(i / 3) * (chh + 6);
+    var isMain = fuseSameRef(FUSE.main, ref), isSub = fuseSameRef(FUSE.sub, ref);
+    var _tutF1 = activeShopTut();
+    if (_tutF1 && _tutF1.key === 'step3'){
+      if (!maResolved && i === 0) setTutTarget(cx, cy, cw, chh, '先选主仓鼠');
+      else if (maResolved && !sbResolved && !isMain) setTutTarget(cx, cy, cw, chh, '再选副仓鼠');
+    }
+    rr(cx, cy, cw, chh, 10);
+    ctx.fillStyle = isMain ? 'rgba(64,48,28,.92)' : (isSub ? 'rgba(34,46,68,.92)' : 'rgba(34,27,48,.88)');
+    ctx.fill();
+    ctx.lineWidth = isMain || isSub ? 2 : 1;
+    ctx.strokeStyle = isMain ? C.amber : (isSub ? '#9fc6ff' : (item.src === 'box' ? 'rgba(199,182,255,.32)' : 'rgba(255,255,255,.14)'));
+    ctx.stroke();
+    /* 右上角放主/副或来源角标（上 / 盒） */
+    if (isMain || isSub){
+      var tbw = 20, tbh = 14, tbx = cx + cw - tbw - 6, tby = cy + 6;
+      rr(tbx, tby, tbw, tbh, 7);
+      ctx.fillStyle = isMain ? C.amber : '#9fc6ff'; ctx.fill();
+      txt(isMain ? '主' : '副', tbx + tbw / 2, tby + 11, 9, '#241d2e', 'center', true);
+    } else if (item.src === 'box'){
+      var bbw = 18, bbh = 13, bbx = cx + cw - bbw - 6, bby = cy + 6;
+      rr(bbx, bby, bbw, bbh, 6);
+      ctx.fillStyle = 'rgba(199,182,255,.24)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(199,182,255,.78)'; ctx.stroke();
+      txt('盒', bbx + bbw / 2, bby + 10, 8, '#dfd3ff', 'center', true);
+    } else if (SHOP.squad.indexOf(item.idx) >= 0){
+      var obw = 18, obh = 13, obx = cx + cw - obw - 6, oby = cy + 6;
+      rr(obx, oby, obw, obh, 6);
+      ctx.fillStyle = 'rgba(121,201,138,.28)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(121,201,138,.85)'; ctx.stroke();
+      txt('战', obx + obw / 2, oby + 10, 8, '#9ce8b2', 'center', true);
+    } else {
+      var rbw = 18, rbh = 13, rbx = cx + cw - rbw - 6, rby = cy + 6;
+      rr(rbx, rby, rbw, rbh, 6);
+      ctx.fillStyle = 'rgba(92,82,120,.38)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(176,166,204,.45)'; ctx.stroke();
+      txt('休', rbx + rbw / 2, rby + 10, 8, '#c8bede', 'center', true);
+    }
+    txt((LINE_NAME[r.line] || '工鼠') + ' T' + (r.tier || 1), cx + 7, cy + 18, Math.max(10, Math.round(W * 0.027)), C.ink, 'left', true);
+    /* 第2行：天赋技能 */
+    var tal = (r.talents || []).slice(0, 2).map(function(t){ return (TALENT_DEF[t.id] ? TALENT_DEF[t.id].name : t.id).slice(0, 2) + (romanS[(t.lv || 1) - 1] || t.lv); }).join(' ');
+    if ((r.talents || []).length > 2) tal += '+';
+    txt('赋 ' + (tal || '无'), cx + 7, cy + 34, 8.5, '#ffd98a', 'left');
+    /* 第3行：主动技能图标排（最多 4 个图标，一眼看清） */
+    var sks = r.skills || [];
+    if (!sks.length){
+      txt('技 无', cx + 7, cy + 52, 8.5, '#7d7396', 'left');
+    } else {
+      var fMax = Math.min(4, sks.length);
+      for (var fi = 0; fi < fMax; fi++){
+        var fs = sks[fi];
+        var fd = skillDefs()[fs.id] || {};
+        var fCol = fd.kind === 'mag' ? '#8fb8ff' : (fd.kind === 'buff' ? '#79c98a' : '#ffb37a');
+        var fx0 = cx + 7 + fi * 20, fy0 = cy + 40;
+        rr(fx0, fy0, 17, 17, 4);
+        ctx.fillStyle = 'rgba(20,16,32,.88)'; ctx.fill();
+        ctx.lineWidth = 1; ctx.strokeStyle = fCol; ctx.stroke();
+        var fOk = drawSkillIcon(fs.id, fx0 + 8.5, fy0 + 8.5, 13);
+        if (!fOk) txt((fd.name || fs.id || '?').slice(0, 1), fx0 + 8.5, fy0 + 12, 8.5, fCol, 'center', true);
+        if ((fs.lv || 1) > 1) txt(String(fs.lv), fx0 + 15.5, fy0 + 15.5, 7, '#ffe680', 'right', true);
+      }
+      if (sks.length > fMax) txt('+' + (sks.length - fMax), cx + 7 + fMax * 20 + 2, cy + 52, 8, '#b8d4ff', 'left', true);
+    }
+    /* 第4行：评分 + 技能数 */
+    var fg = ratGrade(r);
+    txt(fg.key, cx + 7, cy + chh - 5, 8.8, fg.col, 'left', true);
+    txt(sks.length + '技/' + ((r.talents || []).length) + '赋', cx + cw - 7, cy + chh - 5, 8, '#a89ec0', 'right');
+    (function(pickedRef){
+      shopHit(cx, cy, cw, chh, function(){
+        if (fuseSameRef(FUSE.main, pickedRef)) { FUSE.main = -1; }
+        else if (fuseSameRef(FUSE.sub, pickedRef)) { FUSE.sub = -1; }
+        else if (!fuseResolve(FUSE.main)) { FUSE.main = pickedRef; }
+        else if (!fuseResolve(FUSE.sub)) { FUSE.sub = pickedRef; }
+        else { FUSE.main = pickedRef; FUSE.sub = -1; }
+        FUSE.result = null;
+        sfx('tap');
+      });
+    })(ref);
+  }
+
+  /* 预览 */
+  var pv = (maResolved && sbResolved) ? fusePreview(FUSE.main, FUSE.sub) : null;
+  var py = gridY + chh * 2 + 12;
+  var pvH = pv ? 344 : 154;
+  rr(pad, py, W - pad * 2, pvH, 14);
+  ctx.fillStyle = 'rgba(34,27,48,.92)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(232,172,80,.38)'; ctx.lineWidth = 1; ctx.stroke();
+  txt('组装预览', pad + 14, py + 21, Math.max(11, Math.round(W * 0.03)), '#ffd98a', 'left', true);
+  if (pv){
+    txt('概率等级：必留 > 极高 > 较高 > 中等', W - pad - 12, py + 21, 8.5, '#a89ec0', 'right');
+  }
+  /* 槽位视觉：主鼠 + 副鼠 → 结果 */
+  var slotY = py + 32, slotS = 50;
+  var cx1 = pad + 54, cx2 = cx1 + 100, cx3 = cx2 + 104;
+  var mainRat2 = maResolved ? maResolved.rat : null;
+  var subRat2 = sbResolved ? sbResolved.rat : null;
+
+  function slot(cx, rat, label, col, big){
+    var sw = slotS + (big ? 18 : 12), sh = slotS + (big ? 24 : 20);
+    var sy0 = slotY - (big ? 2 : 0);
+    rr(cx - sw / 2, sy0, sw, sh, 10);
+    ctx.fillStyle = rat ? 'rgba(255,255,255,.06)' : (big ? 'rgba(121,201,138,.05)' : 'rgba(255,255,255,.025)'); ctx.fill();
+    ctx.lineWidth = big ? 1.5 : 1;
+    ctx.strokeStyle = rat ? col : (big ? 'rgba(121,201,138,.45)' : 'rgba(255,255,255,.14)'); ctx.stroke();
+    if (rat) drawRatAt(rat, cx, sy0 + slotS / 2 + 2, 58, 1);
+    else txt('?', cx, sy0 + slotS / 2 + 8, 20, 'rgba(255,255,255,.24)', 'center', true);
+    txt(label, cx, sy0 + sh - 6, 9, rat ? col : (big ? '#9ce8b2' : '#9d93b5'), 'center', true);
+  }
+  slot(cx1, mainRat2, '主鼠', C.amber, false);
+  slot(cx2, subRat2, '副鼠', '#9fc6ff', false);
+  slot(cx3, pv ? { line: mainRat2 ? mainRat2.line : 'none', tier: mainRat2 ? mainRat2.tier : 1, talents: [] } : null, '结果', '#79c98a', true);
+  txt('+', (cx1 + cx2) / 2, slotY + 34, 17, '#b5acc9', 'center', true);
+  txt('→', (cx2 + cx3) / 2 - 2, slotY + 34, 17, '#ffd98a', 'center', true);
+
+  if (!pv){
+    txt('先选主鼠，再选副鼠（可预览主动技能与天赋留存等级）', pad + 14, slotY + slotS + 44,
+        Math.max(9.5, Math.round(W * 0.025)), '#b5acc9', 'left');
+  } else {
+    /* 双栏留存预测：左栏「主动技能」，右栏「天赋技能」，每条带概率等级徽章（不量化） */
+    var colGap = 8;
+    var colW = Math.floor((W - pad * 2 - 24 - colGap) / 2);
+    var colY = py + 114, colH = 152;
+    var leftX = pad + 12, rightX = leftX + colW + colGap;
+
+    function drawRetentionBox(bx, title, titleCol, rows, isSkill){
+      rr(bx, colY, colW, colH, 10);
+      ctx.fillStyle = 'rgba(20,16,32,.72)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.10)'; ctx.stroke();
+      txt(title, bx + 8, colY + 16, 9.5, titleCol, 'left', true);
+      if (!rows || !rows.length){
+        txt(isSkill ? '双方暂无主动技能' : '暂无额外天赋', bx + colW / 2, colY + 72, 9, '#7d7396', 'center');
+        return;
+      }
+      var maxShow = 6;
+      for (var ri2 = 0; ri2 < rows.length && ri2 < maxShow; ri2++){
+        var row = rows[ri2];
+        var ry2 = colY + 32 + ri2 * 19;
+        var srcCol = row.who === '双' ? '#7be8a8' : (row.who === '主' ? '#ffd98a' : '#9fc6ff');
+        /* 来源小标（主/副/双） */
+        rr(bx + 6, ry2 - 9, 14, 13, 4);
+        ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fill();
+        txt(row.who, bx + 13, ry2 + 1, 8, srcCol, 'center', true);
+        /* 技能/天赋名 + 等级 */
+        var nm = isSkill ? skillName(row.id) : (TALENT_DEF[row.id] ? TALENT_DEF[row.id].name : row.id);
+        if (nm.length > 4) nm = nm.slice(0, 4);
+        var lvStr = romanS[(row.lv || 1) - 1] || String(row.lv || 1);
+        txt(nm + lvStr, bx + 24, ry2 + 1, 9, C.ink, 'left', ri2 === 0 && !isSkill);
+        /* 右侧概率等级胶囊（必留 / 极高 / 较高 / 中等） */
+        var tr = row.tier || fuseProbTier(0.5);
+        var pw = 28, ph = 14, px2 = bx + colW - pw - 6, py2 = ry2 - 9.5;
+        rr(px2, py2, pw, ph, 7);
+        ctx.fillStyle = tr.bg; ctx.fill();
+        ctx.lineWidth = 1; ctx.strokeStyle = tr.col; ctx.stroke();
+        txt(tr.label, px2 + pw / 2, ry2 + 1, 8, tr.col, 'center', true);
+      }
+      if (rows.length > maxShow){
+        txt('+' + (rows.length - maxShow) + ' 项', bx + colW - 8, colY + colH - 6, 8, '#9d93b5', 'right');
+      }
+    }
+
+    drawRetentionBox(leftX,  '天赋技能 · 留存', '#ffd98a', pv.talentRows, false);
+    drawRetentionBox(rightX, '主动技能 · 留存', '#8fd4ff', pv.skillRows, true);
+
+    txt('消耗 ' + pv.cost + ' 金币 · 副鼠消失 · 双方共有技能/天赋将合并升级',
+        pad + 14, py + 281, Math.max(8.5, Math.round(W * 0.022)), '#a89ec0', 'left');
+    var ok = SHOP.coins >= pv.cost;
+    var bw2 = W - pad * 2 - 28, bh2 = 42, bx2 = pad + 14, by2 = py + 292;
+    rr(bx2, by2, bw2, bh2, 21);
+    ctx.fillStyle = ok ? C.amber : '#241d2e'; ctx.fill();
+    txt('组装（' + pv.cost + ' 金币）', bx2 + bw2 / 2, by2 + 27,
+        Math.max(11, Math.round(W * 0.034)), ok ? '#241d2e' : '#7d7396', 'center', true);
+    var _tutF2 = activeShopTut();
+    if (_tutF2 && _tutF2.key === 'step3' && ok){
+      setTutTarget(bx2, by2, bw2, bh2, '点这里确认组装');
+    }
+    shopHit(bx2, by2, bw2, bh2, function(){
+      FUSE.confirm = { main: FUSE.main, sub: FUSE.sub, t0: performance.now() };
+      sfx('tap');
+    });
+  }
+
+  if (FUSE.confirm){ drawFuseConfirm(); return; }
+
+  if (FUSE.anim){
+    drawFuseAnim();
+    return;
+  }
+
+  /* 规则卡（仅在未展开完整预览或底部有余量时展示，无量化数字） */
+  var rlY = py + pvH + 10;
+  if (rlY + 94 <= H - 8){
+    rr(pad, rlY, W - pad * 2, 96, 14);
+    ctx.fillStyle = 'rgba(30,24,44,.86)'; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.1)'; ctx.stroke();
+    txt('组装规则', pad + 14, rlY + 21, Math.max(11, Math.round(W * 0.029)), '#ffd98a', 'left', true);
+    var rl = [
+      '主鼠槽1 职业天赋「必留」（同名取较高等级）',
+      '主鼠技能/天赋留存「较高」，副鼠「中等」，双方共有「极高」',
+      '天赋最多 3 槽 · 若未继承任何额外能力则返还 ' + ((RULES.fuse && RULES.fuse.refundIfNone) || 3) + ' 碎片'
+    ];
+    for (var ri3 = 0; ri3 < rl.length; ri3++){
+      txt('· ' + rl[ri3], pad + 14, rlY + 42 + ri3 * 17,
+          Math.max(9, Math.round(W * 0.023)), '#b5acc9', 'left');
+    }
+  }
+}
+
+/* 像素风 UI 面板（收紧圆角 + 1px 顶高光 + 2px 底暗厚边，和像素立绘风格统一） */
+function pxPanel(x, y, w, h, fill, stroke, lw){
+  var rad = 6;
+  rr(x, y, w, h, rad);
+  ctx.fillStyle = fill || 'rgba(32,25,46,.92)';
+  ctx.fill();
+  ctx.save();
+  rr(x + 1, y + 1, w - 2, h - 2, rad - 1);
+  ctx.clip();
+  ctx.fillStyle = 'rgba(255,255,255,.07)';
+  ctx.fillRect(x, y, w, 2);
+  ctx.fillStyle = 'rgba(8,5,16,.38)';
+  ctx.fillRect(x, y + h - 3, w, 3);
+  ctx.restore();
+  rr(x, y, w, h, rad);
+  ctx.lineWidth = lw || 1;
+  ctx.strokeStyle = stroke || 'rgba(255,255,255,.14)';
+  ctx.stroke();
+}
+
+/* 像素风实体按键（带 3px 底部厚边与顶部高光，禁用态压平） */
+function pxBtn(x, y, w, h, fill, depthCol, stroke, enabled){
+  var rad = 7, d = enabled ? 4 : 0;
+  if (d > 0){
+    rr(x, y, w, h, rad);
+    ctx.fillStyle = depthCol || '#9c5f18';
+    ctx.fill();
+  }
+  rr(x, y, w, h - d, rad);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (enabled){
+    ctx.save();
+    rr(x + 1, y + 1, w - 2, h - d - 2, rad - 1);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,.26)';
+    ctx.fillRect(x, y, w, 3);
+    ctx.restore();
+  }
+  rr(x, y, w, h, rad);
+  ctx.lineWidth = enabled ? 1.2 : 1;
+  ctx.strokeStyle = stroke || (enabled ? 'rgba(36,22,14,.65)' : '#3c3352');
+  ctx.stroke();
+}
+
+/* 商店/背包底纹（shop-bg）：低透明度铺在背景，统一全站像素工厂质感且不抢文字 */
+function drawShopBg(){
+  var img = (typeof artFromMap === "function") ? artFromMap(unitArtMap(), ["shop-bg"]) : null;
+  if (!img) return;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  var w = W, h = Math.round(W * (img.height / Math.max(1, img.width)));
+  ctx.globalAlpha = 0.34;
+  for (var y = 0; y < H; y += h) ctx.drawImage(img, 0, y, w, h);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = "rgba(18,14,28,.56)";
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
 }
 
 function drawShop(){
   HITS = [];
   var pad = L.pad;
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  drawShopBg();
 
-  /* 顶栏 */
-  txt('第 ' + SHOP.level + ' 关 补给站', pad, Math.round(H * 0.072), Math.round(W * 0.043), C.ink, 'left', true);
-  txt('金币 ' + SHOP.coins, W - pad, Math.round(H * 0.072), Math.round(W * 0.04), C.amber, 'right', true);
-  txt('最高第 ' + SHOP.best + ' 关 · 本关收入 +' + SHOP.earned, pad, Math.round(H * 0.072) + 22,
-      Math.max(10, Math.round(W * 0.031)), C.muted, 'left');
+  /* 顶栏：左标题 · 右金币 + 轻量「图鉴」胶囊按钮 */
+  var hY = Math.round(H * 0.056);
+  if (!SHOP.mainTab) SHOP.mainTab = 'team';
+  txt(SHOP.mainTab === 'shop' ? '商店' : '我的队伍', pad, hY, Math.round(W * 0.045), C.ink, 'left', true);
 
-  /* 图鉴入口：五职业 × 四阶，看看每条线升到四级长什么样、拿什么武器 */
-  var cbw = 54, cbh = 24;
-  var cbx = W - pad - cbw, cby = Math.round(H * 0.072) + 8;
-  rr(cbx, cby, cbw, cbh, 12);
-  ctx.fillStyle = C.panel2; ctx.fill();
-  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(232,172,80,.45)'; ctx.stroke();
-  txt('图鉴', cbx + cbw / 2, cby + 16, Math.max(10, Math.round(W * 0.03)), C.amber, 'center', true);
-  shopHit(cbx, cby, cbw, cbh, function(){ SHOP.codex = true; sfx('tap'); });
+  var cdW = 46, cdH = 22, cdX = W - pad - cdW, cdY = hY - 16;
+  rr(cdX, cdY, cdW, cdH, 11);
+  ctx.fillStyle = 'rgba(34,27,48,.92)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(199,182,255,.36)'; ctx.stroke();
+  txt('图鉴', cdX + cdW / 2, cdY + 15, 10, '#d5c8ff', 'center', true);
+  shopHit(cdX, cdY, cdW, cdH, function(){ SHOP.codex = true; sfx('tap'); });
 
-  /* 货架：三个固定类目，各占一格 */
-  var cardX = pad, cardW = W - pad * 2, cardH = Math.round(H * 0.083), gap = Math.round(H * 0.012);
-  var y = Math.round(H * 0.132);
-  for (var i = 0; i < SHOP.offers.length; i++){
-    var sec = SHOP_SECTIONS[i] || { label: '' };
-    txt(sec.label, pad, y + i * (cardH + gap + 15) - 5,
-        Math.max(10, Math.round(W * 0.029)), '#8f86a6', 'left', true);
-    drawOfferCard(cardX, y + i * (cardH + gap + 15), cardW, cardH, SHOP.offers[i], i);
+  var ms = 22, mx = cdX - ms - 6;
+  if (typeof drawMuteBtn === 'function') drawMuteBtn(mx, cdY, ms);
+  shopHit(mx, cdY, ms, ms, function(){ if (typeof toggleAudioMute === 'function') toggleAudioMute(); });
+
+  txt('金币 ' + SHOP.coins, mx - 8, hY, Math.round(W * 0.038), '#ffd166', 'right', true);
+
+  /* 顶部精简为 3 个宽大主导航：队伍 / 组装 / 商店（一步直达） */
+  var barN = 3, barGap = 8, barH2 = 34;
+  var barX = pad, barY = hY + 12;
+  var barW = Math.floor((W - pad * 2 - barGap * (barN - 1)) / barN);
+  var boxN2 = boxList().length;
+  var barItems = [
+    { label: '队伍', kind: 'tab', key: 'team' },
+    { label: '组装', kind: 'page', page: 'fuse' },
+    { label: '商店', kind: 'tab', key: 'shop' }
+  ];
+  var _tutNav = activeShopTut();
+  for (var bi = 0; bi < barItems.length; bi++){
+    var it = barItems[bi];
+    var bxx = barX + bi * (barW + barGap);
+    var active = (it.kind === 'tab' && SHOP.mainTab === it.key);
+    if (active){
+      pxBtn(bxx, barY, barW, barH2, C.amber, '#9c5f18', '#ffe1a3', true);
+    } else {
+      pxPanel(bxx, barY, barW, barH2, 'rgba(34,27,48,.92)', 'rgba(199,182,255,.32)', 1);
+    }
+    txt(it.label, bxx + barW / 2, barY + (active ? 21 : 22), Math.max(12, Math.round(W * 0.032)),
+        active ? '#24150e' : '#dfd4ff', 'center', true);
+    var wantPulse = _tutNav && (
+      (_tutNav.pulse === 'shop' && it.key === 'shop' && !active) ||
+      ((_tutNav.pulse === 'team' || _tutNav.pulse === 'detail') && it.key === 'team' && !active) ||
+      (_tutNav.pulse === 'fuse' && it.page === 'fuse')
+    );
+    if (wantPulse){
+      var navTip = it.key === 'shop' ? '点这里进商店'
+                 : (it.page === 'fuse' ? '点这里去组装'
+                 : (_tutNav.key === 'step1' ? '回队伍派上场' : '回队伍用道具'));
+      setTutTarget(bxx, barY, barW, barH2, navTip);
+    }
+    (function(item){
+      shopHit(bxx, barY, barW, barH2, function(){
+        if (item.kind === 'tab'){
+          if (SHOP.mainTab !== item.key){ SHOP.mainTab = item.key; sfx('tap'); }
+        } else if (item.page === 'fuse'){
+          SHOP.page = 'fuse'; FUSE.result = null; FUSE.main = -1; FUSE.sub = -1; sfx('tap');
+        }
+      });
+    })(it);
   }
 
-  /* 我的仓鼠：3 列 × 2 行，最多 6 只全看得到（原来只画 4 只，第 5 只永远点不到） */
-  var ratsY = y + 3 * (cardH + gap + 15) + Math.round(H * 0.012);
+  /* 商店页整块交给 drawStorePage，队伍页不画货架 */
+  if (SHOP.mainTab === 'shop'){ drawStorePage(pad); return; }
+
+  /* 队伍页内轻量资产切换栏：仓鼠栏 / 仓鼠盒 + 右侧上场数（转职证与技能书直接在仓鼠详情页使用） */
+  var subY = barY + barH2 + 8, subH = 24;
+  var subPills = [
+    { label: '仓鼠栏 ' + SHOP.rats.length + '/' + rosterCap(), active: true, hot: false, onClick: null },
+    { label: boxN2 ? ('仓鼠盒 ' + boxN2) : '仓鼠盒', active: false, hot: boxN2 > 0, onClick: function(){ SHOP.page = 'box'; sfx('tap'); } }
+  ];
+  var sx2 = pad;
+  for (var sp = 0; sp < subPills.length; sp++){
+    var pill = subPills[sp];
+    var pw2 = sp === 0 ? 86 : (boxN2 ? 68 : 54);
+    rr(sx2, subY, pw2, subH, 12);
+    ctx.fillStyle = pill.active ? 'rgba(232,172,80,.22)' : (pill.hot ? 'rgba(84,64,124,.88)' : 'rgba(34,27,48,.82)');
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = pill.active ? C.amber : (pill.hot ? 'rgba(199,182,255,.8)' : 'rgba(255,255,255,.14)');
+    ctx.stroke();
+    txt(pill.label, sx2 + pw2 / 2, subY + 15.5, 9.5,
+        pill.active ? '#ffd98a' : (pill.hot ? '#efeaff' : '#a89ec0'), 'center', true);
+    if (pill.onClick){
+      shopHit(sx2, subY, pw2, subH, pill.onClick);
+    }
+    sx2 += pw2 + 6;
+  }
   var onCount = squadOnCount();
-  txt('我的仓鼠 ' + SHOP.rats.length + ' 只 · 上场 ' + onCount + '/' + fieldCap() +
-      '（点一下选中，再点一下上下场；同线最多 ' + maxSameLine() + ' 只）',
-      pad, ratsY - 6, Math.max(9, Math.round(W * 0.025)), C.muted, 'left');
-  var COLS = 3, MAXRATS = 6;
-  var gx = 6;
+  txt('上场 ' + onCount + '/' + fieldCap(), W - pad, subY + 15.5, 10, '#9ce8b2', 'right', true);
+
+  var cardX = pad, cardW = W - pad * 2;
+  var ratsY = subY + subH + 8;
+  /* 每页 6 只（3×2） */
+  var COLS = 2, PER_PAGE = 6;
+  var gx = 8;
   var slotW = Math.round((cardW - gx * (COLS - 1)) / COLS);
-  var slotH = Math.round(H * 0.098);
-  var gy = 6;
-  for (var s = 0; s < SHOP.rats.length && s < MAXRATS; s++){
-    var col = s % COLS, row = Math.floor(s / COLS);
+  var listBottom = H - 238;
+  var avail = Math.max(240, listBottom - ratsY);
+  var slotH = Math.floor((avail - 2 * 8) / 3);
+  slotH = Math.max(88, Math.min(134, slotH));
+  var gy = 8;
+  SHOP.ratPage = 0;
+  var pageStart = 0;
+  for (var s = pageStart; s < SHOP.rats.length && s < pageStart + PER_PAGE; s++){
+    var vi = s - pageStart;
+    var col = vi % COLS, row = Math.floor(vi / COLS);
     drawRatCard(cardX + col * (slotW + gx), ratsY + row * (slotH + gy), slotW, slotH, s);
   }
-  var rows = Math.max(1, Math.ceil(Math.min(SHOP.rats.length, MAXRATS) / COLS));
-  if (SHOP.rats.length < MAXRATS){
-    var eCol = SHOP.rats.length % COLS, eRow = Math.floor(SHOP.rats.length / COLS);
+  var shown = Math.min(SHOP.rats.length - pageStart, PER_PAGE);
+  var rows = Math.max(1, Math.ceil(Math.max(1, shown) / COLS));
+  var canRecruit = SHOP.rats.length < rosterCap() && shown < PER_PAGE;
+  if (canRecruit){
+    var eCol = shown % COLS, eRow = Math.floor(shown / COLS);
     var ex = cardX + eCol * (slotW + gx), ey = ratsY + eRow * (slotH + gy);
-    rr(ex, ey, slotW, slotH, 10);
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    rr(ex, ey, slotW, slotH, 6);
     ctx.fillStyle = 'rgba(255,255,255,.03)'; ctx.fill();
-    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(90,80,110,.5)'; ctx.stroke();
-    txt('招募', ex + slotW / 2, ey + slotH / 2 + 4, Math.max(9, Math.round(W * 0.028)), '#5b5374', 'center');
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(130,120,155,.45)'; ctx.stroke();
+    ctx.restore();
+    txt('+ 招募新仓鼠', ex + slotW / 2, ey + slotH / 2 + 4, Math.max(10, Math.round(W * 0.028)), '#9d93b5', 'center');
   }
 
-  /* 选中鼠的数值面板：把"买完到底强了多少"摊开给玩家看 */
-  drawRatStats(cardX, ratsY + rows * (slotH + 8) + 10, cardW);
+  /* 选中鼠的数值面板：紧跟卡片网格下方，按钮与名字零重叠 */
+  var statY = ratsY + rows * (slotH + gy) + 6;
+  drawRatStats(cardX, statY, cardW);
 
-  /* 底部按钮 */
-  var btnH = Math.round(Math.min(46, H * 0.055));
-  var by = H - btnH - Math.round(H * 0.045);
-  var b1w = Math.round(cardW * 0.42), b2w = cardW - b1w - 10;
-  var bx1 = cardX, bx2 = cardX + b1w + 10;
+  /* 当前上阵阵容可触发的职业合击预览条（实时随上阵仓鼠更新） */
+  var btnH = Math.round(Math.min(48, H * 0.058));
+  var by = H - btnH - Math.round(H * 0.030);
+  var synY = by - 36;
+  var onCls = { tank: 0, blade: 0, shot: 0, hex: 0, care: 0 };
+  var onTotal = 0;
+  for (var qi = 0; qi < (SHOP.squad || []).length; qi++){
+    var rIdx = SHOP.squad[qi];
+    var ur = (typeof rIdx === 'number' && rIdx >= 0) ? SHOP.rats[rIdx] : null;
+    if (!ur) continue;
+    onTotal++;
+    if (onCls[ur.line] !== undefined) onCls[ur.line]++;
+  }
+  var combos = [];
+  if (onTotal >= 5 && onCls.tank && onCls.blade && onCls.shot && onCls.hex && onCls.care) combos.push('五色五芒星');
+  else if (onTotal >= 5) combos.push('全军总攻');
+  if (onCls.tank && onCls.care && (onCls.blade + onCls.shot + onCls.hex) > 0) combos.push('圣盾三角阵');
+  if ((onCls.blade + onCls.shot + onCls.hex) >= 3) combos.push('乱舞火雨阵');
+  if ((onCls.tank + onCls.blade) >= 2) combos.push('十字裂空斩');
+  if (onCls.tank && onCls.shot) combos.push('盾墙狙击');
+  if (onCls.tank && onCls.hex) combos.push('熔岩震地');
+  if (onCls.blade && onCls.shot) combos.push('弹幕追击斩');
+  if (onCls.blade && onCls.hex) combos.push('炎刃龙卷');
+  if (onCls.shot && onCls.hex) combos.push('星火陨弹');
+  if (onCls.care && onTotal >= 2) combos.push('圣光加护');
 
-  rr(bx1, by, b1w, btnH, btnH / 2);
-  ctx.fillStyle = SHOP.coins >= 8 && SHOP.refreshLeft > 0 ? C.panel2 : '#241d2e';
-  ctx.fill();
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = SHOP.coins >= 8 && SHOP.refreshLeft > 0 ? C.line : '#332b45';
-  ctx.stroke();
-  txt('刷新 8 · 剩' + SHOP.refreshLeft, bx1 + b1w / 2, by + btnH * 0.64,
-      Math.max(10, Math.round(W * 0.032)), SHOP.refreshLeft > 0 ? C.muted : '#5b5374', 'center', true);
-  shopHit(bx1, by, b1w, btnH, function(){
+  rr(cardX, synY, cardW, 28, 8);
+  ctx.fillStyle = 'rgba(30,24,46,.90)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = combos.length ? 'rgba(255,212,102,.42)' : 'rgba(255,255,255,.14)'; ctx.stroke();
+  txt('可触发合击', cardX + 9, synY + 17.5, 9, '#ffd98a', 'left', true);
+  /* 轻量「说明」小胶囊，提示可点开查看触发条件与职业搭配 */
+  var qx = cardX + 62, qw = 30, qh = 15, qy = synY + 6.5;
+  rr(qx, qy, qw, qh, 7);
+  ctx.fillStyle = 'rgba(199,182,255,.20)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(199,182,255,.55)'; ctx.stroke();
+  txt('说明', qx + qw / 2, qy + 11, 7.8, '#e6dcff', 'center', true);
+
+  var synTxt = combos.length ? combos.slice(0, 3).join(' · ') + (combos.length > 3 ? (' +' + (combos.length - 3)) : '')
+                             : '需至少 2 只仓鼠上场才可连消合击';
+  txt(synTxt, cardX + cardW - 9, synY + 17.5, 9, combos.length ? '#dfe8ff' : '#8b80a0', 'right', combos.length > 0);
+  shopHit(cardX, synY, cardW, 28, function(){
+    SHOP.comboGuide = true;
+    markTutDone('combo');
+    sfx('tap');
+  });
+  var _tutSyn = activeShopTut();
+  if (_tutSyn && _tutSyn.key === 'combo'){
+    setTutTarget(cardX, synY, cardW, 28, '点看合击触发与搭配');
+  }
+
+  /* 底部左侧：下一关预告卡（关卡名 + 特殊词条 + 奇遇祝福徽章） */
+  var isFromTitle = !!SHOP.fromTitle;
+  var isRetry = SHOP.advance === false && !isFromTitle;
+  var nextLv = (isRetry || isFromTitle) ? (SHOP.level || 1) : ((SHOP.level || 1) + 1);
+  var lvList = (RULES.rpg && RULES.rpg.levels) || [];
+  var isEndless = nextLv > lvList.length;
+  var lvDef = lvList[(nextLv - 1) % Math.max(1, lvList.length)] || {};
+  var lvName = isEndless ? '无尽夜班' : (lvDef.name || ('第 ' + nextLv + ' 关'));
+  var lvBrief = isEndless ? '高难词条挑战 · 奖励丰厚' : (lvDef.brief || (((lvDef.waves || []).length || 5) + ' 波敌军'));
+
+  var nextW = Math.round(cardW * 0.44);
+  var infoW = cardW - nextW - 8;
+  rr(cardX, by, infoW, btnH, 10);
+  ctx.fillStyle = 'rgba(34,27,48,.92)'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = SHOP.nextBuff ? 'rgba(255,212,102,.65)' : 'rgba(199,182,255,.28)'; ctx.stroke();
+  var preTag = isFromTitle ? '准备 · 第' : (isRetry ? '重打 · 第' : '预告 · 第');
+  txt(preTag + nextLv + '关 ' + lvName, cardX + 10, by + 18, 9.5, '#ffd98a', 'left', true);
+  if (SHOP.nextBuff){
+    var bTxt = SHOP.nextBuff === 'overclock' ? '⚡超频+40金' : '🛡开局满盾';
+    var bCol = SHOP.nextBuff === 'overclock' ? '#ff944d' : '#7de0ff';
+    txt(bTxt, cardX + infoW - 8, by + 35, 8.5, bCol, 'right', true);
+    txt(lvBrief.slice(0, 10), cardX + 10, by + 35, 8.5, '#b5acc9', 'left');
+  } else {
+    txt(lvBrief, cardX + 10, by + 35, 9, '#b5acc9', 'left');
+  }
+
+  /* 底部右侧主按钮「出战 / 下一关 / 重打」 */
+  var nx = cardX + cardW - nextW;
+  pxBtn(nx, by, nextW, btnH, isRetry ? C.panel2 : C.amber, isRetry ? '#1b1426' : '#9c5f18',
+        isRetry ? C.amber : '#331b12', true);
+  txt(isFromTitle ? '出 战 ▶' : (isRetry ? '重打 ▶' : '下一关 ▶'), nx + nextW / 2, by + (btnH - 4) * 0.66,
+      Math.round(W * 0.037), isRetry ? C.amber : '#24150e', 'center', true);
+  shopHit(nx, by, nextW, btnH, function(){ sfx('pick'); startNextLevel(); });
+}
+
+/* 碎片兑换条：贴在摇奖机上面一行，两个按钮（道具池 / 仓鼠池） */
+function drawShardStrip(x, y, w){
+  var cfg = (RULES && RULES.gacha) || {};
+  var itemCost = (cfg.item && cfg.item.shardCost) || 5;
+  var ratCost = (cfg.rat && cfg.rat.shardCost) || 12;
+  var bw = Math.round((w - 8) / 2), bh = 26;
+  var fs = Math.max(9, Math.round(W * 0.026));
+
+  function btn(bx, label, cost, enabled, onTap){
+    rr(bx, y, bw, bh, 6);
+    ctx.fillStyle = enabled ? 'rgba(199,182,255,.16)' : '#241d2e';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = enabled ? 'rgba(199,182,255,.7)' : '#332b45';
+    ctx.stroke();
+    txt(label + ' ' + cost + '碎', bx + bw / 2, y + 17, fs, enabled ? '#c7b6ff' : '#7d7396', 'center', true);
+    shopHit(bx, y, bw, bh, onTap);
+  }
+
+  var canItem = (SHOP.shard | 0) >= itemCost;
+  btn(x, '道具抽', itemCost, canItem, function(){
+    if ((SHOP.shard | 0) < itemCost) { sfx('invalid'); return; }
+    addShard(-itemCost);
+    slotRoll();
+  });
+
+  var canRat = (SHOP.shard | 0) >= ratCost && (typeof ratGachaRoll === 'function');
+  btn(x + bw + 8, '仓鼠抽', ratCost, canRat, function(){
+    if (typeof ratGachaRoll !== 'function') return;
+    if ((SHOP.shard | 0) < ratCost) { sfx('invalid'); return; }
+    addShard(-ratCost);
+    ratGachaRoll();
+  });
+}
+
+/* 商店页：今日货架 5 件，竖排横条 */
+function drawStorePage(pad){
+  var cardW = W - pad * 2;
+  var rowY = Math.round(H * 0.145);
+  var barH = 56, gap = 10;
+  txt('今日货架 · 每天刷新', pad, rowY - 10, Math.max(11, Math.round(W * 0.028)), '#b5acc9', 'left', true);
+  for (var i = 0; i < SHOP.offers.length; i++){
+    drawOfferCard(pad, rowY + i * (barH + gap), cardW, barH, SHOP.offers[i], i);
+  }
+
+  var gy = rowY + SHOP.offers.length * (barH + gap) + 16;
+  var gh = 54;
+  pxBtn(pad, gy, cardW, gh, 'rgba(92,74,142,.95)', '#382a5e', 'rgba(199,182,255,.85)', true);
+  txt('去抽奖 · 仓鼠池 / 道具池', W / 2, gy + 23, Math.max(12, Math.round(W * 0.032)),
+      '#f4efff', 'center', true);
+  txt('抽高阶工鼠（带天赋技能） · 抽转职证/金币/碎片', W / 2, gy + 41, Math.max(9.5, Math.round(W * 0.0235)),
+      '#ffd98a', 'center');
+  var _tutG = activeShopTut();
+  if (_tutG && _tutG.key === 'gacha'){
+    setTutTarget(pad, gy, cardW, gh, '点这里去抽卡');
+  }
+  shopHit(pad, gy, cardW, gh, function(){ SHOP.page = 'gacha'; GACHA_TAB = 'rat'; sfx('tap'); });
+
+  var btnH = 48, bw2 = Math.round((W - pad * 2 - 10) / 2), by = H - 86;
+  var canRef = SHOP.coins >= 8 && SHOP.refreshLeft > 0;
+  pxBtn(pad, by, bw2, btnH, canRef ? 'rgba(54,44,78,.95)' : 'rgba(28,22,40,.85)',
+        '#221a34', canRef ? 'rgba(199,182,255,.55)' : '#332b45', canRef);
+  txt('刷新 8 · 剩 ' + SHOP.refreshLeft, pad + bw2 / 2, by + (canRef ? 28 : 30),
+      Math.max(11, Math.round(W * 0.03)), canRef ? C.ink : '#7d7396', 'center', true);
+  shopHit(pad, by, bw2, btnH, function(){
     if (SHOP.refreshLeft <= 0 || SHOP.coins < 8) return;
     SHOP.coins -= 8; SHOP.refreshLeft--; rollOffers(); shopSave(); sfx('tap');
   });
 
-  rr(bx2, by, b2w, btnH, btnH / 2);
-  ctx.fillStyle = SHOP.advance === false ? C.panel2 : C.amber;
-  ctx.fill();
-  ctx.lineWidth = 1; ctx.strokeStyle = SHOP.advance === false ? C.amber : C.amber; ctx.stroke();
-  txt(SHOP.advance === false ? '重打本关 ▶' : '下一关 ▶', bx2 + b2w / 2, by + btnH * 0.64,
-      Math.round(W * 0.042), SHOP.advance === false ? C.amber : '#241d2e', 'center', true);
-  shopHit(bx2, by, b2w, btnH, function(){ sfx('pick'); startNextLevel(); });
+  var bx2 = pad + bw2 + 10;
+  var canNext = SHOP.advance !== false;
+  pxBtn(bx2, by, bw2, btnH, canNext ? C.amber : C.panel2, '#9c5f18', canNext ? '#331b12' : C.line, canNext);
+  txt('下一关 ▶', bx2 + bw2 / 2, by + (canNext ? 28 : 30), Math.max(12, Math.round(W * 0.034)),
+      canNext ? '#24150e' : '#7d7396', 'center', true);
+  shopHit(bx2, by, bw2, btnH, function(){ if (!canNext) return; sfx('tap'); startNextLevel(); });
 }
+
 
 function drawOfferCard(x, y, w, h, o, idx){
   var affordable = SHOP.coins >= o.price && !o.sold;
-  /* 推荐角标：这张证正好是"选中鼠的下一阶同线"就标出来，省得玩家对着图鉴找 */
+  var noUser = (o.kind === 'gear') && (typeof noUserForGear === 'function') && !noUserForGear(o.line, o.tier);
+  if (noUser) affordable = false;
   var rec = false;
   if (o.kind === 'gear' && !o.sold){
     var selRat = SHOP.rats[SHOP.sel];
@@ -5437,49 +14657,127 @@ function drawOfferCard(x, y, w, h, o, idx){
       if (o.tier === curT + 1 && (curT === 1 || selRat.line === o.line)) rec = true;
     }
   }
-  rr(x, y, w, h, 10);
-  ctx.fillStyle = o.sold ? 'rgba(255,255,255,.02)' : C.panel;
-  ctx.fill();
-  ctx.lineWidth = rec ? 2 : 1;
-  ctx.strokeStyle = o.sold ? '#332b45'
-    : (rec ? 'rgba(232,172,80,.9)' : (affordable ? 'rgba(232,172,80,.5)' : C.line));
-  ctx.stroke();
-  if (rec){
-    var bw2 = 40, bh2 = 16, bx2 = x + w - bw2 - 8, by2 = y + 6;
-    rr(bx2, by2, bw2, bh2, 8);
-    ctx.fillStyle = 'rgba(232,172,80,.9)'; ctx.fill();
-    txt('推荐', bx2 + bw2 / 2, by2 + 12, 9, '#241d2e', 'center', true);
+  pxPanel(x, y, w, h, o.sold ? "rgba(255,255,255,.03)" : "rgba(34,27,48,.92)",
+          o.sold ? "#332b45" : (rec ? "rgba(232,172,80,.95)" : (affordable ? "rgba(232,172,80,.52)" : 'rgba(255,255,255,.12)')),
+          rec ? 2 : 1);
+
+  var icId = (o.kind === "gear") ? ("gear-" + o.line)
+           : (o.kind === "rat" ? "class-base"
+           : (o.kind === "shard" ? "buff-parts" : (o.kind === "mod" ? ("mod-" + o.mod) : null)));
+  var ic = null;
+  if (o.kind === "book"){
+    ic = (typeof artFromMap === "function") ? artFromMap(unitArtMap(), ["skill-" + o.skill]) : null;
+  } else if (icId){
+    ic = (typeof iconImg === "function") ? iconImg(icId) : null;
+  }
+  var icS = 32, icx = x + 12, icy = y + (h - icS) / 2;
+  if (ic){
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(ic, Math.round(icx), Math.round(icy), icS, icS);
+    ctx.restore();
   }
 
-  var nameSize = Math.max(11, Math.round(W * 0.036));
-  txt(offerTitle(o), x + 12, y + Math.round(h * 0.34), nameSize, o.sold ? '#5b5374' : C.ink, 'left', true);
-  txt(offerDesc(o), x + 12, y + Math.round(h * 0.64), Math.max(9, Math.round(W * 0.027)),
-      o.sold ? '#4a4160' : C.muted, 'left');
-
-  var price = o.sold ? '已买' : ('💰 ' + o.price);
-  txt(price, x + w - 12, y + Math.round(h * 0.5), Math.max(11, Math.round(W * 0.034)),
-      o.sold ? '#5b5374' : (affordable ? C.amber : C.bad), 'right', true);
-
-  if (!o.sold){
-    shopHit(x, y, w, h, function(){ buyOffer(idx); });
+  var nm = (typeof offerTitle === "function") ? offerTitle(o) : (o.name || "");
+  var nameFs = Math.max(11, Math.round(W * 0.03));
+  var midY = y + h / 2;
+  txt(nm.length > 10 ? (nm.slice(0, 10) + "…") : nm, x + icS + 22, midY + 4,
+      nameFs, o.sold ? "#7d7396" : C.ink, "left", true);
+  if (rec && !o.sold){
+    var rw = 34, rh = 18, rx = x + w - 116, ry = midY - 9;
+    rr(rx, ry, rw, rh, 5);
+    ctx.fillStyle = "rgba(232,172,80,.22)"; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = "rgba(232,172,80,.75)"; ctx.stroke();
+    txt("推荐", rx + rw / 2, midY + 4, 9, "#ffd166", "center", true);
   }
+
+  if (noUser && !o.sold){
+    var nw = 66, nh = 24, nx = x + w - nw - 10, ny = midY - nh / 2;
+    rr(nx, ny, nw, nh, 6);
+    ctx.fillStyle = "rgba(217,109,85,.14)"; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = "rgba(217,109,85,.45)"; ctx.stroke();
+    txt("无人可用", nx + nw / 2, midY + 4, 10, "#f0a08c", "center", true);
+  } else {
+    txt(o.sold ? "已买" : ("💰 " + o.price), x + w - 14, midY + 5, Math.max(12, Math.round(W * 0.032)),
+        o.sold ? "#7d7396" : (affordable ? '#ffd166' : C.bad), "right", true);
+  }
+
+  var _tutO = activeShopTut();
+  if (_tutO && !o.sold && affordable){
+    if (_tutO.key === 'step1' && SHOP.rats.length < 3 && o.kind === 'rat'){
+      setTutTarget(x, y, w, h, '点这里买新仓鼠');
+    } else if (_tutO.key === 'step2' && !hasAnyItemInBag() && (o.kind === 'book' || o.kind === 'gear')){
+      setTutTarget(x, y, w, h, o.kind === 'book' ? '点这里买技能书' : '点这里买转职证');
+    }
+  }
+  if (!o.sold) shopHit(x, y, w, h, function(){ buyOffer(idx); });
 }
 
-/* 选中鼠的数值面板（改动前/后的实际效果都在这） */
+
 function drawRatStats(x, y, w){
   var rat = SHOP.rats[SHOP.sel];
   if (!rat) return;
   var u = makeUnit(ratId(rat), 0);
   applyMod(u, rat.mod);
-  var h = 92;
-  rr(x, y, w, h, 10);
-  ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.fill();
-  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.stroke();
 
-  var fs = Math.max(9, Math.round(W * 0.027));
-  txt('选中：' + u.name + '（' + ratLineLabel(rat) + '）', x + 12, y + 20,
-      Math.max(10, Math.round(W * 0.031)), C.ink, 'left', true);
+  var h = 140, pad = 12;
+  pxPanel(x, y, w, h, 'rgba(28,22,40,.92)', 'rgba(232,172,80,.32)', 1);
 
+  /* ---- 顶行：左侧叠放名字 + 职业阶（绝不撞按钮），右侧三枚操作按钮 ---- */
+  var onField = SHOP.squad.indexOf(SHOP.sel) >= 0;
+  var btH = 30, btGap = 6, btW = 56;
+  var btY = y + 9;
+  var btX3 = x + w - pad - btW;              /* 详情 */
+  var btX2 = btX3 - btGap - btW;             /* 分解 */
+  var btX1 = btX2 - btGap - btW;             /* 存盒 */
+
+  txt(String(u.name || "仓鼠").slice(0, 7), x + pad, y + 21, Math.max(12, Math.round(W * 0.032)),
+      C.ink, 'left', true);
+  txt(ratLineLabel(rat) + (onField ? ' · 出战中' : ' · 休息中'), x + pad, y + 36,
+      Math.max(9, Math.round(W * 0.024)), onField ? '#79c98a' : '#a89ec0', 'left');
+
+  function panelBtn(bx, label, enabled, tone, onTap){
+    rr(bx, btY, btW, btH, 6);
+    ctx.fillStyle = enabled ? tone.fill : 'rgba(36,29,46,.86)';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = enabled ? tone.line : '#3c3352';
+    ctx.stroke();
+    txt(label, bx + btW / 2, btY + 20, Math.max(10, Math.round(W * 0.025)),
+        enabled ? tone.text : '#7d7396', 'center', true);
+    shopHit(bx, btY, btW, btH, onTap);
+  }
+
+  var canBox = !onField && SHOP.rats.length > 1 && boxList().length < boxCap();
+  panelBtn(btX1, '存盒', canBox, { fill: 'rgba(121,201,138,.26)', line: 'rgba(121,201,138,.85)', text: '#b8f0c6' }, function(){
+    if (!canBox){ sfx("invalid"); return; }
+    var mv = SHOP.rats.splice(SHOP.sel, 1)[0];
+    boxList().push(mv);
+    SHOP.squad = (SHOP.squad || []).filter(function(ix){ return ix !== SHOP.sel; })
+      .map(function(ix){ return ix > SHOP.sel ? ix - 1 : ix; });
+    SHOP.sel = Math.min(SHOP.sel, SHOP.rats.length - 1);
+    shopSave(); sfx("tap");
+  });
+
+  var dShard = (typeof shardValueOf === "function") ? shardValueOf(rat) : 0;
+  var armed = SHOP.decompArm === (rat.line + rat.tier + SHOP.sel);
+  var canDec = !onField && SHOP.rats.length > 1;
+  panelBtn(btX2, armed ? '确认' : ('分解' + dShard), canDec,
+    { fill: armed ? 'rgba(217,109,85,.45)' : 'rgba(217,109,85,.24)', line: 'rgba(217,109,85,.85)', text: '#ffb4a3' },
+    function(){
+      if (!canDec){ sfx("invalid"); return; }
+      if (!armed){ SHOP.decompArm = rat.line + rat.tier + SHOP.sel; sfx("tap"); return; }
+      SHOP.decompArm = null;
+      decompRat(SHOP.sel);
+    });
+
+  panelBtn(btX3, '详情', true, { fill: 'rgba(199,182,255,.26)', line: 'rgba(199,182,255,.85)', text: '#efeaff' }, function(){
+    SHOP.detail = SHOP.sel; clearFresh(SHOP.sel); markRatGearSeen(SHOP.sel); SHOP.page = "rat"; sfx("tap");
+  });
+  var _tutDet = activeShopTut();
+  if (_tutDet && _tutDet.pulse === 'detail') setTutTarget(btX3, btY, btW, btH, '点详情用道具');
+
+  /* ---- 数值两列 ---- */
+  var fs = Math.max(10, Math.round(W * 0.026));
   var c1 = u.eats === 'parts' ? '零件' : (u.eats === 'energy' ? '能量' : null);
   var left = [
     ['出手间隔', u.atkMs ? (u.atkMs / 1000).toFixed(1) + ' s' : '不攻击'],
@@ -5489,101 +14787,535 @@ function drawRatStats(x, y, w){
   var right = [
     ['强化阈值', c1 ? (u.need + ' ' + c1) : '不吃资源'],
     ['生命', String(u.hpMax)],
-    ['配件', rat.mod && MODS[rat.mod] ? MODS[rat.mod].name : '无']
+    ['天赋', (function(){
+      var ts = rat.talents || [];
+      if (!ts.length) return '无';
+      var roman = ['Ⅰ', 'Ⅱ', 'Ⅲ'];
+      return ts.map(function(t){ return (TALENT_DEF[t.id] ? TALENT_DEF[t.id].name : t.id) + roman[(t.lv || 1) - 1]; }).join(" ");
+    })()]
   ];
-  var colW = Math.round((w - 34) / 2);
-  for (var i = 0; i < left.length; i++){
-    var ly = y + 42 + i * 17;
-    txt(left[i][0], x + 12, ly, fs, C.muted, 'left');
-    txt(left[i][1], x + 12 + colW - 10, ly, fs, C.ink, 'right', true);
-    txt(right[i][0], x + 22 + colW, ly, fs, C.muted, 'left');
-    txt(right[i][1], x + w - 12, ly, fs, C.ink, 'right', true);
+  var midX = x + Math.round(w * 0.52);
+  for (var i = 0; i < 3; i++){
+    var ly = y + 58 + i * 19;
+    txt(left[i][0], x + pad, ly, fs, '#a89ec0', 'left');
+    txt(left[i][1], midX - 14, ly, fs, C.ink, 'right', true);
+    txt(right[i][0], midX, ly, fs, '#a89ec0', 'left');
+    txt(right[i][1], x + w - pad, ly, fs, C.ink, 'right', true);
+  }
+
+  /* ---- 技能清单 ---- */
+  var sk3 = rat.skills || [];
+  var sy3 = y + 123;
+  txt('技能', x + pad, sy3, Math.max(10, Math.round(W * 0.025)), '#a89ec0', 'left', true);
+  if (!sk3.length){
+    txt('无（抽卡 / 组装可得）', x + pad + 36, sy3, Math.max(9, Math.round(W * 0.024)), '#8f86a6', 'left');
+  } else {
+    var cx3 = x + pad + 36;
+    var roman3 = ['Ⅰ', 'Ⅱ', 'Ⅲ'];
+    for (var k3 = 0; k3 < sk3.length; k3++){
+      var d3 = skillDefs()[sk3[k3].id] || {};
+      var label3 = (d3.name || sk3[k3].id) + roman3[Math.min(3, Math.max(1, sk3[k3].lv || 1)) - 1];
+      var need3 = 18 + label3.length * 10 + 10;
+      if (cx3 + need3 > x + w - pad + 4) break;
+      var hasIc3 = drawSkillIcon(sk3[k3].id, cx3 + 7, sy3 - 7, 15);
+      txt(label3, cx3 + (hasIc3 ? 17 : 0), sy3, Math.max(9, Math.round(W * 0.024)),
+          d3.kind === 'mag' ? '#8fb8ff' : (d3.kind === 'buff' ? '#79c98a' : '#ffb37a'), 'left', true);
+      cx3 += need3;
+    }
+    if (k3 < sk3.length){
+      txt('+' + (sk3.length - k3), x + w - pad, sy3, Math.max(9, Math.round(W * 0.024)), '#b5acc9', 'right');
+    }
   }
 }
 
+
+function ratScore(rat){
+  if (!rat) return 0;
+  var n = 0;
+  var ts = rat.talents || [];
+  for (var i = 0; i < ts.length; i++) n += (ts[i].lv || 1);
+  var sk = rat.skills || [];
+  for (var j = 0; j < sk.length; j++) n += (sk[j].lv || 1);
+  return n;
+}
+
+/* 按「天赋等级 + 主动技能等级(×2权重)」给仓鼠自动评定品级（B / A / S / SS / SSS） */
+function ratGrade(rat){
+  if (!rat) return { key: 'B', name: '普通', col: '#a9a1be', bg: 'rgba(169,161,190,0.16)', border: 'rgba(169,161,190,0.42)', glow: null, pts: 0, tier: 0 };
+  var pts = 0;
+  var ts = rat.talents || [];
+  for (var i = 0; i < ts.length; i++) pts += (ts[i].lv || 1);
+  var sk = rat.skills || [];
+  for (var j = 0; j < sk.length; j++) pts += (sk[j].lv || 1) * 2;
+  if (pts >= 11) return { key: 'SSS', name: '神话', col: '#ffe88a', bg: 'rgba(255,96,68,0.34)', border: '#ff7a59', glow: 'rgba(255,118,76,0.58)', pts: pts, tier: 4 };
+  if (pts >= 7)  return { key: 'SS',  name: '传说', col: '#ffd466', bg: 'rgba(255,212,102,0.24)', border: '#ffd466', glow: 'rgba(255,212,102,0.52)', pts: pts, tier: 3 };
+  if (pts >= 4)  return { key: 'S',   name: '稀有', col: '#d59bff', bg: 'rgba(195,126,255,0.22)', border: '#c988ff', glow: 'rgba(195,126,255,0.42)', pts: pts, tier: 2 };
+  if (pts >= 2)  return { key: 'A',   name: '精良', col: '#74d1ff', bg: 'rgba(102,199,255,0.20)', border: '#66c7ff', glow: null, pts: pts, tier: 1 };
+  return { key: 'B', name: '普通', col: '#a9a1be', bg: 'rgba(169,161,190,0.14)', border: 'rgba(169,161,190,0.36)', glow: null, pts: pts, tier: 0 };
+}
+
+/* 像素风品级徽章（右对齐于 rx，顶边 y） */
+function drawGradeBadge(rat, rx, y, compact){
+  var g = ratGrade(rat);
+  var bw = compact ? (g.key.length >= 3 ? 28 : (g.key.length === 2 ? 22 : 17))
+                   : (g.key.length >= 3 ? 34 : (g.key.length === 2 ? 27 : 21));
+  var bh = compact ? 13 : 16;
+  var bx = rx - bw;
+  ctx.save();
+  rr(bx, y, bw, bh, 4);
+  ctx.fillStyle = g.bg; ctx.fill();
+  ctx.lineWidth = g.tier >= 3 ? 1.4 : 1;
+  ctx.strokeStyle = g.border; ctx.stroke();
+  txt(g.key, bx + bw / 2, y + (compact ? 9.8 : 11.8), compact ? 8 : 9.5, g.col, 'center', true);
+  ctx.restore();
+  return g;
+}
+
+/* 技能类型色点（物理橙 / 魔法蓝 / 增益绿），最多画 4 个 */
+function drawSkillDots(rat, x, y){
+  var sk = rat && rat.skills ? rat.skills : [];
+  if (!sk.length) return;
+  var defs = skillDefs();
+  for (var i = 0; i < sk.length && i < 4; i++){
+    var d = defs[sk[i].id] || {};
+    var col = d.kind === 'mag' ? '#8fb8ff' : (d.kind === 'buff' ? '#79c98a' : '#ffb37a');
+    ctx.fillStyle = col;
+    ctx.fillRect(x + i * 6, y, 4, 4);
+  }
+}
+
+/* ---------- 仓鼠卡（仓鼠栏） ----------
+   统一用"白板鼠头"当图标（不再画各职业立绘），省出的空间显示技能：
+   名字 / 职业·阶 / 天赋 / 技能名（最多 2 条 + 更多） */
+/* ---------- 仓鼠卡（两列大卡） ----------
+   左上：白板鼠头（裁到只剩头）+ 矢量职业纹章；名字与头像**同一条水平线**；
+   下面：职业与阶的描述 + **所有携带技能**（每条一行，超出用 +N）。 */
+var CLASS_DESC = {
+  tank: "扛伤前排",
+  blade: "近战爆发",
+  shot: "远程输出",
+  hex: "法术穿透",
+  care: "回血增益",
+  none: "未转职"
+};
 function drawRatCard(x, y, w, h, idx){
   var rat = SHOP.rats[idx];
   if (!rat) return;
   var onSquad = SHOP.squad.indexOf(idx) >= 0;
   var selected = SHOP.sel === idx;
-  rr(x, y, w, h, 10);
-  ctx.fillStyle = selected ? 'rgba(232,172,80,.12)' : C.panel;
-  ctx.fill();
-  ctx.lineWidth = selected ? 2 : 1;
-  ctx.strokeStyle = selected ? C.amber : (onSquad ? 'rgba(121,201,138,.55)' : C.line);
+  var gr = ratGrade(rat);
+  var _tutC = activeShopTut();
+  if (_tutC && _tutC.key === 'step1' && !onSquad && SHOP.rats.length >= 3 && squadOnCount() < fieldCap()){
+    setTutTarget(x, y, w, h, selected ? '再点一次上场' : '点选这只新鼠');
+  }
+  pxPanel(x, y, w, h,
+          selected ? "rgba(56,42,30,.94)" : "rgba(32,25,46,.92)",
+          selected ? '#ffd166' : (gr.tier >= 2 ? gr.border : (onSquad ? "rgba(121,201,138,.62)" : 'rgba(255,255,255,.14)')),
+          selected ? 2 : (gr.tier >= 3 ? 1.5 : 1));
+
+  /* 64×64 像素立绘（随职业与阶变化）+ 小底框 + 职业纹章 */
+  var headS = 38;
+  var midY2 = y + 7 + headS / 2;
+  rr(x + 7, y + 7, headS, headS, 5);
+  ctx.fillStyle = "rgba(16,12,26,.65)"; ctx.fill();
+  ctx.lineWidth = gr.tier >= 2 ? 1.3 : 1;
+  ctx.strokeStyle = gr.tier >= 2 ? gr.border : "rgba(255,255,255,.08)";
   ctx.stroke();
+  var artImg = (typeof ratArt64 === "function") ? ratArt64(rat) : null;
+  if (!artImg) artImg = (typeof artFromMap === "function") ? artFromMap(unitArtMap(), ["none-1", "head-base"]) : null;
+  if (artImg){
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(artImg, Math.round(x + 7), Math.round(y + 7), headS, headS);
+    ctx.restore();
+  }
+  var gs = 16;
+  var hasGlyph = drawClassGlyph(rat.line, x + 8 + headS + 10, midY2, gs);
 
-  var artS = Math.round(Math.min(h * 0.62, w * 0.34));
-  var id = ratId(rat);
-  drawHamsterArt(x + 8, y + Math.round((h - artS) / 2), artS, { line: rat.line, name: ratLabel(rat) });
+  /* 名字与头像同高 */
+  var tx = x + 8 + headS + (hasGlyph ? 22 : 8);
+  var nameFs = Math.max(11, Math.round(W * 0.031));
+  var name = ratLabel(rat);
+  if (name.length > 4) name = name.slice(0, 4);
+  txt(name, tx, midY2 + Math.round(nameFs * 0.36), nameFs, C.ink, "left", true);
+  drawGradeBadge(rat, x + w - 8, y + 10, false);
 
-  var tx = x + artS + 14;
-  txt(ratLabel(rat), tx, y + Math.round(h * 0.3), Math.max(10, Math.round(W * 0.032)), C.ink, 'left', true);
-  txt(ratLineLabel(rat), tx, y + Math.round(h * 0.52), Math.max(9, Math.round(W * 0.026)), C.muted, 'left');
-  var modName = rat.mod && MODS[rat.mod] ? MODS[rat.mod].name : '无配件';
-  txt('配件：' + modName, tx, y + Math.round(h * 0.74), Math.max(9, Math.round(W * 0.026)), '#8f86a6', 'left');
-  txt(onSquad ? '上场中' : '待命', x + w - 10, y + Math.round(h * 0.3),
-      Math.max(9, Math.round(W * 0.026)), onSquad ? '#79c98a' : '#5b5374', 'right', true);
+  /* 职业 + 阶 + 一句描述 */
+  var subFs = Math.max(10, Math.round(W * 0.024));
+  txt(ratLineLabel(rat) + " · " + (CLASS_DESC[rat.line || "none"] || ""),
+      x + 10, y + headS + 18, Math.max(10, Math.round(W * 0.023)), '#b5acc9', "left");
+
+  /* 天赋行 */
+  var ts = rat.talents || [];
+  var roman = ["Ⅰ", "Ⅱ", "Ⅲ"];
+  var talText = "未觉醒";
+  if (ts.length){
+    talText = (TALENT_DEF[ts[0].id] ? TALENT_DEF[ts[0].id].name : ts[0].id).slice(0, 2) + roman[(ts[0].lv || 1) - 1];
+    if (ts.length > 1) talText += " +" + (ts.length - 1);
+  }
+  txt("天赋 " + talText, x + 10, y + headS + 34, subFs, "#ffd98a", "left", true);
+
+  /* 所有技能：一条一行 */
+  var sk = rat.skills || [];
+  var sy = y + headS + 50;
+  var lineH = Math.max(15, Math.round(W * 0.038));
+  var maxLines = Math.max(1, Math.floor((y + h - 14 - sy) / lineH));
+  if (!sk.length){
+    txt("技能 无（抽卡/组装可带）", x + 10, sy, Math.max(9, Math.round(W * 0.023)), "#8f86a6", "left");
+  } else {
+    var romanS = ["Ⅰ", "Ⅱ", "Ⅲ"];
+    for (var i = 0; i < sk.length && i < maxLines; i++){
+      var d = skillDefs()[sk[i].id] || {};
+      var kindCol = d.kind === "mag" ? "#8fb8ff" : (d.kind === "buff" ? "#79c98a" : "#ffb37a");
+      var lv = Math.min(3, sk[i].lv || 1);
+      var tg = (d.targets || [1,1,1])[lv - 1] || 1;
+      var cd = Math.round(((d.cd || [0,0,0])[lv - 1] || 0) / 1000);
+
+      var hasIc = drawSkillIcon(sk[i].id, x + 18, sy + i * lineH - 5, 16);
+      txt((d.name || sk[i].id) + romanS[lv - 1], x + (hasIc ? 29 : 10), sy + i * lineH,
+          Math.max(9, Math.round(W * 0.024)), kindCol, "left", true);
+      txt(tg + "体·" + cd + "s", x + w - 9, sy + i * lineH,
+          Math.max(9, Math.round(W * 0.022)), '#b5acc9', "right");
+    }
+    if (sk.length > maxLines){
+      var ovY = sy + maxLines * lineH - 11;
+      var ovCount = Math.min(5, sk.length - maxLines);
+      for (var oi = 0; oi < ovCount; oi++){
+        var oSk = sk[maxLines + oi];
+        var od = skillDefs()[oSk.id] || {};
+        var oCol = od.kind === "mag" ? "#8fb8ff" : (od.kind === "buff" ? "#79c98a" : "#ffb37a");
+        var ox2 = x + 10 + oi * 20;
+        rr(ox2, ovY, 16, 16, 4);
+        ctx.fillStyle = "rgba(20,16,32,.88)"; ctx.fill();
+        ctx.lineWidth = 1; ctx.strokeStyle = oCol; ctx.stroke();
+        var oOk = drawSkillIcon(oSk.id, ox2 + 8, ovY + 8, 13);
+        if (!oOk) txt((od.name || oSk.id || "?").slice(0, 1), ox2 + 8, ovY + 11.5, 8, oCol, "center", true);
+        if ((oSk.lv || 1) > 1) txt(String(oSk.lv), ox2 + 14.5, ovY + 14.5, 6.5, "#ffe680", "right", true);
+      }
+      if (sk.length - maxLines > ovCount){
+        txt("+" + (sk.length - maxLines - ovCount), x + 10 + ovCount * 20 + 2, ovY + 11.5, 8, "#a89ec0", "left", true);
+      }
+    }
+  }
+
+  if (isFresh(idx)){
+    var nw = 26, nh = 12;
+    rr(x + w - nw - 6, y + h - nh - 6, nw, nh, 6);
+    ctx.fillStyle = "rgba(255,209,102,.9)"; ctx.fill();
+    txt("NEW", x + w - nw / 2 - 6, y + h - nh + 3, 8, "#241d2e", "center", true);
+  }
+  var bw2 = 16, bh2 = 12;
+  rr(x + 8, y + h - bh2 - 4, bw2, bh2, 6);
+  if (onSquad){
+    ctx.fillStyle = "rgba(121,201,138,.92)"; ctx.fill();
+    txt("战", x + 16, y + h - 8, 8, "#12301c", "center", true);
+  } else {
+    ctx.fillStyle = "rgba(78,68,104,.82)"; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = "rgba(176,166,204,.45)"; ctx.stroke();
+    txt("休", x + 16, y + h - 8, 8, "#d2c9e8", "center", true);
+  }
+  if (typeof ratHasUnseenGear === 'function' && ratHasUnseenGear(idx)){
+    var gp = 0.52 + 0.48 * Math.sin(performance.now() * 0.011);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,214,102,' + (0.45 + 0.5 * gp).toFixed(2) + ')';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x - 1, y - 1, w + 2, h + 2);
+    var pwG = 52, phG = 15, pxG = Math.round(x + (w - pwG) / 2), pyG = Math.round(y - 7);
+    ctx.globalAlpha = 0.72 + 0.28 * gp;
+    pxPanel(pxG, pyG, pwG, phG, '#ffd166', '#331b12', 1.4);
+    txt('可转职!', pxG + pwG / 2, pyG + 10.5, 8.2, '#24150e', 'center', true);
+    ctx.restore();
+  }
 
   shopHit(x, y, w, h, function(){
-    // 第一次点 = 选中（只选人，不动编队）；再点已选中的那只 = 上下场
+    var tapNow = performance.now();
+    if (SHOP.lastTapIdx === idx && tapNow - (SHOP.lastTapAt || 0) < 350){
+      SHOP.lastTapIdx = -1; SHOP.lastTapAt = 0;
+      SHOP.detail = idx; SHOP.detailScroll = 0; clearFresh(idx); markRatGearSeen(idx);
+      SHOP.page = "rat"; sfx("tap");
+      return;
+    }
+    SHOP.lastTapIdx = idx; SHOP.lastTapAt = tapNow;
     if (SHOP.sel !== idx){
       SHOP.sel = idx;
-      sfx('tap');
+      if (isFresh(idx)) clearFresh(idx);
+      sfx("tap");
       shopSave();
       return;
     }
     var at = squadIndexOf(idx);
     if (at >= 0){
-      if (squadOnCount() > 1){ SHOP.squad[at] = -1; sfx('tap'); }
-      else sfx('invalid');                       // 至少留一只，不然开局直接判负
-    } else if (squadOnCount() >= squadSlots()){
-      sfx('invalid');                            // 5 个位满了
-    } else if (squadLineCount(rat.line || 'none') >= maxSameLine()){
-      sfx('invalid');                            // 同一条线超过上限
+      if (squadOnCount() > 1){ SHOP.squad[at] = -1; sfx("tap"); }
+      else sfx("invalid");
+    } else if (squadOnCount() >= fieldCap()){
+      var capNow = fieldCap();
+      var nextUnlock = capNow <= 2 ? '第2关' : (capNow <= 3 ? '第4关' : '第6关');
+      if (typeof floatText === 'function' && capNow < squadSlots()){
+        floatText('当前上限 ' + capNow + ' 只（' + nextUnlock + '解锁）', W / 2, Math.round(H * 0.42), '#ffd166', true);
+      }
+      sfx("invalid");
+    } else if (squadLineCount(rat.line || "none") >= maxSameLine(rat.line || "none")){
+      sfx("invalid");
     } else {
       var slot = squadFirstEmpty();
-      SHOP.squad[slot >= 0 ? slot : squadSlots() - 1] = idx;
-      sfx('tap');
+      if (slot >= 0){
+        SHOP.squad[slot] = idx; sfx("tap");
+        if (squadOnCount() >= 3 && SHOP.tutDone && !SHOP.tutDone.step1){
+          markTutDone('step1');
+          if (typeof floatText === 'function') floatText('完成第1课 · 成功上场！', W / 2, Math.round(H * 0.36), '#ffd166', true);
+        }
+      } else sfx("invalid");
     }
+    rebuildUnitsIfShop();
     shopSave();
   });
 }
 
-/* ---------- 9. 购买 ---------- */
+function addCoins(n){
+  SHOP.coins = Math.max(0, Math.round(SHOP.coins + n));
+  shopSave();
+  return SHOP.coins;
+}
+
+/* ---------- 天赋（P0）：每只鼠的槽1 跟着职业线走 ----------
+   白板鼠（line === 'none'）没有天赋，转职定线之后补上槽1。 */
+function talentSlot1(line){
+  return (line && line !== 'none') ? [{ id: line, lv: 1 }] : [];
+}
+function ensureTalentSlot1(rat){
+  if (!rat) return;
+  rat.talents = rat.talents || [];
+  if (rat.line && rat.line !== 'none' && !rat.talents.length) rat.talents.push({ id: rat.line, lv: 1 });
+  /* 槽1 必须等于当前职业线 */
+  if (rat.line && rat.line !== 'none'){
+    if (!rat.talents[0] || rat.talents[0].id !== rat.line) rat.talents.unshift({ id: rat.line, lv: 1 });
+    rat.talents = rat.talents.slice(0, 3);
+  }
+}
+
+/* ---------- 转职证背包：抽到的证先存起来，由玩家决定给谁用 ---------- */
+function gearList(){
+  if (!SHOP.gears || typeof SHOP.gears !== 'object') SHOP.gears = {};
+  return SHOP.gears;
+}
+function gearAdd(line, tier, n){
+  var g = gearList();
+  var key = line + '-' + tier;
+  g[key] = (g[key] | 0) + (n || 1);
+  shopSave();
+  return key;
+}
+function gearCountAll(){
+  var g = gearList(), n = 0;
+  for (var k in g) n += g[k] | 0;
+  return n;
+}
+/* 某只鼠现在能吃哪些证：白板吃任意线的二级证；已定线只吃同线下一阶 */
+function gearOptionsFor(rat){
+  var g = gearList();
+  var out = [];
+  if (!rat) return out;
+  var tier = rat.tier || 1;
+  var line = rat.line || 'none';
+  for (var k in g){
+    if (!(g[k] > 0)) continue;
+    var parts = k.split('-');
+    var gl = parts[0], gt = parseInt(parts[1], 10);
+    if (!(gt > 0)) continue;
+    var ok = (line === 'none' && tier === 1)
+      ? (gt === 2)                       /* 白板：任意线的二级证 */
+      : (gl === line && gt === tier + 1); /* 已定线：同线下一阶 */
+    if (ok) out.push({ key: k, line: gl, tier: gt, count: g[k] | 0 });
+  }
+  return out;
+}
+/* 转职/升阶：拿到职业天赋，同时按概率吃掉一个已携带技能 */
+function promoteRat(rat){
+  if (!rat) return null;
+  var chance = (RULES.promote && typeof RULES.promote.eatSkillChance === 'number')
+    ? RULES.promote.eatSkillChance : 0.30;
+  var sk = rat.skills || [];
+  if (!sk.length) return null;
+  if (Math.random() >= chance) return null;
+  var k = Math.floor(Math.random() * sk.length);
+  var lost = sk.splice(k, 1)[0];
+  return lost;
+}
+
+/* 用一张证把这只鼠转职/升阶 */
+function gearUse(ratIdx, key){
+  var rat = SHOP.rats[ratIdx];
+  var g = gearList();
+  if (!rat || !(g[key] > 0)) return false;
+  var parts = key.split('-');
+  var gl = parts[0], gt = parseInt(parts[1], 10);
+  var tier = rat.tier || 1;
+  if (gt !== tier + 1) return false;
+  if (rat.line && rat.line !== 'none' && rat.line !== gl) return false;
+  rat.line = gl;
+  rat.tier = gt;
+  ensureTalentSlot1(rat);
+  var lostSk = promoteRat(rat);
+  if (lostSk && typeof floatText === 'function'){
+    floatText('失去 ' + skillName(lostSk.id), W / 2, Math.round(H * 0.30), '#d96d55', true);
+  }
+  g[key] = (g[key] | 0) - 1;
+  if (!g[key]) delete g[key];
+  if (SHOP.tutDone && !SHOP.tutDone.step2){
+    markTutDone('step2');
+    if (typeof floatText === 'function') floatText('完成第2课 · 强化成功！', W / 2, Math.round(H * 0.36), '#ffd166', true);
+  }
+  rebuildUnitsIfShop();
+  shopSave();
+  sfx('promote');
+  return true;
+}
+
+/* 全队是否有人能用这张证（白板吃任意线二级证；已定线只吃同线下一阶） */
+function noUserForGear(line, tier){
+  for (var i = 0; i < (SHOP.rats || []).length; i++){
+    var r = SHOP.rats[i];
+    if (!r) continue;
+    var t = r.tier || 1, l = r.line || "none";
+    if (tier !== t + 1) continue;
+    if (l === "none" || l === line) return true;
+  }
+  return false;
+}
+
 function buyOffer(idx){
   var o = SHOP.offers[idx];
   if (!o || o.sold) return;
+  /* 证：全队没有一只鼠用得上，就不让买（免得白花钱） */
+  if (o.kind === 'gear' && !noUserForGear(o.line, o.tier)){
+    pushLog("队里没有能用 " + (LINE_NAME[o.line] || o.line) + (TIER_LABEL[o.tier] || "") + "证的仓鼠");
+    sfx("invalid"); return;
+  }
   if (SHOP.coins < o.price){ sfx('invalid'); return; }
   var rat = SHOP.rats[SHOP.sel];
   if (!rat){ sfx('invalid'); return; }
 
   if (o.kind === 'gear'){
-    /* 只能一阶一阶转：白板 → 二级 → 三级 → 四级；白板可以转任意一条线 */
-    var curTier = rat.tier || 1;
-    if (o.tier !== curTier + 1){ sfx('invalid'); return; }
-    if (curTier > 1 && rat.line !== o.line){ sfx('invalid'); return; }   /* 定了线就不能串线 */
-    rat.line = o.line;
-    rat.tier = o.tier;
-  } else if (o.kind === 'mod'){
-    rat.mod = o.mod;
+    /* 买证不自动使用（去仓鼠详情 → 转职证页使用） */
+    gearAdd(o.line, o.tier, 1);
+    pushLog("买到 " + (LINE_NAME[o.line] || o.line) + (TIER_LABEL[o.tier] || "") + "转职证，去仓鼠详情使用");
+  } else if (o.kind === 'book'){
+    SHOP.books = SHOP.books || {};
+    SHOP.books[o.skill] = (SHOP.books[o.skill] | 0) + 1;
+    pushLog("买到《" + (skillName(o.skill)) + "》技能书，去仓鼠详情学习");
+  } else if (o.kind === 'shard'){
+    addShard(o.amount || 2);
   } else {
-    if (SHOP.rats.length >= 6){ sfx('invalid'); return; }
-    SHOP.rats.push({ line: 'none', tier: 1, mod: '' });
-    // 买了白板鼠：编队有空位就直接补上，省得玩家以为没买到
-    var newIdx = SHOP.rats.length - 1;
-    if (squadOnCount() < squadSlots() && squadLineCount('none') < maxSameLine()){
-      var slot = squadFirstEmpty();
-      if (slot >= 0) SHOP.squad[slot] = newIdx;
+    /* 仓鼠栏有空位时直接进队伍（并标 NEW），满员再进仓鼠盒 */
+    var newRat = { line: "none", tier: 1, mod: "", talents: [] };
+    if (SHOP.rats.length < rosterCap()){
+      SHOP.rats.push(newRat);
+      markFresh(SHOP.rats.length - 1);
+      pushLog("新仓鼠已加入仓鼠栏");
+    } else {
+      if (boxAdd(newRat) < 0){ sfx("invalid"); return; }
+      pushLog("仓鼠栏已满，新仓鼠已放入仓鼠盒");
     }
-    SHOP.sel = newIdx;
   }
   SHOP.coins -= o.price;
   o.sold = true;
   rebuildUnitsIfShop();
   shopSave();
-  sfx('pick');
+  sfx('buy');
 }
+
+/* ---------- 摇奖机：花 20 金币摇一次，出货率明示 + 五连保底 ---------- */
+var SLOT = { price: 20, rolling: false, t0: 0, count: 0, last: '', flash: 0 };
+var SLOT_ODDS = '金币 40% · 碎片×1 30% · 转职证 25%（详情页使用） · 大奖 5% · 十连保底出证';
+
+function slotReady(rat){
+  if (!rat) return false;
+  var t = rat.tier || 1;
+  return t < 4;
+}
+
+function slotGiveMod(){
+  var rat = SHOP.rats[SHOP.sel];
+  var keys = Object.keys(MODS);
+  if (!rat) return null;
+  var mod = keys[Math.floor(Math.random() * keys.length)];
+  rat.mod = mod;
+  return MODS[mod].name;
+}
+
+function slotGiveGear(){
+  /* 抽到的证不自动用掉：放进背包，由玩家在详情页决定给谁 */
+  var lines = ['tank', 'blade', 'shot', 'hex', 'care'];
+  /* 优先掉"当前队伍真的能吃到"的那一档：有白板就掉二级证，全定线就掉下一阶 */
+  var wantTier = 2;
+  var allMax = true;
+  for (var i = 0; i < SHOP.rats.length; i++){
+    var rt = SHOP.rats[i];
+    if (!rt) continue;
+    if ((rt.tier || 1) < 4) allMax = false;
+  }
+  var highest = 1;
+  for (var j = 0; j < SHOP.rats.length; j++){
+    var r2 = SHOP.rats[j];
+    if (r2 && (r2.tier || 1) > highest) highest = r2.tier || 1;
+  }
+  wantTier = Math.min(4, highest + 1);
+  if (wantTier < 2) wantTier = 2;
+  var line = lines[Math.floor(Math.random() * lines.length)];
+  gearAdd(line, wantTier, 1);
+  return (LINE_NAME[line] || line) + (TIER_LABEL[wantTier] || '') + '证';
+}
+
+
+
+function slotRoll(){
+  if (SLOT.rolling) return false;
+  if (SHOP.coins < SLOT.price){ sfx('invalid'); return false; }
+  SHOP.coins -= SLOT.price;
+  SLOT.rolling = true;
+  SLOT.t0 = performance.now();
+  sfx('tap');
+  shopSave();
+  return true;
+}
+
+function slotResolve(){
+  SLOT.rolling = false;
+  SLOT.count++;
+  var r = Math.random();
+  var name = '', delta = 0, shards = 0;
+
+  var forceGear = (SLOT.count % ((SLOT.pityGear) || 10) === 0);   /* 十连保底出证 */
+  if (forceGear || r < 0.25){
+    name = slotGiveGear();
+    if (!name){ shards = 2; name = '碎片 +2'; }
+  } else if (r < 0.55){
+    shards = 1;
+    name = '碎片 +1';
+  } else if (r < 0.95){
+    delta = 30;
+    name = '金币 +30';
+  } else {
+    delta = 90; shards = 3;
+    name = '大奖：+90 金币 +3 碎片';
+  }
+
+  if (delta) SHOP.coins += delta;
+  if (shards && typeof addShard === 'function') addShard(shards);
+  SLOT.last = name;
+  SLOT.flash = performance.now() + 900;
+  rebuildUnitsIfShop();
+  shopSave();
+  sfx('pick');
+  return name;
+}
+
+/* 调试口：直接摇一次并返回结果 */
+window.__slot = function(){
+  var before = SHOP.coins;
+  if (!slotRoll()) return { ok: false, coins: SHOP.coins };
+  var name = slotResolve();
+  return { ok: true, before: before, after: SHOP.coins, prize: name, shard: SHOP.shard | 0 };
+};
 
 /* 商店里换完阵容，不重开战斗，但要保证下一关用新阵容 */
 function rebuildUnitsIfShop(){
@@ -5591,9 +15323,10 @@ function rebuildUnitsIfShop(){
   applyPassives();
 }
 
-/* ---------- 10. 商店输入（捕获阶段，先于棋盘） ---------- */
+/* ---------- 10. 商店与封面输入（捕获阶段，先于棋盘） ---------- */
 canvas.addEventListener('pointerdown', function(e){
-  if (S.phase !== 'shop') return;
+  if (S.phase !== 'shop' && S.phase !== 'title') return;
+  if (typeof unlockAudio === 'function') unlockAudio();
   try {
     var rect = canvas.getBoundingClientRect();
     var pt = [e.clientX - rect.left, e.clientY - rect.top - SAFE_TOP];
@@ -5642,31 +15375,380 @@ function drawTeamStrip(){
     ctx.strokeStyle = rat ? 'rgba(232,172,80,.42)' : 'rgba(90,80,110,.5)';
     ctx.stroke();
     if (!rat){
-      txt('空位', x + w / 2, y0 + 36, 9, '#5b5374', 'center', true);
+      txt('空位', x + w / 2, y0 + 36, 9, '#7d7396', 'center', true);
       continue;
     }
-    drawHamsterArt(x + 8, y0 + 6, 26, { line: rat.line, cls: rat.line, tier: rat.tier, name: ratLabel(rat) });
+    var stripKey = (rat.line || 'none') + '-' + (rat.tier || 1);
+    var stripImg = (typeof artFromMap === 'function') ? artFromMap(unitArtMap(), [stripKey]) : null;
+    if (stripImg){
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(stripImg, x + 6, y0 + 2, 28, 28);
+      ctx.restore();
+    } else {
+      drawHamsterArt(x + 8, y0 + 6, 26, { line: rat.line, cls: rat.line, tier: rat.tier, name: ratLabel(rat) });
+    }
     drawWeapon(rat.line, rat.tier, x + 34, y0 + 26, 24, 1, 0, false);
     txt(ratLabel(rat), x + w / 2, y0 + 50, 8, C.ink, 'center', true);
-    txt((TIER_LABEL[rat.tier || 1] || '白板') + (rat.mod && MODS[rat.mod] ? '·' + MODS[rat.mod].name : ''),
+    txt((TIER_LABEL[rat.tier || 1] || '工鼠') + ((rat.talents && rat.talents[0]) ? '·' + (TALENT_DEF[rat.talents[0].id] ? TALENT_DEF[rat.talents[0].id].name : '') : ''),
         x + w / 2, y0 + 59, 7, C.muted, 'center');
   }
 }
 /* 标题页显示最高关 */
+/* 调试口：抽卡 / 组装 的分布模拟（不写存档、不动金币） */
+/* 调试口：抽一只（不写存档、不动金币），用于校验三档分布与技能携带 */
+window.__rollRatDebug = function(){
+  var savedPity = SHOP.tier2Pity | 0;
+  var r = rollRat();
+  SHOP.tier2Pity = savedPity;
+  return r;
+};
+
+/* 调试口：用当前 rats[0]/rats[1] 炼一次（不扣钱、不写存档），返回结算明细 */
+window.__fuseDebug = function(){
+  var savedCoins = SHOP.coins, savedShard = SHOP.shard | 0, savedRats = SHOP.rats, savedSquad = SHOP.squad.slice();
+  SHOP.coins = 1e9; SHOP.shard = 0;
+  var res = fuseRats(0, 1);
+  if (!res){ SHOP.coins = savedCoins; SHOP.shard = savedShard; SHOP.rats = savedRats; return null; }
+  var out = {
+    kept: res.kept.map(function(t){ return { id: t.id, lv: t.lv }; }),
+    lostSkills: res.lostSkills.map(function(t){ return { id: t.id, lv: t.lv }; }),
+    lostTalents: res.lostTalents.map(function(t){ return { id: t.id, lv: t.lv }; }),
+    gotExtra: res.gotExtra
+  };
+  SHOP.coins = savedCoins; SHOP.shard = savedShard; SHOP.rats = savedRats; SHOP.squad = savedSquad;
+  return out;
+};
+
+window.__gachaSim = function(n){
+  n = Math.max(1, Math.min(50000, n | 0));
+  var slotHist = { 1: 0, 2: 0, 3: 0 };
+  var gradeHist = { 1: 0, 2: 0, 3: 0 };
+  var pityHit = 0;
+  var savedPity = SHOP.gachaPity | 0;
+  SHOP.gachaPity = 0;
+  for (var i = 0; i < n; i++){
+    var before = SHOP.gachaPity | 0;
+    var r = rollRat();
+    var n_slots = (r.talents || []).length;
+    slotHist[n_slots] = (slotHist[n_slots] || 0) + 1;
+    for (var k = 0; k < r.talents.length; k++) gradeHist[r.talents[k].lv]++;
+    if (before + 1 >= (gachaCfg().rat.pityDouble || 20)) pityHit++;
+  }
+  SHOP.gachaPity = savedPity;
+  return { n: n, slots: slotHist, grades: gradeHist, pityHit: pityHit };
+};
+
+window.__fuseSim = function(n){
+  n = Math.max(1, Math.min(20000, n | 0));
+  var extraHist = { 0: 0, 1: 0, 2: 0 };
+  var slot1Lost = 0;
+  var savedRats = SHOP.rats.slice();
+  var savedSel = SHOP.sel;
+  var savedCoins = SHOP.coins;
+  var savedShard = SHOP.shard | 0;
+  SHOP.coins = 1e9;
+  SHOP.shard = 0;
+  for (var i = 0; i < n; i++){
+    SHOP.rats = [
+      { line: 'tank', tier: 3, mod: '', talents: [{ id: 'tank', lv: 3 }, { id: 'care', lv: 2 }] },
+      { line: 'shot', tier: 3, mod: '', talents: [{ id: 'shot', lv: 2 }, { id: 'hex', lv: 3 }] }
+    ];
+    SHOP.squad = [0, 1, -1, -1, -1];
+    SHOP.sel = 0;
+    var res = fuseRats(0, 1);
+    if (!res) continue;
+    var extras = Math.max(0, (res.kept || []).length - 1);
+    extraHist[Math.min(2, extras)]++;
+    if (!res.kept || !res.kept[0] || res.kept[0].id !== 'tank') slot1Lost++;
+  }
+  SHOP.rats = savedRats;
+  SHOP.sel = savedSel;
+  SHOP.coins = savedCoins;
+  SHOP.shard = savedShard;
+  return { n: n, extras: extraHist, slot1Lost: slot1Lost };
+};
+
+window.__openShop = function(win){
+  openShop(win !== false);
+  return S.phase;
+};
+
+/* 标题页背景：拿 assets/stage_bg.png 当画布底色。
+   做法是临时把 C.bg 换成一个 CanvasPattern —— 原版 drawTitle 里那一句
+   "ctx.fillStyle = C.bg; fillRect(0,0,W,H)" 就会直接铺出工厂地板，game.orig.js 一行不动。 */
+var TITLE_BG = { img: null, pat: null, tried: false };
+
+/* 把工厂地板做成"压暗 + 放大"的贴图块，再当画布底色用：
+   直接拿原图铺会重复得很明显，也会抢文字的对比度。 */
+function titleBgPattern(){
+  if (TITLE_BG.pat) return TITLE_BG.pat;
+  if (TITLE_BG.tried) return null;
+  TITLE_BG.tried = true;
+  try {
+    var src = (window.GAME && window.GAME.assets && window.GAME.assets.stage_bg) || null;
+    if (!src) return null;
+    var img = new Image();
+    img.onload = function(){
+      try {
+        var tile = document.createElement('canvas');
+        var tw = Math.round(W * 1.6), th = Math.round(tw * (img.height / img.width));
+        tile.width = tw; tile.height = th;
+        var tctx = tile.getContext('2d');
+        tctx.imageSmoothingEnabled = false;
+        tctx.drawImage(img, 0, 0, tw, th);
+        /* 压暗两次：一层整体，一层从中间往外的暗角 */
+        tctx.fillStyle = 'rgba(18,14,26,.80)';
+        tctx.fillRect(0, 0, tw, th);
+        var g = tctx.createRadialGradient(tw / 2, th / 2, tw * 0.12, tw / 2, th / 2, tw * 0.75);
+        g.addColorStop(0, 'rgba(0,0,0,0)');
+        g.addColorStop(1, 'rgba(0,0,0,.55)');
+        tctx.fillStyle = g;
+        tctx.fillRect(0, 0, tw, th);
+        TITLE_BG.pat = ctx.createPattern(tile, 'repeat');
+      } catch (e) {}
+    };
+    img.src = src;
+    TITLE_BG.img = img;
+  } catch (e) {}
+  return null;
+}
+
+function hasSavedRun(){
+  return !!(SHOP.level > 1 || SHOP.best > 1 || SHOP.coins > 0 ||
+            (SHOP.rats && SHOP.rats.length > 2) ||
+            (SHOP.box && SHOP.box.length > 0) ||
+            (SHOP.shard | 0) > 0);
+}
+
+function enterPrepFromTitle(){
+  SHOP.advance = false;
+  SHOP.fromTitle = true;
+  SHOP.mainTab = 'team';
+  SHOP.page = '';
+  SHOP.codex = false;
+  SHOP.codexFromTitle = false;
+  SHOP.event = null;
+  SHOP.refreshLeft = SHOP.refreshLeft || 3;
+  if (!SHOP.offers || !SHOP.offers.length) rollOffers();
+  SHOP.sel = Math.max(0, Math.min(SHOP.sel | 0, (SHOP.rats || []).length - 1));
+  S.phase = 'shop';
+  sfx('pick');
+}
+
+function resetSaveAndStart(){
+  try { localStorage.removeItem(SHOP_KEY); localStorage.removeItem(SHOP_KEY_V1); } catch (e) {}
+  SHOP.coins = 0; SHOP.level = 1; SHOP.best = 1;
+  SHOP.shard = 0; SHOP.gachaPity = 0; SHOP.tier2Pity = 0;
+  SHOP.rats = [
+    { line: 'tank', tier: 2, mod: '', talents: [{ id: 'tank', lv: 1 }], skills: [] },
+    { line: 'shot', tier: 2, mod: '', talents: [{ id: 'shot', lv: 1 }], skills: [] }
+  ];
+  SHOP.squad = [0, 1, -1, -1, -1];
+  SHOP.box = []; SHOP.gears = {}; SHOP.books = {};
+  SHOP.nextBuff = null; SHOP.event = null; SHOP.unlockMsg = null; SHOP.comboGuide = false;
+  SHOP.seenGearSig = {};
+  SHOP.tutDone = { step1: false, step2: false, step3: false, combo: false, gacha: false };
+  SHOP.fromTitle = false; SHOP.resetConfirm = false;
+  SHOP.sel = 0;
+  shopSave();
+  sfx('pick');
+  newRun(Date.now() & 0x7fffffff);
+}
+
+function drawTitleResetModal(){
+  HITS = [];
+  ctx.save();
+  ctx.fillStyle = 'rgba(10,7,18,0.78)';
+  ctx.fillRect(0, 0, W, H);
+  var mw = Math.min(316, W - 36), mh = 188;
+  var mx = Math.round((W - mw) / 2), my = Math.round((H - mh) / 2);
+  pxPanel(mx, my, mw, mh, '#241c35', '#ff7a59', 1.8);
+  txt('重新开档？', mx + mw / 2, my + 34, 15, '#ffe6a8', 'center', true);
+  txt('将清空当前关卡、金币与所有仓鼠，', mx + mw / 2, my + 68, 10.5, '#e4dcf2', 'center', false);
+  txt('从第 1 关重新开始冒险。', mx + mw / 2, my + 88, 10.5, '#e4dcf2', 'center', false);
+
+  var gap = 12, bw = Math.floor((mw - 32 - gap) / 2), bh = 40;
+  var by = my + mh - bh - 16;
+  pxBtn(mx + 16, by, bw, bh, '#392d52', '#1b1429', 'rgba(199,182,255,0.55)', true);
+  txt('再想想', mx + 16 + bw / 2, by + 23, 12, '#efeaff', 'center', true);
+  shopHit(mx + 16, by, bw, bh, function(){ SHOP.resetConfirm = false; sfx('tap'); });
+
+  pxBtn(mx + 16 + bw + gap, by, bw, bh, '#d95b43', '#7d281a', '#ffad96', true);
+  txt('确认重开', mx + 16 + bw + gap + bw / 2, by + 23, 12, '#fff5ee', 'center', true);
+  shopHit(mx + 16 + bw + gap, by, bw, bh, function(){ resetSaveAndStart(); });
+  ctx.restore();
+}
+
 var _shopDrawTitle = drawTitle;
 drawTitle = function(){
+  HITS = [];
+  /* 先把工厂地板铺成底色；没有背景图就照旧用纯色 */
+  var _bgSave = C.bg;
+  var _pat = titleBgPattern();
+  if (_pat) C.bg = _pat;
   _shopDrawTitle.apply(null, arguments);
-  drawTeamStrip();
-  /* 原标题页那行写的是"五关订单"；关卡表改成 6 关一轮 + 无尽轮次之后这行就不准了，
-     底图是纯色，直接盖一层底色再重写，比改原逻辑安全（game.orig.js 一行不动）。 */
-  var bh = Math.round(Math.min(52, H * 0.07));
-  var y = Math.round(H * 0.68) + bh + 34;
-  var fs = Math.max(10, Math.round(W * 0.031));
-  ctx.fillStyle = C.bg;
-  ctx.fillRect(0, y - fs, W, fs * 2);
-  txt('6 关一轮 · 三选一强化 · 通关后无尽轮次', W / 2, y, fs, C.muted, 'center');
-  txt('最高第 ' + SHOP.best + ' 关 · 金币 ' + SHOP.coins, W / 2, Math.round(H * 0.68) + bh + 80,
-      Math.max(10, Math.round(W * 0.03)), C.amber, 'center', true);
+  C.bg = _bgSave;
+
+  /* 轻暗角：只微压四角，不压暗主插画和按钮 */
+  try {
+    var g = ctx.createRadialGradient(W / 2, H * 0.38, W * 0.36, W / 2, H * 0.38, W * 1.02);
+    g.addColorStop(0, 'rgba(16,12,24,0)');
+    g.addColorStop(1, 'rgba(16,12,24,.42)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  } catch (e) {}
+  /* 有标题插画时，插画里就是五只仓鼠，不再叠一排队伍卡 */
+  var hasTitleArt = (typeof artFromMap === "function") && !!artFromMap(unitArtMap(), ["title-art"]);
+  if (!hasTitleArt) drawTeamStrip();
+
+  /* 定制像素街机风封面按钮：暖金光晕 + 多层立体厚边 + 像素四角铆钉 + 顶高光 */
+  function drawCoverBtn(x, y, w, h, style){
+    var d = 5, rad = 8;
+    ctx.save();
+    if (style === 'primary'){
+      var glow = ctx.createRadialGradient(x + w / 2, y + h / 2, 10, x + w / 2, y + h / 2, w * 0.65);
+      glow.addColorStop(0, 'rgba(255,204,84,0.28)');
+      glow.addColorStop(1, 'rgba(255,204,84,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 24, y - 16, w + 48, h + 32);
+    }
+    /* 外阴影 */
+    rr(x, y + 3, w, h, rad);
+    ctx.fillStyle = 'rgba(8,5,14,0.55)'; ctx.fill();
+    /* 立体底厚边 */
+    rr(x, y, w, h, rad);
+    ctx.fillStyle = style === 'primary' ? '#944e12' : (style === 'danger' ? '#2c1824' : '#191329');
+    ctx.fill();
+    /* 按钮主体渐变 */
+    var bg = ctx.createLinearGradient(0, y, 0, y + h - d);
+    if (style === 'primary'){
+      bg.addColorStop(0, '#ffe685');
+      bg.addColorStop(0.55, '#f2ac3a');
+      bg.addColorStop(1, '#d87e1d');
+    } else if (style === 'danger'){
+      bg.addColorStop(0, '#442838');
+      bg.addColorStop(1, '#2d1a26');
+    } else {
+      bg.addColorStop(0, '#463768');
+      bg.addColorStop(1, '#2b2144');
+    }
+    rr(x, y, w, h - d, rad);
+    ctx.fillStyle = bg; ctx.fill();
+    /* 顶部像素高光条 */
+    ctx.save();
+    rr(x + 2, y + 1, w - 4, h - d - 2, rad - 1);
+    ctx.clip();
+    ctx.fillStyle = style === 'primary' ? 'rgba(255,252,226,0.52)' : 'rgba(218,204,255,0.22)';
+    ctx.fillRect(x, y + 1, w, 3);
+    ctx.restore();
+    /* 像素四角小铆钉 */
+    var rvCol = style === 'primary' ? 'rgba(92,44,10,0.42)' : 'rgba(214,198,255,0.30)';
+    ctx.fillStyle = rvCol;
+    ctx.fillRect(x + 7, y + 7, 3, 3);
+    ctx.fillRect(x + w - 10, y + 7, 3, 3);
+    ctx.fillRect(x + 7, y + h - d - 10, 3, 3);
+    ctx.fillRect(x + w - 10, y + h - d - 10, 3, 3);
+    /* 外描边 */
+    rr(x, y, w, h, rad);
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = style === 'primary' ? '#33190c' : (style === 'danger' ? 'rgba(255,146,126,0.48)' : 'rgba(199,182,255,0.52)');
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function coverBtnTxt(str, x, y, w, h, size, color){
+    var d = 5;
+    var fam = (typeof PIXEL_FONT_OK !== 'undefined' && PIXEL_FONT_OK && typeof PIXEL_FAMILY !== 'undefined')
+      ? (PIXEL_FAMILY + ',-apple-system,"PingFang SC","Microsoft YaHei",sans-serif')
+      : '-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.save();
+    ctx.font = '700 ' + Math.round(size) + 'px ' + fam;
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(str, Math.round(x + w / 2), Math.round(y + (h - d) / 2 + 1));
+    ctx.restore();
+  }
+
+  var saved = hasSavedRun();
+  var bw = Math.min(268, Math.round(W * 0.69));
+  var bh = 56;
+  var bx = Math.round((W - bw) / 2);
+  var by = Math.round(H * 0.685);
+
+  /* 主按钮：有存档 → 「继续闯关 · 第X关」（先进入备战页）；无存档 → 「开始游戏」（直接进第1关） */
+  drawCoverBtn(bx, by, bw, bh, 'primary');
+  if (saved){
+    coverBtnTxt('继续闯关 · 第 ' + (SHOP.level || 1) + ' 关', bx, by, bw, bh, 16, '#2b1508');
+    shopHit(bx, by, bw, bh, function(){ enterPrepFromTitle(); });
+  } else {
+    coverBtnTxt('开 始 游 戏', bx, by, bw, bh, 18, '#2b1508');
+    shopHit(bx, by, bw, bh, function(){ sfx('pick'); newRun(Date.now() & 0x7fffffff); });
+  }
+
+  /* 次级功能按钮行（与主按钮等宽对齐，视觉稳重统一） */
+  var sy = by + bh + 14, sh = 44;
+  if (saved){
+    var gap = 10, sw = Math.floor((bw - gap) / 2);
+    /* 左：仓鼠图鉴 */
+    drawCoverBtn(bx, sy, sw, sh, 'secondary');
+    coverBtnTxt('仓鼠图鉴', bx, sy, sw, sh, 13, '#f3ecff');
+    shopHit(bx, sy, sw, sh, function(){
+      SHOP.codex = true; SHOP.codexPage = 0; SHOP.codexFromTitle = true;
+      S.phase = 'shop'; sfx('tap');
+    });
+    /* 右：重新开档（带二次确认） */
+    var rx = bx + sw + gap;
+    drawCoverBtn(rx, sy, sw, sh, 'danger');
+    coverBtnTxt('重新开档', rx, sy, sw, sh, 13, '#ffd2c9');
+    shopHit(rx, sy, sw, sh, function(){ SHOP.resetConfirm = true; sfx('tap'); });
+  } else {
+    /* 无存档时等宽居中「仓鼠图鉴」，与上方主按钮左右齐边 */
+    drawCoverBtn(bx, sy, bw, sh, 'secondary');
+    coverBtnTxt('仓 鼠 图 鉴', bx, sy, bw, sh, 14, '#f3ecff');
+    shopHit(bx, sy, bw, sh, function(){
+      SHOP.codex = true; SHOP.codexPage = 0; SHOP.codexFromTitle = true;
+      S.phase = 'shop'; sfx('tap');
+    });
+  }
+
+  /* 微信合规：左上角「适龄提示 8+」像素徽标 + 右上角音乐/音效开关 */
+  var ageX = 14, ageY = 14, ageW = 36, ageH = 42;
+  ctx.save();
+  rr(ageX, ageY, ageW, ageH, 6);
+  ctx.fillStyle = '#1f9e55'; ctx.fill();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = '#eafff0'; ctx.stroke();
+  rr(ageX + 2, ageY + 2, ageW - 4, 12, 4);
+  ctx.fillStyle = '#136b38'; ctx.fill();
+  txt('CADPA', ageX + ageW / 2, ageY + 11, 7, '#d8ffe8', 'center', true);
+  txt('8+', ageX + ageW / 2, ageY + 29, 14, '#ffffff', 'center', true);
+  txt('适龄提示', ageX + ageW / 2, ageY + 39, 7, '#eafff0', 'center', true);
+  ctx.restore();
+  shopHit(ageX, ageY, ageW, ageH, function(){
+    sfx('tap');
+    toast('适龄提示 8+：本游戏为轻度益智策略小游戏，适合 8 岁及以上玩家');
+  });
+
+  if (HIT.mute){
+    shopHit(HIT.mute[0], HIT.mute[1], HIT.mute[2], HIT.mute[3], function(){
+      if (typeof toggleAudioMute === 'function') toggleAudioMute();
+    });
+  }
+
+  /* 底部简洁存档提示（有存档时展示最高关与金币） */
+  if (saved){
+    txt('最高第 ' + SHOP.best + ' 关  ·  金币 ' + SHOP.coins, W / 2, sy + sh + 22, 11, '#bfb5d6', 'center', true);
+  }
+  /* 微信提审必备：《健康游戏忠告》 */
+  var advY = H - 24;
+  txt('抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。', W / 2, advY, 8, 'rgba(182,172,208,0.68)', 'center');
+  txt('适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。', W / 2, advY + 12, 8, 'rgba(182,172,208,0.68)', 'center');
+  if (window.BUILD_TAG){
+    var tagY = HIT.mute ? (HIT.mute[1] + HIT.mute[3] + 14) : 58;
+    txt(window.BUILD_TAG, W - 14, tagY, Math.max(8.5, Math.round(W * 0.022)), '#7d7396', 'right');
+  }
+  if (SHOP.resetConfirm) drawTitleResetModal();
 };
 
 /* 调参/测试口 */
@@ -5685,41 +15767,4 @@ window.__shopRoll = function(){
   return { line: o.line, tier: o.tier, mod: SHOP.offers[1].mod, price: o.price };
 };
 
-/* 像素贴图（构建时从 art/tessera/picks 注入，64×64） */
-window.UNIT_ART = {
-  "blade-2-foe": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACN0lEQVR4nO3bz4eVURgH8O/7deQa1bpFiUZjXCoiNbrG0CKGMtvZJpLESKRhtIgSyZAxm/QXtEgxtEjJ5G5GxqVcw0T/QOmHNCZzo93zXN7jOPedGb7vx9087/n1bs55z3nu+xbI1Dve6pWVF53lIneMKscjxBHiCHEhdw4+unDJlK9+XLH1//8G5/qJcRM3R46VjhdbEwhxhDhCXMjtYGPjT2n53PgUBunxu+cmXnRrQCpCHCGOEFf453rqXtq3H/Scj7nr1oT6LJCIEEeIC1eaZ7L20rE5+fb2oolfv3+VdIPnzp7Pah9DiCPEEeJC69SEuTD960fSeX5p5qGJJ+dvmnji/lUT/3b1Y2Lt51z9Oh+QiBBHiAv79u4faId+TfC6659Ky0eHm0n9jZ1sla4J6CyXtifEEeIIceGne+5X7cbLp6XlsTmfKpbvIMQR4ghxIXcfsPa5a+KRI6PbOsdzEeIIcYS4MLUwa69cu2djXx7R6a6auLGngSrF1hz/P4XPFxDiCHGEuOD3xr2F2aR3erZ6Wyb+9v2riYcPHzXxwQOHSvvzOcVbY5Ol/cXyA+0PdT6gFCGOEBdyO/A5vL7zfjvvLPCgvWTbnx7sWYIQR4gjxBWp7+N78xcvJ+3Nt5vfV9Q5QYcQR4gLsQr+ewD/nF//sobdzJ4k+hHiCHGEuOAv9OUHIu8Ibf7dNPHMiyeoks8PDDWGTHznzTMT198MRRDiCHHFbv9WuOrxCXGEOO70Dey0f5b2o7e3MmE4AAAAAElFTkSuQmCC',
-  "blade-2": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACcUlEQVR4nO3bP2hTQRwH8G++nK2FQsVAh6JZEgcdRKH+GVqQGnARRARBpARBtCDFujiIOtTqVFQoiI5SRBTtUAO12MFNBZWCUC2kS5TqYIKDS0VT599D7ny8F2v59rN93937vWS44+7ykkFyy4H2TArPaNrzCHGEOEJcJukYrN28YxrL09dNLk3NI01PT3ab3NN7yeT20qFY35EQR4gjxLmkBfjti7e9enEH0nTm3keTe3qT1SPEEeIIcZk/rK3jrg2WmznmQ3Ijs9FLa3uBOAhxhDhXGrxtLtwdG0g0J0THZKPx0+RPl+1aPmTT8OtE94cQ4ghxhDhXOmX3z/WvFZOf3B/1nsF9ry2Y3J7Nm0w6b/+Q0P1VHDE5NzIbaw4jxBHiCHEul21JtWBojC+Nz3jbW/uLseptPPc4NCd47yfEEeIIca5a++HtUCjsMblSeZXogQeu2XP8tsaSyVP9b5Ey77qAEEeII8S50DqgraXD2z43UzZ5W/Ggt//z9y/wPyHEEeIIca7QlTUXKos1kw8Xj8UqOP/olsm/NuTQTKE5J/o7RfS8gBBHiCPEuejauNCVNWOku7PTWyD/eb3Jix/s3iLfZ+eAxv7t3no7t+wyeeLo8Ui9PlsvcD5Qv2HPB6IIcYQ4QpxLWiB6hndiq93vY+JBrL1Aa8OO6rPlhyZPXh1CmghxhDhCnEtaIHoekHS//3LhDf7lO0SEOEIcIc6FOkxfuGJydui0yfVn4ybPYXUhxBHiCHGZv+jjPR8Y3bvb5H2Tdl2QtncDgybn1m02uWPsfPSWtXeEfAhxhLjMKvivcFOfT4gjxHGlP8BK+w2AkZGJk7G2TgAAAABJRU5ErkJggg==',
-  "blade-3-foe": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACaUlEQVR4nO2bvWsVQRTFzx7mPxA/UHyxsBCLECyEQJQUVmmMhYISC60MoogINlppoaAiNopFRBEtDX48tDJKMGghQVAbERM0oI3iH+AT7OYoM07mPVKc/NjmztyPbe7du3d3GlTS6R/qpPabN9NNN/3X+lMIcwhzCHNCbU5e3X042l/4+iXW/3MtnqMDw0l/tTWBMIcwhzAndNvh3OePkXx6+2iR/Znnk5F8ZXYKvewjCHMIcwhzQm1vr8/lhcKcV7RmaE3Q+Dt3jEXxJ799ivTvHDwVyZ2Js5E+YQ5hDmFOuHXxYZQTe5/eTxpozudyVsn1BWqv+hr/eGtj7EBqwKvZF5G8T+IR5hDmEOaEWgeDW4YiuS3yyOUTSf33H97G9scuxPoST/1fEv/KyhWrk/uEOYQ5hDlh/81z0UK7tTmS786/qwqgOX373o1I3rZ1OLk/tutA0v/oqg1IvQv8+Pk9aU+YQ5hDmBNy7/e5HJt5PZ18ziua09on9EnNUFT/utyf0r9pIF54+TgSCXMIcwhzQk5Bcz7H/MJckf61PUfihUL7HNrnLH8XEAhzCHOCLvzVF8h3gtxMr9P5ldxvGhbZP3n2KJIPJa3/ES/z/wBhDmEOYU6odaBzfP1nSHNY+wrtA1S/1xDmEOYQ5oRSg3Vr1idnfuPyvj4u9przrbV9yRqh8whF9Uv/GyTMIcwhzAnddqg1QWmVzgemHqCXEOYQ5hDmhFoHpTPAUnIzyeXzApUQ5hDmhJxC7tvhycGRpP35mfbi7+4//NeeISLMIcwhzGlKDXLnCXp9drjb/glzCHO41Dew1PwGh0XK3l2ppT4AAAAASUVORK5CYII=',
-  "blade-3": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACbklEQVR4nO3bP2gUQRQG8G8/xk6CmMpGArELARvBQxAUIZWkUwRtBMFGQkCQiGJjcgiKRZpDIRoQRDDFYRqbCP7hiiCKR7CIQbEwhPNEwkosDGf9hmOGvVlN8d2vezcz710zmzezlwzpOpHxrOT8qfkMQhwhjhCXpe7JfL5uBn+s3jDx/pvvkeLN+RETH5lbQZnPBEIcIY4Q58pO+OLtlom/XjtYaH2tvmHiicUW/mUfQYgjxBHishJ6+07Kno/p0keY+lOVIVO/2vhiJj9f+2niseE9JibEEeIIcW6puW720N2ZO8EFzx7fDu75WO8fe0b467vkN/W3x66b8QOteyZ+OfcwWI8QR4gjxLnUBHsnF0ycT9rx3YPDwflbD5bt+vahYD0//4lxe//g2zVyNDhOiCPEEeLc8dF95oOTZy6b+OPyq6QCeXvNxI/Gr5j47IVz4fH6rWD+Y9uvTVz9ZM8Cfz5/CK4nxBHiCHFZl89Mrz1VGULovO336v7f+Ri/T/CfGbH5se+31Fw3sf/MI8QR4ghxLjbh+297zx+z2XhSaP63xZmk9TH+nu+/F/AQ4ghxLtYb3H+3Uejef6Bt3+f7NgdXCq2frk0gUfD3A4Q4QhwhzqUm8O/x83kE97Dfq/t9QAl7vhBCHCGOEOcKLzh8ysR5eyF4Xvf5e36gctrE1cbV4Hnf97TZSvrdICGOEEeIc2UnjN3pxfjPiNlp+77ft5r/SqpHiCPEEeJcaoKy7/B8/tmhi/7/C6QgxBHish7WmDvC5sVLwcmjtdkeSiTl758FiiDEEeKyHtZ0/kONIvX6fUAKQhx3+gvstL/BWqk6JK0XQAAAAABJRU5ErkJggg==',
-  "blade-4-foe": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACJ0lEQVR4nO3asWsUQRQG8G++nb9BTNAihRARQtIIErEL2BzYKIelhRGCUWzEBCuxsBHUImphJxwWIlypRZBAwEYJiEJA0cOg/0GsIti9V8wwznpXfPvjmje7O7vNezdvdgOcg7nTB0gIO1shddxfnzs/p/Z5cghxhDhCXPQDm7c2TLz364c94frZohzNHc+5feaciXe/frbz//39e00gxBHiCHHR5+hm5oLSnPY5XMrn/GBk41qEOEIcIS76Af+/P3zz0sQXMV7HZmbtgKsBXS9QiRBHiIu1E/j/+TtvXyXjtcWeiZumSZ6fu1/XC1QixBHiYtsTPrlw1cTLLx6Z+Mv33aK1vZ8PP0fJmlJaEwhxhDhCXPQ58tzlUM7J+VPJ48PVeyYePLxp4qf9ayaeOjRtYhsB04ePmPjdh20T94/OFtUEQhwhjhAXJ/0AlwcPkjWj7f0DjxBHiCPEhdp3d97dpT7Gaf/3ftV7BUIcIY4QF/2AX0uXvotbfz1otSb4+TzfS4z2vhXNT4gjxBHiou+Pff+cs3F+xcRNY8vKeuFav5fZL8j1EqXfIxDiCHGEuOAH2u4Navt7XxNy8/s9wq4XyCDEEeJC7oTSmuDX/nPHFzBOO5/eJ3uJ7r2AQ4gjxIXaCXI1Ytx7hLmc9whxhDhCXKjN+Ssn0t8HPP5o1+Ztu9+7lDx+Y/jMxN06wCHEEeJC6QWlvUHt9/z/+/6EOEIcJ/0Ak/YHMvy6Vwg1pAoAAAAASUVORK5CYII=',
-  "blade-4": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACjklEQVR4nO2bT2gTQRTGv/0YENuigpVc1AoKHsQ/CF5Eonio2ENBCoJePIlRENOjUASxxZM2RdFi8WpBLIQKRetFFm9iDhEFD0WjKEYSwdAGKSF6flOZcdg0Pbz8bt+8N2/m8r3d2WEjrIB/4KQZueP2fF++j6T78VSHcgjlEMqJ7IFmsyE89+Ljooif2Lkpcnn0yp6UiE68Kyfa4OeRfULPxb+EzsSlRD2BUA6hHEI5xv+ctQnLtz0ciu35W4UfaCWEcgjlEMqJbE8/X/gpEu6OjAr9dPo22tkDbLaPFq2RzlkgEYRyCOWYpAVsj9setXVleLfQ9e51zvz/WC/R9wdCOYRyCOWYVhdcmu8Xurt/Xugnb34Lna/WgupV4+/OntI7/iGoJxDKIZRDKMf8wyNB5/3ey/ec8Xr5mtB7dw0K/fbhlJxwNOVeb7/UlTuXhJ5M9wmdiUvOnkAoh1AOoRzT7gUPG2nJs8MXhH5UyCeqP5DeKAdidz6hHEI5hHKiHdsOOJ/7y8sNZ4Fv5fdCz0zdRDs5VJp2xn13iYRyCOUQyjGfvhSd79LPFpaEzn+tCH186xah41xO6HQ2m2iDdr1aoyn0yRuTQleK14PqE8ohlEMox9jnY/v8fHBDj7PA7NgDobleerTr9JDQ9fIrZ72u1BGZ/3jGnW/VD72LJJRDKIdQjklaoOfcKWfc53lfvt0TfPn2N0IfhHII5RDKMSuH5HtBobYYdE/Q6u8BoT3kdd8ZoTPxVSujcy8gIJRDKMf4U8L+EbLP7+1m6Lzb8zaEcgjlEMqJwqdIz78cHHBmH5udw2pSzd13xjdnL1ojnfcAAaEcQjlR+JTQf4yS/ju8uusTyiGUw7XewFrzFzhHvT0BOBZrAAAAAElFTkSuQmCC',
-  "care-2-foe": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACcUlEQVR4nO3bzUtVQRgG8Oc8HJIwbhbRIrCoRKIwkiTT6vaF6SLoiwxc3VrYF7VrIWSLDNwX0ccm2ghRRi6CSIiyIqMiKbXg7vsnDAxa9U4w0zAHDJ77427eMzPvPZt3zszcc7NjPSfn8YfRZ/cyJJjfvNPkc2Vf3vxX+QlxhDhCXJ6aIFSTqf1dg+XD/vy/P/8+JxDiCHGEuPzRj6q5UDl6wdTQ/cc3kp7blaZWEzeuWpOSDt+q0ybe2rItKR8hjhBHiMtCz+nYtbU7PvTcTjU08cTEtb1AJEIcIS4Pdbh5dcTU9PkrfZmv5l8O3DLjh4bPImZO2L+j28R7IsfHIsQR4ghxeewAt+bHL1037V1OzcZya95Vbt9n4kH3/mrnAXEIcYS4PNTh7YdXJj4X6O/OCa5l36eSxheNEEeII8TloQ5zP+cK/cLP0x+97S0btiTld/cKoXUBIY4QR4jL3Avu+wJ7O7pMe2lJycRj46MmrltU5127p1q3usnbPvH+RdSZISGOEEeIy90L7m+FvZN2mlixfKWJ6xfXm7izreytyViV4/1J4/s3bveuCwhxhDhCXJb6Ds/lXYdMPFv9auLu3QdNfPqB3e+fam4zcXtrp73BzP/T5NrG9d72h09HTHx3dtLEhDhCHCEudy+4a+XQnHDt9ZiJ75y4GHUDS0sN3vapmU8mPtLTiyIR4ghxhLg81CH0zk3qu78hRde8ixBHiCPEZUUndOeE2HVB0dy9R+1M0EGII8RlRdf8mU0d3v63Z94lfd/wgT5v+8Bzu/+v/WcogBBHiMtTE/x1fuCcu4f6xyo6PyGOEMeFvoGF9guuUqXf3EA/QQAAAABJRU5ErkJggg==',
-  "care-2": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACxklEQVR4nO2bTWhTQRDH/zt5tSJIrfagtaRERZReLBRRBD00IIJKFHKx4MHPgAUFlQpW60fqB36ACEVRe6uXKgSFolDx41QkNxGLWLQFi4dKEYVU2yRenQnsY30PK8z73f47s/uWF2ayO7vPJFNHy/iDwdw1g0DMZeNVMvVfjU9QDkE5BOV4wYfgMXm4qdbqfePtpE8M2xnrXGW1x7PDZZecQFAOQTkE5RgZw+k9l5hDf+8RawzFqIb1b189j9nTixYwHd9Y/fezBXD/yVKmD25dy3TtmYuiR5QDrBCUQ1COkQ0xM5/FdLH83XHtznOK3/92UOLZYdES7QWcICiHoBxPNhTL00xfzo+ymO5oaTS2mC+VfjBrVYzvDT6eXG6dUMO5fKD+rhCUQ1AOQTmeawe5TvhZeGONWVf8+td35pgeQ4rpqB7gCEE5BOV4fg7J3VuY7hDrBInMCZJvt5769N+MfwlBOQTlEJTj+TlMFwqhPvD5g36rPZUJlgNk/SHRPWKtbxCUQ1AOQTlGNsj7AgcO7WP2usW8zn/h1FWmJxauZ/pOWwlh0ryBnwNIxrN8b5DoHmE6ygECgnIIyjGVTbzGN5RYwqwNK2uYnvrC1wmT188zvb8v2DvO97Q4+csc8P4dn1/y4SjTBOUQlENQjvHLAVfq+Xn8h1+87n961w6mXw28ZnrF7RNM78z0ML2mNcPHS/PfpOlrlWX6wJztzVb7iza+t4hygICgHIJyvMomfr5+fPyz9V7f3Zt9TA8N3nOaQHXjMtHyiamB3COmU71dCBOCcgjKISjH83ex37kplhHo7q8fYce8hKAcgnIIyjFhDyjvD7iuC8JmXXIv01FNUEBQDkE5JuyYf7Ztk9W/9fHLQM+b6Dpmtded5ecUfnedCcohKIegHBP2gDInSNy/P/D7dnhG2Geib4ddICiHZnsCs81vGCWxzujL3ZEAAAAASUVORK5CYII=',
-  "care-3-foe": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACX0lEQVR4nO3az0uUQRgH8O/73YG9RnTJIEMzTEO8BBFbQiB1KCnIDnUIIrx40epqhzoFVnYKJL0FFUGRIeyxEOrQJaNktTaNLYP+CINOzRPMNLyv7uG7H/byvDPzzF7m5/tmSLTRV9kIlWeLC1lqzs3Mb/PZ9oQ4QhwhzqWOofvDo+H6f37/P2Zt/vPtvbny23zVq3f99rfHvXJCHCGOEOfyJvj+s+HFE0dPB8esZetjbQVF+lB778XHTTkhjhBHiMtSG9h1dnjXPq+8u7MHRbr5+jlS1v07py559a/MzQbbE+IIcYQ4lzeBHfN2zJ7dudeL93cdCOZbri958UjPIb/C4kJ4Tkg8ixDiCHGEOBerYNfZf/buEU/XP3vxRGQOeNyoIXSen/70NjjGY/uE1j7AIMQR4lzeBJWDA15cNXH9mz8HtEXy2TvHDlOeet8wPzbp15+61roT/BshjhDn7AO7bo72Vbzy7YkddOz2zwJPXj4M1j938kLSnDPd1u7FI4/uefFqox7MR4gjxBHi3FZ3OFN7FyyvRuYAy4752P2ARYgjxBHisui6v21HcB3ebEsrH7147MWDQr9JIsQR4ghxLlYhdczb83/sbBBrXy6Xk/qP3QFahDhCHCHOFZ3wy5o/hkulUtIcsNr4mqv/6wNnkPKukBBHiCPEOfuga093roSDR07kan/s8GDwLBBz49UzL27tAyIIcYS4LLaXnhq6jGYq+vxvEeIIcYQ4F6uw/utHsPzWm/ki/w8udvYH49TvAGMIcYQ4QpyzD1LfrRW9Lm91f4Q4Qhyb/Qea7TdFwMEDfO1jVwAAAABJRU5ErkJggg==',
-  "care-3": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACU0lEQVR4nO2bPWhUQRSFz5w8ESWIlcEfokEF8SdBEavASrALgnHBmMrCxiqQygQEm4BFQCEkIaUBCy2MVbSR6IIoCCoGJIgLQaOloLIIElDr+5QZLvuSV5z9urP3Z15z5859bzbADf/E7b+DP+d65s/ns/GEOIQ4hDjBW0ONuQdR7/ZLA86atflne89Hva88m0/kt/nWGq+NdVP7CesNcQhxCHGyZhN8f/XI6E/Xuo3uHF+K9vW8/8OnKJSp5etROyEOIQ4hTvCH2D470XvEWAdPt6FIOseXXH1/bHHFWG/0dUXjCXEIcQhxgj/E1tx/+r7R584OGT3Z8y6afWT5qNEdHXaPmZkZc80WqVmEEIcQhxAnNFvz6b5t8can5nnv+4bWOSAHIQ4hTtZsgp2jt41eG7X2X/c/uvI15uJ27/uGL99+GL17+zbjT4hDiEOIk6X65vMhexb3srm61+ha/2TUv7Iw7Npzfnbb+X/rharRd+pfo/kIcQhxCHGyjV7wTM3W8PCOXUZXEN8D8uRrPn/Wv3qyK3pOIMQhxCHECam+v2d/W7QPrzdvFmpGnxocKfROEiEOIQ4hTpZy8NZ8av7Pzwap+MPY51q/9V3ACSEOIU5WdMKbq++NHvi8avSh6uVo/MqLx02tf3HR3jO82zff+i4QgxCHECfk++bLe7eMw/H+CsrEPwu07ge4IMQhxAn//hTfEzaaouf/PIQ4hDiEOFnKYcuTetR+bHa6yOdBvedgVB94+8F1DzAFIQ4hDiFOKP+/wuWuR4hDiMOyH6Bs/gJqGZ34gyYg2QAAAABJRU5ErkJggg==',
-  "care-4-foe": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACCklEQVR4nO3bvWsUQRgG8GceJn9EQK8QhUQ0WAhGEi7BKwQL9UqDEpCgpLMLKaxSiF3AIk06C7GzUQgixGCwSAwXNVzENIKNIkHUNncBu5lih5fZuwSe/XHNOx/vTDOzO7t7Dpm6I+Pdonr38Z3LHaOX4xHiCHGEOJ+7Bm/Vhovb//+VJx7vVO1M4XipPYEQR4gjxPncBPVLV4J45e3LIH5Yv4kyuW9fg/jE4MmsfIQ4QhwhzuUmiO8Lyl7zKQtrL4K4OgsYEeIIcd563s5do7HUnmHtX50FjAhxhDgXr/l7Z0eDBlM3pns6gfbe58L64dPnCuvfrK8EcWPsahBPPpotvE8gxBHiCHE+Luh0DoL4027LlPD80AVT+5+/fmTtAfGatyLEEeIIcT4uGPADfZ3AxGij8Lq9GtWnpK77MUIcIY4Q5+KzwJPm/ayE2+2tIP777w/66fn3L0Fc7QEJhDhCnE+tYavbzbum9ktPFwvrZ+88MOVb3PlgekZIiCPEEeJ8XLC8u2FKsDq/ZHrGl7puW/OlnhekEOIIcYQ4b32fnnp3uP97P2tC65tr6CdCHCGOEOfLTjh2sW7r8PpZXv9MhDhCHCHO5yZoRedvc//rM2FBZj4rQhwhjhDnchPEZ4O5y9eC+sfvX6FMcf5YPF71XiCBEEeIc9YO1m+Jq/8OH3OEOB71BI7aIa5Rkqmps4TDAAAAAElFTkSuQmCC',
-  "care-4": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACOUlEQVR4nO3bMWgUQRQG4H//zKVQQsBCFKJ4oAYbSRHBCHY2YmMlShAOi7SKkCbFFYceYixyhaAickFBQQQbrSwEkRSecAop5IqApNFCsFARL2r9pphhmNUE/v26t/PmzTb72Jm9K5BphNv/hMY3fn8rctf4l+sR4ghxhLgi9xlcPLEzmD//4jPK5K93fPqYiY9ee5rUEwhxhDhCnMstMDe7ZOKrty6aeG3hAMr0/OV+Ex+aPONl2B4QQ4gjxBHiitwC/ntB2c98TL09MHG1F0hEiCPEudT9du4z6ov1jNT59fbA3H+1F4ggxBHinP/Mr86cNgkHXy1nLfCrFR7/fv9ZeP7wVHB8vTnt5X81cc2NB3sCIY4QR4hz/oWx4TsTf+l2kwruaDSS8jd6H8IJ58M9YKLVQw5CHCGOEOf8C6Oj4XP+so11Lpv40q59Jl7yxmNqbtzE1V4gghBHiCv8vcCnu52sgj9v2+8EJydn8T+tPrhi4qoHRBDiCHGF3wM+HqlnFdy90k/Kn2osBsf73fmker3HN008c27BxNV5gIcQR4hz/oW9b9aSCvhncLEzPt/IYN3Eb193kupti5wXxBDiCHGEOJf6PT327fBGbU/SDQx/2B7QevTeJkTqNZGHEEeII8S5sgs2zx5Oyn9yPW9+LkIcIY4QV6RO8N8DVh62sZVV5wERhDhCXJFbwO8J/bkLZnzqzj2Uya/v89ervgtEEOIIcUXqhNTfElf/Hd7iCHHc7BvYbH8BYAOcJkzlfcEAAAAASUVORK5CYII=',
-  "hex-2-foe": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACO0lEQVR4nO3bv0uVURgH8O/5cmyLmoMIE+3WRYOcLqg4OLkUROEUREE/IGhorMnVQXAoiLaGIAInp4YQQWgRrVQwhZr6B2zoBgZNPY/0Phzea0rf++EuD+c5z/suzznnvfe9Cf+ZvaGRvT/jtLaUqvIJcYQ4Qlz+1z1XWs/z9X3+/cERW+/35+/zCXGEOEJcLp3ge+7J2JXKnivl67XbPzpa3yPEEeIIcblugd3vuyZ+PHrZxCmVHQumF+dN/ODiWGW+3/ebA4N23OX7NYQQR4gjxOXSCfvO4q6n/D5eys+fc2uC7/lzZ8+buDkwZOITx0/aC3xYMiEhjhBHiMudfhbw+7gXrRF+/rVT/SZ+7Xr45fAo6iDEEeIIcbluz3sLD2dMPDn7yMStS3Yf38etATev37Hjrt7O188m7uk5ZuL1rY+VlyPEEeIIcSnq+anTDTPe39so62ln+8tW5XjfGbvvR/wa478/mFtdNHH3dwGHEEeIy6UTSns+6nHfw/4c4fl8z/d8hBBHiCPEpYPe9w9atCZ43XOAQ4gjxOUoIer5F6+emni8NWHi9s+2iRt9F4qeFdY2V0z8fOM9OokQR4gjxOW6BW5N3atcE7xoDXi3/NbEb75to857g913hQOEOEJcip4Fbly9jaN89q/7bjIhjhBHiMvROz+zO5s4SiY7XI8QR4gjxKUowZ8T7jZblfnPPi3XuqGofnS90nMBIY4QR4jLUUJ0TojyS5X+J6j7LFATIY6HfQOH7ReoHqfMTN73/QAAAABJRU5ErkJggg==',
-  "hex-2": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACa0lEQVR4nO3bT0hUURQG8O9+PGqiwv5QCCFRLSrIjZt2E4NRFFG0KkLJTQt3BS0iXE7iQigIKjCiqE1EyIQQA5rYqn2JDFGMBNFABhVTQohtOze4l8sbM/z87T7eeWeei3PvfTjjsMI4rFv8My/ipwvVE+IIcYQ4969nLrWfz+/v1384utfUd1RrwfsJcYQ4QlyWeoM/c7MDduYejn421wem55L6+/3aGmtM3jTyOrhGpCLEEeIIcVneBs16p8l93etN7j39KqnfnUrD5OLBHcF6f9/f3N9ur3v1HdWaWUMIcYQ4QpzL3yB8Lshr17V3Js8e2WNy1rfP5O1nHpn8a7rH5EJnxWRCHCGOEJe1eua7ht+b3PTur13eHey/s2zf38ul9uD7/fywXQNSEeIIcYQ41+p9fsulpyZv3HrA5O9zb4L3x+r961/K9lyw4dwhk7/efGHytut1kwlxhDhCXBab+dtFuw/HZt7nz/B8ZTKpPnbdXxOe1wsmH7trZ371/wIeQhwhLku9ITbzMYVTJZOv7rf79qB33efPvO/e1Mek5yHEEeIIcVls3z9ebFvSBxicmUqqj50DUhHiCHGEuCzvvj90os/kixfOm+y+LZi8tvdwsJ//rjBRvWXy2cczSEFn/8QF79sFhDhCHCEuy9vgytj94JrwV31kDbgx8sDkRvNHsN5/v3/yFqvfFU5BiCPEudi7QM/oOP4n/tk/73eTCXGEOEJc5s9Q/8tPZk3oGh/DSkaII8QR4ly8wJ4TJk92B+tLzyZyPVCsf+zzUs8FhDhCHCHOLfXv+lrdv9WfR4gjxHG5H2C5/QaOh6nl42x0NQAAAABJRU5ErkJggg==',
-  "hex-3-foe": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACYElEQVR4nO2bsWtUQRDGv/exJ6ithgQkpAgkQXNYKCKIhZBGUYNgcYXBwkpQJCJqoYUKKmlEWwmiRQpBogGbAwsRRLhCE2MuQVFEQfwnIlhl5sJbl70kwnc/XvPtzs6+ZmZnd98rEGG5emB5pZ45d9f0H31wuXR8MfumiM1RNl+qPz8+Zk+IQ4hDiBNiMfTs7C3TfyIS89cOjlp/f59/58r+w0ZXKpuS/NV6h0rtfU4gxCHEIcQpYut8Y+6d0f19A0afenTb6NGuPqOHB3cnvdBc873R07+/ISXmh/p3Gb3w+aPRU98XjCbEIcQhxAm+Yelr0+g9w/uSav/UmI+Oj+QAH9O1SL+HEIcQhxAn+Iafv34Y3bWtO6l2v/N62uiLe0eM3rJ5q9E3nX3U/9uXpfaxmPcQ4hDiEOIEvz9u2W836lkTVELF6B09vVn+bhw6afT1V09L9wY+J3TOAxyEOIQ4Re45ff3S/az9fu7eYWTifGn/k9NXjR4bP9I5E1wJIQ4hTljvCcdnJo2uD6blkKnnj422O41V6gB3Zjnm7AlxCHEIcUJs3ffraPf2ntKYrB33UZZXN3j/k0sNtBNCHEIcQpwQM5hf/FB6FwgX0z5mc2nJKRPlOaBzJpgIIQ4hTogZNL98SnIYqwNS6wbPvWNnjL7w4iFyIMQhxCHECes9YWrMrzWEOIQ4hDjBN7TcFVbLv82dX5w1eudAtX1vt4r/3HXfQ4hDiEOIU+TeDcZq9VzaHfOd7wMchDiEOEW7c8D/TicHOAhxCHGK1AG5//au9Xydf4cTIcThRr/ARvMHBzO0MRRea74AAAAASUVORK5CYII=',
-  "hex-3": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAC60lEQVR4nO2bTUhUURTHzzs+/CieQ6iZHwTSmLkwsc0YRK3EIkKiRe0iqLHARYm6KajNhEwQEYXZsiBsJUYENUkhfTw3Sc2mTIlACiu1aaBUmqat/7u4t8uMuTjvt/u9+7k55565b55DBgocL7vSJ9KT0N7ibdWOz2TTjmkN3Xq286njTf2ZhMMkHCbhuKYY8mdnoL3FqwU/UF0CfvVYNXhdbFob0yrzxxvBU5XLVvNdaisH702QNicwCYdJOEzCcU3n/P3bz8EHZjAnDEWwDhgY/Q7+4ewWqw31j34BTwyXkU3Mt7dtU3q81eYEJuEwCYdJOI6aA/ZNTEOHi+GMVe1vG/Mm6mK4H5Vw6QbwzkgBePLjT/Bbk+hMwmESDpNwXPVBZvQbuF9Ro50g2d0AXhd7B95/vhP88O/H4EfvYt0wNjWnnb/pMs4/9WMBfHAccwJRkeJBDgCYhMMkHFf9ffyoJwJ1waab63JaYH/6KXj57r3gY7Hr4JlsWjvfm/gu8O19z7R1QG8Cc1pwH6DAJBwm4TimDg2hzVndubv0K2m1YOrGQ/DQyXbKhaKSJvD62nrwbv8JeLQmFNwJroRJOEzCcU0dvKJFq3PaxMYzPeBLljng4Glf2x5txBx1qhbfY6gwCYdJOEzCcdUH6h1hdOI9tPtlC9qYHL7Sql3Qtm5Q538weILyCZNwmITDJBzHlAPUO7kL9z6B30m+sDqnbVFzilr776nB+4rFPx74+OdZ8OA+QIFJOEzCcUw5oK8V38/H/bm8nuumukHl1cgI+M4j58AjVZXgQQ4wwCQcJuG4/3tB25hfbZiEwyQcJuG46gO1Vo77+L8607m8o6Mjf7v7h3NfZXk5pDzB3wIqTMJhEg6TcFzbAYfCnjYmXw7lvind/CYKC1NW/ZmEwyQcJuG4tgOq1heDdzUX5xSzJrqaK7Tt115/BZ8vKFV6BHWAFibhMAnHsR2Q67e9q71e8O2wJUzC4bXewFrzF20X5YxJRZyIAAAAAElFTkSuQmCC',
-  "hex-4-foe": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACVklEQVR4nO2bP2tUQRTFzztOEkz8ABqiYDAxy5plDUlAIlpZBmwEG0tbmy0UwcpGizS2dsYujWAjpBNBjAhhRaORmCLgB1CisrJEsPLexRmGt3HFsz+2OTN37p3m3vn3tsB/xl7t7N7vumg+K2L2hDiEOIQ4odc5WNaf72/MXbDjf/3+PJ4QhxCHECeUzWFvf7UyH83BXK6M16L+fM6frs4a3fDzdeMJcQhxCHGCz+GbC4tZ66jn/saa0bfOXSw1weWnj6L9k8enjB47cszo4YMj0ZpAiEOIQ4gTOtbRiVNGN1rfs9b1S6MTRtsMLb8PWP7YzBr/9dtutJ8QhxCHECf4Br9uLsyetwYvV6MOp05Ujb7t1vHUviBp72rA5va7qPYsufkT4hDiEOIE3/Bl97PR7XY76sDn6Hz9jDVwOR0O2JAz03NR+1S8pYS9p38n6CDEIcQp/H1ALo+v3c2yb26sG12r1MuEx+K969H+/ttgAkIcQpyQOs+vfPpg9OWj9oRf33xtdHVyOhqwbM6/cfEeuPl6+m+DCQhxCHFCx3u7u/PrqAk79rx9x73F+Ry98eRhqQn6vb+/L0jVrBSEOIQ4hDiFb8g9GyTvAxzbO1tGDw0MGT16eMzotfXnRo8MH8qqMf2zQAJCHEKc4BtS3+F5fE56BgcGjT45Xonat360ojXF7zM8ud8lEuIQ4hDihJRBbk1I5fS/BiEOIQ4hTijr4P3WW/xNXjVfdNUfIQ4hDiFOkTug7FviftM/C2RCiEOIE/Y7QLf/N9ht/4Q4hDjs9QR6zU95xba852fbLQAAAABJRU5ErkJggg==',
-  "hex-4": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACmUlEQVR4nO2bP2hUQRDGv/fdOwwmJhDCiUhEQVGxiIVaBVSCjVoEtZA7YmHlH9TuCpEUFkFsQhTUysYkiqKIJCKIhWiT1EI4FASDnLnE4tRIJOTO1hlhl+Wdnjjv1307M7sLx8y+nfcuwn9Ghq31X/VKbTFy+RPGIYxDGCdqdg4mnU/bK4VuEZ8bm4UrnjAOYRzCOHHSHM5mOoX/6LGNwp5/UBL2UK4dXi/0+YmPzpxvK+4UuqLmy43NinjCOIRxCOPEOufnLmwQDmtHPjhrQq3+Q/iPvPoi9PuLWxJt8Pjtb057y4CsOdkdo0K3D58SuoLXQhPGIYxDGCf+7Rw92SN0ZaHuPEc1h7auNHJ/KOySv9HURFh8reyuIYRxCOMQxok+D2wTOd0+3OsMaMndddr1ub9p6K3TrvH5a7uuYT50f4AwDmEcwjixHlh+1ykH6jPOCXSOdp27IR2GDgjZUc0Lnb3U6/T3rZdTNcFH2hNUEMYhjBPpfkAoX8vPg/yvvmgRuti3lGR5rFnnrhnpu0EPhHEI40S6BlzemxMOk6WM0Cc2y/v+7sIRobf3H8WfZObxQ6Gf3Xvk9B98Kd8MpM8BCsI4hHEiPeCrCTqnpm/Kvrvm7J25RBu8v++Nsx/gq1lTn8pCpzVAQRiHME7kqwH5DvnsPl5dCusHKCan24Q+uKooN9QzKPTC9TNCz3f3Cb3n9C3neuldwANhHMI4sS9nxqtw9gt0TnYpe7Z1tdD9+2vK44pQy4vfnTVlXt0FNKHfJRLGIYxDGCf2Ofi+zfWhc/pfgzAOYRzCOHHSCUpPn+Bv4usBhkIYhzAOYZwoNMDXL9Do/kEoofOnd4FACOMQxolCA0LvAo3+32Cj5yeMQxiHzd5As/kJJEjWHHTFR9QAAAAASUVORK5CYII=',
-  "none-1-foe": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACGElEQVR4nO3av0tWURgH8O/9ehyqOUmEfk01JFKTotHs8rr0JwhJS0NL0DsluBgUDfo3iEMtQUhoZjS4hEYK2Q+jMGpv0MGg7XmEe3q4V1/hez+8y/Oec57nLOe85577Fgja7x/ej/Qv1laKaI2jrEeII8QR4lJ0Dc7cvG3at79/MfHmpw9uPEJr2HvcGjfx4tsFE1+5NGDr/fv8/55AiCPEEeJSdEBXlx2SUnfpmmy7OGrdrfnk6q9vvquUnxBHiCPEFdEB/lzQvj6Go7Tx8b2J53e2TNw8CwQR4ghxqWqCB8tPTbx0b8bEL9+8qDXfAW4PiCLEEeIIcSn6u//8zrRpH31018Q3piZM/Mf1z3J7QC5f28+3uQ+IIcQR4oromt/+Ye8AvXN9F0rb/Z7h83vRej5/cyeYQYgjxKXogNwar9th1yPEEeIIcUWuQ+5c0Gn+vuHhqn2P0JwDMghxhLgUvfcfdP1//t4pLXDmdG9oQtF8J0+cMvFYz/nS/yf4PYEQR4gjxKWqCT5/26p1D4jmG7w6bOK9vV074NfX0nyEOEIcIS7lOhxYU87QtZE651N7vhxCHCGOEJdyHXYze0Cnray+qjSeEEeII8Ql/4V/Xvbv22cvXsZxcrbPPv/fmnti4uZOMIMQR4grogP8neH9kZZpn3z9DIcpV6/5r3AQIY4Ql6omqLoGo/y5pCpCHCGOnZ5Ap/0F1UWdYV7PT/YAAAAASUVORK5CYII=',
-  "none-1": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACGklEQVR4nO3bz0tUURQH8O/99qKF4AOljaEwqzYtRPwDWiZICC0i6E9o4yICTV0YQgtp46aNivRrE5S0sJ2BghAMEe0HLIOQEivQ8Me4PnfxLod5zQjf99kd77nnvs09431zJ8DpAvOmJ//kdD9412jneoQ4QhwhLvPuwf2lFTO+/XnWxG8+/DDxVB2uPRzbeT5i4sX5TRPfvdFr4tpco+npCYQ4QhwhLnh7wJ9Xy2Z8b+O9iU+6t1CmZ2s/TXwxXDHxUXPHxFP13/Z5qh5QjBBHiAveCXFPaEzU0E4v1mwPmKxvmLg6CzgR4ghxoezz+dGx/dz+Nj3sql+ba7jqxflVD3AixBHigvt9wG7djOeXhwrnx/kp3nq/ntxqqScQ4ghxhLjg3fN496W44ug11x5P9gjnenH9qgckEOIIcZl7RmKPp1zty9u6XgohjhBHiAuphOT/BR3WeGjPAoNPq7OACyGOEJe1+t7/36f1wvFLg9ddD+Stl9vrAZgd6i68nxCfDQhxhDhCXNZqgcO3H0vtAd56PeOvTTx2cLvwvkCMEEeII8RlqYS/BzalJxrPZ+6X+kBl10shxBHiCHFZKuH76bGJB3C+HD4atX9gl2s+IY4QR4gLqYT4/cDX1Qc4z/pvPjZx9d1gAiGOEBe8E+KesH3vjhkfWHiJ/ym1XnVP0IkQR4gLZd8VbvW3wu1enxBHiGOnH6DTzgCeDKwzTMtquQAAAABJRU5ErkJggg==',
-  "shot-2-foe": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACL0lEQVR4nO3bPWtUQRQG4Hdf5h8IUSKiEoRgQPxoDIT8gFQRDDYBO41IJEWaFFvZWiyIrAs2ARtRMEQIWERUDBHE+IEfiBoTvwL+AFNEiGB3jjDDODcb4d2HbQ535twp9szO3LlbQ6HNQwObseu1l49q/3N+QhwhjhAXSmuyOXLeXH/weN62//P5d2cOHjfxkb5j0fy5cwIhjhBHiAtVJ9y9a4+J6/t7i/LtdPGLN0uoEiGOEEeIC7kd/O+s/x2uDw5jK119vRgdTy5CHCGOEBdK9wK+5i8+nDHx/ammiecX7kbzp/rX/Xg6e4EyhDhCXC235ucmLkXbDzUmo9fb3T+1TiDEEeIIcaHqhKkaXf32qah/1QhxhDhCXGj3Dd8tvzXx8uoHE4+NXmjreAhxhDhCXMh+BtiYNHuD1qm8mm08vWfi5kl7tvhl7XNWvq+u/VBWb3S+AYQ4QlwoTeBr0D/TSzl360r0+uUTZ03cs/dA9P65CHGEOEJcKE3QtcOf4MeNdNsavvn9fbT9+O1WdE7oPzpg4jkX+3WLX9cQ4ghxhLhQei4wnniO72382shqf7rnsImn3ZxQ+gyREEeII8SF3A437ly3satRb/rj86Ka3+pzA0IcIY4QF0rfC0wZ7tqXNaDUnNFaGzTx+vpPE0/MXjNx5/2ABEIcIS7k7gXG+vqz3uWd+bGCKj179aTSfIQ4QhwhLlS9DvirvZtDiv9LnHn/FEIcIY7bPYDt9htw+KyTTqxXTgAAAABJRU5ErkJggg==',
-  "shot-2": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACWElEQVR4nO3bT4hNURwH8O/9dpQ/r4yGZoHZTCIsLIRSQikyzSwoCwuSwsKfQpqSBcNIWdjY+JPR2IgFhiwwmpUy9NKMKaXRi6QGGzI0Zqx/Z3Gu65zeU9/32X3fOed3712c++49994M8SZz2rP/uT4hjhBHiMti5+S37jumsefKIZP39o8gxqMtC01e1XbO5NKO9qhjIsQR4ghxLnXB1UtmmlxZsyxp/YHbl5LWI8QR4ghxWYIa5rqgcjztnPc1d5b9n+r3AjEIcYQ4l3rO+3N0YmLc5PcnlgeL542vwI5v7iz76wX1e4EiCHGEuKzw/f/nt8HOpcaWYHsNxgePkRBHiCPEudQF8+YoegfjxidGiCPEEeJctTf46uGAyR/6r5u8qfVJVfeHEEeII8S5v+hjrqVLjS3m3uD545uFNnjgjT0HnO8+a/Jw+UWhek19ZxCDEEeII8S52AL+HDx1/2Ow/9DwD5N7jr4M9u/af9rkqe3rTP7ShyiEOEIcIS77hzHmOmD06mXTuOHYkeDgrUtnmXxr8Guw/4KG6SZf7DgZPCcUXSMkxBHiCHEu9rlA3jq+b+NYg8m/5iwyeej1M5MXb95n8uxdu5OuIRLiCHGEOFd0wJ7D9n9/+86OYP8b17qC7f6cz6uX+rkBIY4QR4jLUn/Ds35ek8kr508LFnswNtfk8Z+/g+cIfw1yctSuP6zYdtDfRP39gBBCHCHOFZ3zT9tag53X3u01ecYUe064N/LJG/EORXy/YJ8lxiLEEeIIcVkVvuWNepc3wfaDCHGEONZ6B2rtDxeOkJ40J6szAAAAAElFTkSuQmCC',
-  "shot-3-foe": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACLUlEQVR4nO3bP2tUQRQF8PMO4zeQuLiKChYGMYhdIPED2JgmFnY2QTCKYOy0SmGhhahgsLGzsEoR0qRTiZWNhdiIJhgLa/FfCCvYzQnMZZzIBk5+bDNv7rszW9xhZ97bDo0GYxODUn/39lW3m/MT5ghzhLnUWpOPp69k/a/fvMzj/37+3e2zU1n74IF+MX/tmkCYI8wR5lJrgvWNtaz949fPYg3Xev/hXXENaEWYI8wR5rrW394a31rzkfkXi1XzURpPmCPMEeaS1szUyNEsYPHrp6yt8Ss3H2T983evoWVN0BpXmi/aa+j3GYzl8YQ5whxhLumFkf29rK0VrGvC5ubv4gDjZyaqJrQcxI/rBVkztOb1+0DmT5gjzBHmuui3s9bUzMXZpgHXNj4W+4/0jzXlf/LsUXHNUoQ5whxhrtMLtXuD5ev3qgY8d3+u6f4oXzTfvfMAQZgjzKXWBOtf8ucCl58/LMZvq1Gp4Ui0ZkQ1rwhzhDnCXBcF1O4VamnNRvlOnTjd9NxAEeYIc4S5VHvDwoWrWXvy+7esfWPpafH+qMZ1TdB3kKLzg4Xe4ap3iAhzhDnCXGpNMHr8ZN3+Xs7sNF7P9PatrmTtS9Mz2EmEOcIcYS5hl2l97lCLMEeYI8x1tTfo+YDuDYZNzyT3zgMChDnCXKqt+VuT57P+rc/58/47q0v4n3T8fu9QUz7CHGGOMJeigG3v4wfv5rb+lzey0+MT5ghzHPYEhu0Pqk2x5EcmQmwAAAAASUVORK5CYII=',
-  "shot-3": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACcUlEQVR4nO3bQUhUQRwG8O99vAJFKIwObRCReevQIkEdQwiDjTp0F0+1F8FDgeYlsMIuRSARneqUgaCwUERSt61THaIMlCJyiySotBVC3a79B5nHOEu78O3v9jnzZt4e/m/fzLgJ4tUy2pNmHp8QR4gjxCWxNblyb8Y0Tj24aHL/o/fO5amT17yTfRo9bHJn92WTO/pPR30mQhwhjhCXxg6wPPvW5G/L2701HGry+brJxW7UFSGOEEeIS+rw7l2rZ81n2Tf2Ouh+NmH6E+IIcYS4xK2Z4WP7TYfH8z9MfrVkc3V11eT2tjbEPBM2qXHveG7//O6dJvcdtPla+aPJhDhCHCEudWvmZ/6cyX24430GbFQr3gk6h6aCbujPhQWb17r8F4x1eWve/Tz5+XGTCXGEOEJckvXu7L4XXCrNxs1YeuNvLxyKGv5Kodfk6y+XTF7f+G0yIY4QR4hLQ9fTHbvs9+7Kd/u9ncXdxw+9Put+3GeWW/Ot/QAHIY4Ql8YO8Ks8afLZ8Rfe/m6NnjgzFDTfk+kb3nZ3vZ91VkiII8QR4pLsLmnNd57v1nSoZ4tVk4/vbff2L/ba9f4Wzg0MQhwhjhCXZnexNV8pXTV529wBk0/dGjR57qvdQyz25LztC87/F3y4ORG0f1A5at9LcoURd23TOhv8FyGOEJfGDtA2cMTkpwPloD27z1/eedtv3x01uTgzjXoixBHiCHEpmkz0uUMgQhwhjhCXbOGamm9t0Gi5woj7p9Z+gA8hjhCXhtb84uB505g8tCW25/5w1G+Esrjz7+g5GTUeIY4QR4hLmvC3wv91fkIcIY6NvoFG+wuS7ZkaCFfMNwAAAABJRU5ErkJggg==',
-  "shot-4-foe": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACEElEQVR4nO3bwUtVQRQG8G++N/lPCFIEKQQmIsKDl7hpIxgu27RKWomJBC6iVZuCCBNXYgt3LqOgTRtRCRIXFYTGIxKlf6HaGbSbE8xwvPfq4ns/3ubce2bmbea8mXn3BjidDndOc/fDl93g7fM8+7cIcYQ4Qlz0zsm1Ow/y+f8+zSnViBJbQwhxhDhCXKy7w8cTM6787o/DJN48SWPrUWc6iYeuXk/ij58+JPHvP7+yNYoQR4gjxAXv2tvme+d8ybUrQ658O+dXP2+72hPiCHGEuHhvcKzRtf2T7dfw1Iy7G0+TeO7GBJpEiCPEEeLiq2/7rgbvFp4ncdvcn1p+mG3fHu3kBzA1o2mEOEIcIS6UEkp7BVsTvHb2tpL45vikq6ZURYgjxBHigr1Q2u/btX3VGtBqtbL3D7pfk3jhzXql8Xr/CxiEOEJcsBe8Z362Jngt356t1N7WBO/zA4Q4QhwhLtbdYen5gfubL2v9XV9qT2XPMEs1gRBHiCPExVLC+Ig99TPMOuD451ESD/RfzjZ/O/8siadXlrI1xdaQqghxhDhCXCjtBewcLbFz2PL25x2vtxdwIsQR4mLVDvou9TU6x63vR91a+yPEEeIIcfG851xVVc8ALUIcIY4QF0oJdm+wOHYrm/9i/30NX+vs4/X2Ak6EOEJcLCX8975A4dnhut/tbXo8Qhwhjhf9BS7aX4uDl/I3ef3fAAAAAElFTkSuQmCC',
-  "shot-4": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACa0lEQVR4nO3bT0hUURgF8PMObxCmXJSS0iICiegfRAuLoTY1EBIEQYwuinCVQVPZ2oWLCVs1haEtQpFcpBBJUVEkpYZI7fpLGAStMogwQWg1bfsewx3vvHEMzvx2593v3Xtnce/MfTMTwF+hRHtQRp/V7N8gxBHiCHGB75pcHr/vLE5mTsSaUOf2Jmf78OeFir5mQhwhjhAXVrrDbz17veofTy+a3DX91Vnfl79t8v70MZMnRu+avPj7p8kjgzmzpxHiCHGEuKCMz96FOGu+lC/tT7zqo2t+8uGY7W9+3uTU1nqTCXGEOEJceOZcj7Mg+r6Z2bbZWT+06ZrJvRcOw2fPaNu32+Szl93z8/Uj0WwyIY4QR4gLRwZz5sKunQecNwzNzTjb+5pbTa5LNJi8sfue8/4/uRZUEyGOEEeIC1ZQYz4HpA4dN43PJvKxJrDUPW5yfT5j8vqGFq89qpQPH+dMJsQR4ghxYZFrzvN+x1RlJ9A40Ba5smTS67EbJre2X4w7ZO17gX8R4ghxQZFrXs/8Oqa2xJrA9fNHYt1fZE/w+v0AIY4QR4gL43ZQ9/2tyY+uuM8G6f5hky/dnPQab3bmgcnvurIm77nVX/DZEwhxhDhCXFiqoDE74Gx/kUuZ/OvVU5M3HDzqXMPLC7Mmp09eNfl5ttPkZOT+uAhxhDhCXFDyd4GRNVpKssnuCVG+/ZUxXu0s4IMQR4gL43aQWJdc1TUe9f7lm4r2R4gjxBHiwmqvubjiPgOMIsQR4ghxwQpqzNng06nTzuIdo3dQSWWMVzsL+CDEEeKC//2/vas9HiGOEMe1nsBa+wuqbIZ5y5uhzQAAAABJRU5ErkJggg==',
-  "tank-2-foe": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACNUlEQVR4nO3bu2tUQRQG8O9+TGxFC1lIxFchIqQQCwNrtFCENAYV2V4EjYgptBAUCRY2FgvBB1pZCCoKKWTBJ1EXtFFQLLQIIhHxHzCWEezOidxhnMENfPtjm3Nn58yF5Zz72lsh0+Jwc7FuvPrQrZZzfkIcIY4QF3Jr8kbrlBmf//7Vfv/P59+Nr1lv4sHGUG3+1J5AiCPEEeJC6YQLv36a+PzoeFa+mZczJp7auh0lEeIIcYS4KjeBPy/IrfmYi64n9K8FMhHiCHGhdM37GvViPcLPnz17zc73+9O/FshDiCPEhdSa70xeNuMjfkKkB4xsa9Yv6ObvvnTcxAtu/dyeQIgjxBHiqtwekOrxq46JN2/cYuJ1gxuy8o+1T5u43wMiCHGEuJBbY16sR7TfPjfx7eEd6CVCHCGOEFfFjvs3W5Nm/Mv8nIlXrVxt4jOdWyh53pDq9btu0j1EQhwhjhAXYjV/9E47KeGFXQdMPOXOG64fPpmUj7S/0VBjrYkHBlYk5VuSH+IIcYS44Df447x39dAJE0/cv1J0h47dm0bdf5Cedh+ZeE9zX/09x8g9SkIcIY4QF1InvHjzzMQTJffmL+cJT2Yfmnjv6FjR9QhxhDhCXEidcPfbp9rxj5/fo6QjLftssDRCHCGOEFf5Df7+wMHGpqSED37MZV3/l76W6D8bjCDEEeKC3+BrJvbOz7md++0G1wN8TeZasl4mQhwhjhBXLbd3ef/3+oQ4Qhx7vQO99huLZ6B51MddFwAAAABJRU5ErkJggg==',
-  "tank-2": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACQklEQVR4nO3bP2gUQRgF8DePrUQhaJCQkBCwUZRgYaNtiogkBGMnWNioiPgHRImIqEQrwSginhYGLAKBRI6I4UBtFLSJaKwsBDFoZURBUsnF+huW2Swz+QNvf93bmfl2r5jZ2V3OId5SQbtbz/UJcYQ4QpyLnZOLE09N48+5ayZ3jXxAjOG93SYPdG8yed/4p6jfRIgjxBHistQF/yzY/O3y7qh6N178Nnln6xGvx4Wo+oQ4QhwhziWosZRyzhfJ2VdUzwIxCHGEuCz1nC/a+xetEf74ZvOfHY89fn//fUH1LFAGIY4Q55bRx8yxvwtfgp03btkWbE89/tftQ1H7BEIcIY4Q51KvAUXmTo2Z3LPf3tfRvyuqfs4aUq0BIYQ4QlxWdkDsff7obN3k6eFek9uxughxhDhCXFZ033/+5rNp/PjuvclbOzuCa4S/Jsy+td8SU8t5PxF8X0CII8QR4rKiOV8/3xcs8NXLo/eeBNeEH89ulrrAlsUdJjd7e0zmhridAyGOEEeIy/wD/n3eN3h9yuT6laGkFzR0ctTkV7dqJs+fuWpy5x2bN5+btAVHws8uhDhCHCEuKzug9sjOybaUVwNg6v5Zkw/WZkx+fNzuC2IR4ghxhLis7IC2+UawfabxGilNjl3ESiLEEeIIcS7nmHk/0DdwrFTBxvTDqOf/WO39l/xD1bfBEEIcIc4to49ZE7a3dpnGl4cPmNxx9wFW0vfTJ4LtOeev1oAQQhwhzq3D/wqv6vkJcYQ4rvUFrLX/7taEdVxzghYAAAAASUVORK5CYII=',
-  "tank-3-foe": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACK0lEQVR4nO3bsWpUURAG4P/+nIcQVDSiJhAMWlkYAwopLJQQFPMAaUQIaWyEEHTBJk0QJM0+gKKIaCkohFhYCQsikRQKIigWig+QQLoZ4Q7juTHIvx/bzJ57zj3NzJ5Z7m2QtD0xud023gw2muya/3J9jxBHiCPElWxOrl272X797ufvzR44ZuLp85da16+tCYQ4QhwhrmQnfP/xzcSDD+9M/HVqpmpDT9efmXgNe4sQR4gjxDXZCf5csFSZ85GeqwnDXqBjhDhCXMnm/NzhMTN+IshZL6oZfv7D+SW7n35v2At0iRBHiCtRzvv+fHzE1oCpsxftAkEN+ON6z82f6/dM/PLWfbvflYWqmkCII8QR4kp0wfjJiVQO+xz1tj5ttt8wmN81QhwhjhBXshPW377K/a47Nx4/qKohXSPEEeIIcU3Y77uzfyRbE6ZXFlprgB+v5XsFQhwhjhBXshOyOf5+c9A+fmXexItBzl8/NGriU2OnTXzk4IiJtz5/tAsMNkxIiCPEEeJK7QJhfx9YfN5H2zNIvnd49MXdz8W3z1028b03L0x8192fEEeII8SV2gWOHx1Nne2jc4F/BqlrvvchxBHiCHHF98f+WdzVM5OpBbP/6a26XmDZnQv2GiGOEEeIK/6LsCa4nP3fDP8TdAhxhLiSnfDr98/W8eXXT2r2gzsXrlat5/v/6JkhQhwhjhBXshOinKx+dzh4LzB6tziLEEeI435vYL/tAFd8owLY56PvAAAAAElFTkSuQmCC',
-  "tank-3": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACUklEQVR4nO2bMWiUQRCF3z5WjIp6iCjGQixUIqhgoQhG0FhowLRGrrE9YhHQJsYijVhoYSFoaWdi5amlVh5oIJxooWgarYJXBYRTkXjWs8Uuy/4xyLuve7f/zD/Nm9v52XXIxLmNvdh6r9d1uTn/Zf4QQhxCHEIcl+vJ7w8fRZ/ffPlSUUEPDu02un71TjR/aU8gxCHEIcTxuQErC5+Mvr3wzOiv0/uLCro21zG6jtWFEIcQhxDHZQcE+4JSz6fYc/Oz0f1ZoGIIcQhxfK7n7w/vzPJsSKpnhPHtj4tGHx3aZ+rpzwKFEOIQ4riU58P5/PzYJqMHbzwxet2Gg9EX/v7xIbqeGx8+n9sTCHEIcQhxfOqBlOdzPf5z7l1RfNUQ4hDiEOK40nk/1RNCGsfOGb2+s8Xou18eZ+Xr7wMKIcQhxHGpeX/01NashLk9IfRwaq+f4sTJs0a/br2IzgqEOIQ4hDg+NyDX4+1mM7o+P3sr6vnQ07t22H3DmZEpo4eGtxn9pvXW6OuNUaMJcQhxCHF8aYLUfI+B+PLp+jRiZ5D2Tk4YvVSz3yeWOrYHXOjaM0TPm/EzTYQ4hDiEOL40wcDFI0aPHR4x+un7l9F9QXflT/QMUtWEsw8hDiEOIY4P5+PGq2/GI/MTkyZgMJEw9HyKcBaojdv/9e01u7evGkIcQhxCHB/+EPaE4+NTtifM4r+i/00wASEOIY7PDTjQ+hVdr92bKakHy1dmsvItLreNtrcX0meGCHEIcQhxXOld3tW+Oxzmq7oeQhxCHK51AWvNX+7DtSgzJwkxAAAAAElFTkSuQmCC',
-  "tank-4-foe": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACLUlEQVR4nO3bv2sUQRQH8O9+b9IYGzFIDMQf6JFTOPUPkBSCjYVYKMTePyCFXYiFYpcitdh7oJWFhcIVEkICQkCS89CoYEDFStGkiXCC3XvCLJPZJcL3PlzzdnbebnEze/tmrkDFBucuDmLtxeul4n/KT4gjxBHiQm4CPyZnJlumvXnSxoO/n73z+c8229H8ZXMCIY4QR4gLVSfsbPVNPOPa7166Ee1/+NCYiUMYsScsPzfhj5/fkYMQR4gjxBVVJyz7rT4/fc3EI26M7/7ejbZ7d7qPTTx8F0hEiCPEhbovsHj1lonvPX2Yle/Z7II94OaAVIQ4QhwhLqQ+x3P5Mdx/3zNx88SUiRuNRp23A/lvACGOEBf+remdiXZot85H208db5p43LWvbbwy8dyLTvw577xc7Zr4CvIQ4ghxhLjgD3S23sR7lLRfP3raxE++bJr4/mVfJbTefrA1xZW1peg6Qy5CHCGOEBeqTjh64CDq9O5jP1pjHK4NJiLEEeJC1Qm3d35l9e9trkef+34OyEWII8QR4kLVCcePTNgD7l2gzIPeSnRPkN9/ABf7esJg8XZ0zxAhjhBHiAtVJ/z67XNWfz/m260LSWM+FSGOEEeIK+peG/Q1wNR1gFS+pjjr9iMMfwc4hDhCXFF2QuraYdk6g98zVLWyMe8R4ghxhLgitUPde4hS3Txm56RHn+ycM5wDShDiCHFFboLUOaHu/w6nXo8QR4jjft/AfvsD/WSY4eJfqQcAAAAASUVORK5CYII=',
-  "tank-4": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACjElEQVR4nO3aP2gUQRQG8G8+Vgn+IR7hFDEcGm08UigGQYsUQQQ12Ci5ShARFEEUS0kTPK5TtFAsLAJWORRFjEVIJRijhBhBIhbqcRo4OOSMf4KJgra+Z5h1sxsSePvrvp3dt7vFzu7OjEPyfoe0u+VUnzCOMI4wziVQQzyTNzu3iMaDnc0i54oTsU6m6xf2rxY50/sq0j0SxhHGEcYFSRcsv5vxtjeK7d72le2tIs81bRN5oDQo8sepeLdAGEcYRxjnFqGm+C7oat0gGvuPbxR5bdMvkb/+CLztWtT3vkYYRxhHGOcWuw94PnBNNO4unItV/NuntyKvadmqd0n7gCgI4wjjggWMuSX6DM/eHhZ56uRhkdtm/f8WcRHGEcYRxjn9zB89ct57QNehbm/7nr3bve1PR16LfObEPm8foVVLBZHzl8f0Lul3QBSEcYRxgd5QqbwRuVaTz+zo6H2RW9ZvEnno3maRx8afiHzx0i3vBU0OPxR5/PpV7zxDXIRxhHGEcUHSBTPNsg8AZB8Q16PH0yJXe3eInCtO6H+ZdG7QhzCOMC7QGxo/s2qL/A4I05iuxLqgL+Ub3ve+7gPiIowjjCOMC/SGzIq6yLWIBXP5Du+/QJjSs88i99TnRB78IMcIy/0zYfMG3u8CwjjCOMK4IOmC1cl/xugi6WlbJXL22GmRv/ddEfnBy5FY5yOMI4wjjHPzbBPvzY5dB7xjhHpMUDt1ti/WPEBUekxxnvUI6XfA3wjjCOPcf+wTae5Qu3NXjuvrNUNJC3vmNcI4wjjCOLeAY7xriHZm13kPflGX//tR6bXH3Xn573Bh6L0+JO0DfAjjCONcAjWirit0y+l8hHGEcVzqC1hqfwBKT5QJIW0DMAAAAABJRU5ErkJggg=='
-};
-
 })();
-

@@ -715,7 +715,7 @@ function spawnWave(idx){
   if (bossName){
     R.banner = { text: '⚠ BOSS 来袭 · ' + bossName, t0: performance.now(), holdMs: 2200, boss: true };
     juice('hitBig');
-    sfx('elite');
+    sfx('bossWarn');
     pushLog('⚠ BOSS ' + bossName + ' 进场！');
   } else {
     R.banner = { text: '第 ' + (idx + 1) + ' / ' + R.waveTotal + ' 波', t0: performance.now() };
@@ -7161,7 +7161,7 @@ drawHeader = function(){
   var p = L.pad, y = Math.round(L.headerH * 0.66);
   txt('第 ' + S.level + ' 关 · ' + CHAPTER.name, p, y, Math.round(W * 0.041), C.ink, 'left', true);
 
-  /* 右上角极简「重开」胶囊（原底部道具栏已移除） */
+  /* 右上角极简「重开」胶囊 + 声音开关 */
   var rw = 44, rh = 22;
   var rx = W - p - rw, ry = Math.round((L.headerH - rh) / 2) + 2;
   rr(rx, ry, rw, rh, 11);
@@ -7170,7 +7170,11 @@ drawHeader = function(){
   txt('重开', rx + rw / 2, ry + 15, 10, C.muted, 'center', true);
   HIT.restart = [rx, ry, rw, rh];
 
-  txt('消除 ' + (S.swapCount || 0) + ' 次', rx - 8, y, Math.round(W * 0.030), C.muted, 'right', true);
+  var ms = 22, mx = rx - ms - 6;
+  if (typeof drawMuteBtn === 'function') drawMuteBtn(mx, ry, ms);
+  HIT.mute = [mx, ry, ms, ms];
+
+  txt('消除 ' + (S.swapCount || 0) + ' 次', mx - 8, y, Math.round(W * 0.029), C.muted, 'right', true);
 };
 
 /* ---------- 18. 结算卡片：换成 RPG 数据 ---------- */
@@ -7256,15 +7260,21 @@ function useUlt(){
   R.ultFlash = now + 520;
   R.comboBanner = { text: '全厂爆产!', sub: '全屏穿透重击 ' + dmg, color: '#ffd466', t0: now, dur: 1100 };
   juice('crit');
-  sfx('combo', { round: 3 });
+  sfx('ult');
   checkBattleEnd();
   return true;
 }
 
 canvas.addEventListener('pointerdown', function(e){
   try {
+    if (typeof unlockAudio === 'function') unlockAudio();
     var rect = canvas.getBoundingClientRect();
     var pt = [e.clientX - rect.left, e.clientY - rect.top - SAFE_TOP];
+    if (S.phase === 'play' && HIT.mute && inRect(pt, HIT.mute)){
+      if (typeof toggleAudioMute === 'function') toggleAudioMute();
+      e.preventDefault(); e.stopImmediatePropagation();
+      return;
+    }
     if (HIT.ult && inRect(pt, HIT.ult)){
       var blockedNow = explainUlt();          /* 停电关：先说清原因 */
       if (blockedNow || useUlt()){ e.preventDefault(); e.stopImmediatePropagation(); }

@@ -4019,7 +4019,11 @@ function drawShop(){
   txt('图鉴', cdX + cdW / 2, cdY + 15, 10, '#d5c8ff', 'center', true);
   shopHit(cdX, cdY, cdW, cdH, function(){ SHOP.codex = true; sfx('tap'); });
 
-  txt('金币 ' + SHOP.coins, cdX - 10, hY, Math.round(W * 0.039), '#ffd166', 'right', true);
+  var ms = 22, mx = cdX - ms - 6;
+  if (typeof drawMuteBtn === 'function') drawMuteBtn(mx, cdY, ms);
+  shopHit(mx, cdY, ms, ms, function(){ if (typeof toggleAudioMute === 'function') toggleAudioMute(); });
+
+  txt('金币 ' + SHOP.coins, mx - 8, hY, Math.round(W * 0.038), '#ffd166', 'right', true);
 
   /* 顶部精简为 3 个宽大主导航：队伍 / 组装 / 商店（一步直达） */
   var barN = 3, barGap = 8, barH2 = 34;
@@ -4815,7 +4819,7 @@ function gearUse(ratIdx, key){
   }
   rebuildUnitsIfShop();
   shopSave();
-  sfx('pick');
+  sfx('promote');
   return true;
 }
 
@@ -4869,7 +4873,7 @@ function buyOffer(idx){
   o.sold = true;
   rebuildUnitsIfShop();
   shopSave();
-  sfx('pick');
+  sfx('buy');
 }
 
 /* ---------- 摇奖机：花 20 金币摇一次，出货率明示 + 五连保底 ---------- */
@@ -4975,6 +4979,7 @@ function rebuildUnitsIfShop(){
 /* ---------- 10. 商店与封面输入（捕获阶段，先于棋盘） ---------- */
 canvas.addEventListener('pointerdown', function(e){
   if (S.phase !== 'shop' && S.phase !== 'title') return;
+  if (typeof unlockAudio === 'function') unlockAudio();
   try {
     var rect = canvas.getBoundingClientRect();
     var pt = [e.clientX - rect.left, e.clientY - rect.top - SAFE_TOP];
@@ -5361,12 +5366,40 @@ drawTitle = function(){
     });
   }
 
+  /* 微信合规：左上角「适龄提示 8+」像素徽标 + 右上角音乐/音效开关 */
+  var ageX = 14, ageY = 14, ageW = 36, ageH = 42;
+  ctx.save();
+  rr(ageX, ageY, ageW, ageH, 6);
+  ctx.fillStyle = '#1f9e55'; ctx.fill();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = '#eafff0'; ctx.stroke();
+  rr(ageX + 2, ageY + 2, ageW - 4, 12, 4);
+  ctx.fillStyle = '#136b38'; ctx.fill();
+  txt('CADPA', ageX + ageW / 2, ageY + 11, 7, '#d8ffe8', 'center', true);
+  txt('8+', ageX + ageW / 2, ageY + 29, 14, '#ffffff', 'center', true);
+  txt('适龄提示', ageX + ageW / 2, ageY + 39, 7, '#eafff0', 'center', true);
+  ctx.restore();
+  shopHit(ageX, ageY, ageW, ageH, function(){
+    sfx('tap');
+    toast('适龄提示 8+：本游戏为轻度益智策略小游戏，适合 8 岁及以上玩家');
+  });
+
+  if (HIT.mute){
+    shopHit(HIT.mute[0], HIT.mute[1], HIT.mute[2], HIT.mute[3], function(){
+      if (typeof toggleAudioMute === 'function') toggleAudioMute();
+    });
+  }
+
   /* 底部简洁存档提示（有存档时展示最高关与金币） */
   if (saved){
-    txt('最高第 ' + SHOP.best + ' 关  ·  金币 ' + SHOP.coins, W / 2, sy + sh + 26, 11, '#bfb5d6', 'center', true);
+    txt('最高第 ' + SHOP.best + ' 关  ·  金币 ' + SHOP.coins, W / 2, sy + sh + 22, 11, '#bfb5d6', 'center', true);
   }
+  /* 微信提审必备：《健康游戏忠告》 */
+  var advY = H - 24;
+  txt('抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。', W / 2, advY, 8, 'rgba(182,172,208,0.68)', 'center');
+  txt('适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。', W / 2, advY + 12, 8, 'rgba(182,172,208,0.68)', 'center');
   if (window.BUILD_TAG){
-    txt(window.BUILD_TAG, W - 14, H - 14, Math.max(9, Math.round(W * 0.023)), '#7d7396', 'right');
+    var tagY = HIT.mute ? (HIT.mute[1] + HIT.mute[3] + 14) : 58;
+    txt(window.BUILD_TAG, W - 14, tagY, Math.max(8.5, Math.round(W * 0.022)), '#7d7396', 'right');
   }
   if (SHOP.resetConfirm) drawTitleResetModal();
 };
