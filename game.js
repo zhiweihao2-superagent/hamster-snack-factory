@@ -11765,7 +11765,7 @@ window.__openFactoryEvent = function(idx){
   return SHOP.event && SHOP.event.def ? SHOP.event.def.title : null;
 };
 
-var MAP = { selLv: 1, walkFromLv: 0, walkToLv: 0, walk: null, dust: [] };
+var MAP = { selLv: 1, walkFromLv: 0, walkToLv: 0, walk: null, dust: [], scrollY: 0, maxScroll: 0, autoScroll: true, drag: null };
 
 function stageCodeOf(lv){
   lv = Math.max(1, lv | 0);
@@ -12333,82 +12333,259 @@ function drawComboGuideModal(){
   ctx.restore();
 }
 
-/* ---------- 7.4 工厂大地图（3 栋大本营建筑 + 4 章 12 关 S 形流水线 + 小仓鼠走路动画） ---------- */
+/* ---------- 7.4 纵深剖面「仓鼠零食工厂」大地图（从上到下 5 层 + 独立车间美术 + 像素楼梯下楼动画） ---------- */
 var MAP_CHAPTERS = [
-  { id: 1, name: '烘焙车间', bg: 'rgba(66,44,30,.58)', bd: 'rgba(232,172,80,.46)', accent: '#ffd166', road: '#d99a4e' },
-  { id: 2, name: '物流仓库', bg: 'rgba(52,44,64,.58)', bd: 'rgba(182,162,224,.42)', accent: '#d2c2ff', road: '#9b8cc4' },
-  { id: 3, name: '低温冷库', bg: 'rgba(28,50,74,.60)', bd: 'rgba(116,196,255,.45)', accent: '#8cd4ff', road: '#5ca9e6' },
-  { id: 4, name: '总部流水线', bg: 'rgba(58,28,58,.62)', bd: 'rgba(255,126,158,.46)', accent: '#ff9ebb', road: '#d66d94' }
+  { id: 1, floor: 'B1', name: '烘焙车间', wall: '#3c251d', wall2: '#4d2f24', trim: '#c97e3c', floorCol: '#593b2a', accent: '#ffd166' },
+  { id: 2, floor: 'B2', name: '物流仓库', wall: '#2a2638', wall2: '#353048', trim: '#8c7eb8', floorCol: '#433d57', accent: '#d2c2ff' },
+  { id: 3, floor: 'B3', name: '低温冷库', wall: '#192d42', wall2: '#203b57', trim: '#5eaee6', floorCol: '#2e4e6e', accent: '#8cd4ff' },
+  { id: 4, floor: 'B4', name: '总部流水线', wall: '#2c1834', wall2: '#3b2046', trim: '#d66898', floorCol: '#482854', accent: '#ff9ebb' }
 ];
 
-function drawMapBuilding(x, y, w, h, kind, title, sub, badge, alertText, onTap){
+function mapStartWalkPath(pts, durMs, onDone){
+  if (!pts || pts.length < 2){ if (onDone) onDone(); return; }
+  var segs = [], totalLen = 0;
+  for (var i = 0; i < pts.length - 1; i++){
+    var dx = pts[i + 1].x - pts[i].x, dy = pts[i + 1].y - pts[i].y;
+    var len = Math.max(1, Math.hypot(dx, dy));
+    segs.push({ x0: pts[i].x, y0: pts[i].y, x1: pts[i + 1].x, y1: pts[i + 1].y, len: len, isStair: !!pts[i + 1].stair });
+    totalLen += len;
+  }
+  MAP.walk = {
+    segs: segs, totalLen: totalLen,
+    t0: performance.now(), dur: durMs || Math.max(360, Math.min(1350, Math.round(totalLen * 4.2))),
+    lastStepAt: 0, onDone: onDone || null
+  };
+  MAP.dust = [];
+}
+
+function mapSampleWalk(wObj, now){
+  var prog = Math.min(1, (now - wObj.t0) / Math.max(1, wObj.dur));
+  var dist = prog * wObj.totalLen;
+  var acc = 0;
+  for (var i = 0; i < wObj.segs.length; i++){
+    var sg = wObj.segs[i];
+    if (dist <= acc + sg.len || i === wObj.segs.length - 1){
+      var local = Math.max(0, Math.min(1, (dist - acc) / sg.len));
+      return {
+        x: sg.x0 + (sg.x1 - sg.x0) * local,
+        y: sg.y0 + (sg.y1 - sg.y0) * local,
+        dx: sg.x1 - sg.x0,
+        isStair: sg.isStair,
+        prog: prog
+      };
+    }
+    acc += sg.len;
+  }
+  var last = wObj.segs[wObj.segs.length - 1];
+  return { x: last.x1, y: last.y1, dx: 0, isStair: false, prog: 1 };
+}
+
+/* 绘制每个车间独一无二的像素背景装饰（烘焙炉 / 货架箱 / 冰柱冷管 / 旋转大齿轮） */
+function drawWorkshopScenery(ci, x, y, w, h, unlocked, now){
+  var ch = MAP_CHAPTERS[ci];
   ctx.save();
-  /* 阴影 */
-  rr(x + 2, y + 4, w, h, 10);
+  /* 墙面底色 */
+  ctx.fillStyle = unlocked ? ch.wall : '#1a1626';
+  ctx.fillRect(x, y, w, h);
+
+  if (ci === 0){
+    /* B1 烘焙车间：暖红砖块纹理 + 发光烤炉 + 两盏暖光吊灯 + 传送带 */
+    ctx.fillStyle = unlocked ? 'rgba(130,68,42,0.34)' : 'rgba(60,50,70,0.2)';
+    for (var by = y + 8; by < y + h - 34; by += 14){
+      var off = ((by - y) % 28 === 0) ? 0 : 12;
+      for (var bx = x + 4 + off; bx < x + w - 16; bx += 26){
+        ctx.fillRect(bx, by, 20, 9);
+      }
+    }
+    /* 中央大烤炉 */
+    var ovX = Math.round(x + w * 0.44), ovY = y + 26, ovW = 52, ovH = 44;
+    ctx.fillStyle = '#5c3424'; ctx.fillRect(ovX, ovY, ovW, ovH);
+    ctx.strokeStyle = '#9c5c3e'; ctx.lineWidth = 1.5; ctx.strokeRect(ovX, ovY, ovW, ovH);
+    /* 炉口跳动火光 */
+    var fl = 0.65 + 0.35 * Math.sin(now * 0.014);
+    ctx.fillStyle = '#24120c';
+    ctx.beginPath(); ctx.arc(ovX + ovW / 2, ovY + ovH - 6, 15, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = 'rgba(255,148,46,' + fl.toFixed(2) + ')';
+    ctx.beginPath(); ctx.arc(ovX + ovW / 2, ovY + ovH - 6, 11, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = 'rgba(255,232,120,' + fl.toFixed(2) + ')';
+    ctx.beginPath(); ctx.arc(ovX + ovW / 2, ovY + ovH - 6, 6, Math.PI, 0); ctx.fill();
+    /* 暖光吊灯 */
+    for (var li = 0; li < 2; li++){
+      var lx = x + Math.round(w * (li === 0 ? 0.22 : 0.78));
+      ctx.fillStyle = '#33221c'; ctx.fillRect(lx - 1, y, 2, 16);
+      ctx.fillStyle = '#d9913b'; ctx.fillRect(lx - 9, y + 14, 18, 6);
+      ctx.fillStyle = 'rgba(255,218,120,0.14)';
+      ctx.beginPath(); ctx.moveTo(lx - 8, y + 20); ctx.lineTo(lx - 32, y + h - 30); ctx.lineTo(lx + 32, y + h - 30); ctx.lineTo(lx + 8, y + 20); ctx.closePath(); ctx.fill();
+    }
+  } else if (ci === 1){
+    /* B2 物流仓库：高大金属货架 + 堆叠零食纸箱 + 警示斜纹条 */
+    for (var ri = 0; ri < 3; ri++){
+      var rx = x + 16 + ri * Math.round((w - 60) / 2.2);
+      var ry = y + 22, rw = 62, rh = 56;
+      ctx.strokeStyle = unlocked ? '#5c5578' : '#322d44';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(rx, ry, rw, rh);
+      ctx.beginPath(); ctx.moveTo(rx, ry + 26); ctx.lineTo(rx + rw, ry + 26); ctx.stroke();
+      /* 货架纸箱 */
+      ctx.fillStyle = unlocked ? '#b88346' : '#3a344d';
+      ctx.fillRect(rx + 6, ry + 10, 18, 15);
+      ctx.fillRect(rx + 28, ry + 6, 22, 19);
+      ctx.fillStyle = unlocked ? '#9c6835' : '#302b40';
+      ctx.fillRect(rx + 10, ry + 34, 24, 20);
+      ctx.fillStyle = unlocked ? '#6aa688' : '#2c3640';
+      ctx.fillRect(rx + 38, ry + 38, 16, 16);
+    }
+    /* 黄黑警示条 */
+    var sy = y + h - 35;
+    ctx.fillStyle = unlocked ? '#d9a438' : '#3c354c';
+    ctx.fillRect(x, sy, w, 5);
+    ctx.fillStyle = '#1b1626';
+    for (var sx = x; sx < x + w; sx += 14) ctx.fillRect(sx, sy, 6, 5);
+  } else if (ci === 2){
+    /* B3 低温冷库：金属冷板拼接 + 吊挂像素冰柱 + 制冷蓝管 + 飘雪微粒 */
+    ctx.strokeStyle = unlocked ? 'rgba(130,206,255,0.22)' : 'rgba(80,96,120,0.16)';
+    ctx.lineWidth = 1;
+    for (var px = x + 36; px < x + w; px += 44){
+      ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px, y + h - 30); ctx.stroke();
+    }
+    /* 顶部冷风管道 */
+    ctx.fillStyle = unlocked ? '#3c6e96' : '#263242';
+    ctx.fillRect(x + 8, y + 14, w - 16, 8);
+    ctx.fillStyle = unlocked ? '#7ec8ff' : '#3b4c63';
+    ctx.fillRect(x + 8, y + 14, w - 16, 2);
+    /* 天花板像素冰柱 */
+    var icCol = unlocked ? '#b8ecff' : '#40536b';
+    ctx.fillStyle = icCol;
+    for (var ix = x + 16; ix < x + w - 16; ix += 28){
+      var ih = 8 + ((ix * 7) % 12);
+      ctx.fillRect(ix, y + 22, 5, Math.round(ih * 0.5));
+      ctx.fillRect(ix + 1, y + 22 + Math.round(ih * 0.5), 3, Math.round(ih * 0.5));
+    }
+    /* 缓缓飘落的寒气微粒 */
+    if (unlocked){
+      ctx.fillStyle = 'rgba(210,242,255,0.55)';
+      for (var fi = 0; fi < 7; fi++){
+        var fx = x + 18 + ((fi * 53 + Math.floor(now * 0.012)) % Math.max(20, w - 36));
+        var fy = y + 26 + ((fi * 29 + Math.floor(now * 0.02)) % Math.max(20, h - 62));
+        ctx.fillRect(fx, fy, 2, 2);
+      }
+    }
+  } else {
+    /* B4 总部流水线：旋转像素大齿轮 + 霓虹能量管线 + 红金警戒灯 */
+    var gAng = (now * 0.0008) % (Math.PI * 2);
+    for (var gi = 0; gi < 2; gi++){
+      var gcx = x + Math.round(w * (gi === 0 ? 0.26 : 0.74)), gcy = y + 52, gr = 24;
+      ctx.save();
+      ctx.translate(gcx, gcy);
+      ctx.rotate(gi === 0 ? gAng : -gAng);
+      ctx.strokeStyle = unlocked ? 'rgba(255,158,187,0.30)' : 'rgba(90,70,110,0.22)';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(0, 0, gr, 0, Math.PI * 2); ctx.stroke();
+      for (var gt = 0; gt < 8; gt++){
+        var a0 = gt * Math.PI / 4;
+        ctx.fillStyle = unlocked ? 'rgba(255,209,102,0.34)' : 'rgba(90,70,110,0.22)';
+        ctx.fillRect(Math.round(Math.cos(a0) * (gr + 2) - 3), Math.round(Math.sin(a0) * (gr + 2) - 3), 6, 6);
+      }
+      ctx.restore();
+    }
+    /* 能量管线 */
+    var pulse = 0.5 + 0.5 * Math.sin(now * 0.006);
+    ctx.fillStyle = unlocked ? ('rgba(255,112,156,' + (0.35 + 0.35 * pulse).toFixed(2) + ')') : 'rgba(70,54,90,0.3)';
+    ctx.fillRect(x + 12, y + 22, w - 24, 3);
+    ctx.fillRect(x + 12, y + 72, w - 24, 2);
+  }
+
+  /* 车间地面厚楼板（带立体高光边缘，让仓鼠真的"踩在地上"） */
+  var flY = y + h - 30;
+  ctx.fillStyle = unlocked ? ch.floorCol : '#231e33';
+  ctx.fillRect(x, flY, w, 30);
+  ctx.fillStyle = unlocked ? ch.trim : '#3d3654';
+  ctx.fillRect(x, flY, w, 3);
+  /* 楼板地砖接缝 */
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  for (var tx = x + 28; tx < x + w; tx += 36) ctx.fillRect(tx, flY + 3, 2, 27);
+
+  ctx.restore();
+}
+
+/* 绘制连接上下两层的像素楼梯（斜向台阶 + 铁艺扶手，玩家能清晰看到下楼路线！） */
+function drawPixelStaircase(xTop, yTop, xBot, yBot, unlocked){
+  var steps = 7;
+  ctx.save();
+  /* 楼梯底板斜梁 */
+  ctx.strokeStyle = unlocked ? '#241a32' : '#181424';
+  ctx.lineWidth = 14;
+  ctx.lineCap = 'square';
+  ctx.beginPath(); ctx.moveTo(xTop, yTop + 4); ctx.lineTo(xBot, yBot + 4); ctx.stroke();
+
+  /* 逐级像素台阶 */
+  for (var i = 0; i <= steps; i++){
+    var t = i / steps;
+    var sx = Math.round(xTop + (xBot - xTop) * t);
+    var sy = Math.round(yTop + (yBot - yTop) * t);
+    ctx.fillStyle = unlocked ? '#d9a45b' : '#4a435e';
+    ctx.fillRect(sx - 12, sy - 2, 24, 5);
+    ctx.fillStyle = unlocked ? '#ffe6a8' : '#645c7a';
+    ctx.fillRect(sx - 12, sy - 2, 24, 2);
+  }
+  /* 两侧扶手栏杆 */
+  ctx.strokeStyle = unlocked ? 'rgba(255,217,138,0.85)' : 'rgba(110,102,135,0.45)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(xTop - 11, yTop - 9); ctx.lineTo(xBot - 11, yBot - 9); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(xTop + 11, yTop - 9); ctx.lineTo(xBot + 11, yBot - 9); ctx.stroke();
+  /* 下楼小箭头标 */
+  var mx = Math.round((xTop + xBot) / 2), my = Math.round((yTop + yBot) / 2);
+  txt('▼', mx, my + 4, 8, unlocked ? '#fff0b8' : '#645c7a', 'center', true);
+  ctx.restore();
+}
+
+/* 绘制顶层大本营的 3 栋像素房间（休息室 / 组装车间 / 小卖部） */
+function drawMapBuilding(x, y, w, h, kind, title, sub, alertText, onTap){
+  ctx.save();
+  rr(x + 2, y + 4, w, h, 8);
   ctx.fillStyle = 'rgba(8,5,16,.55)'; ctx.fill();
-  /* 墙体 */
-  rr(x, y + 14, w, h - 14, 8);
+  rr(x, y + 14, w, h - 14, 7);
   var wallCol = kind === 'team' ? '#3a2f52' : (kind === 'fuse' ? '#263a4d' : '#4a3126');
   var bdCol = kind === 'team' ? '#9ce8b2' : (kind === 'fuse' ? '#8fd3ff' : '#ffd166');
   ctx.fillStyle = wallCol; ctx.fill();
   ctx.lineWidth = 1.4; ctx.strokeStyle = bdCol; ctx.stroke();
 
-  /* 像素屋顶（不同建筑风格一眼区分） */
   if (kind === 'team'){
-    /* 休息室：暖绿斜坡屋顶 */
     ctx.beginPath();
-    ctx.moveTo(x - 2, y + 18); ctx.lineTo(x + w / 2, y + 2); ctx.lineTo(x + w + 2, y + 18);
+    ctx.moveTo(x - 2, y + 17); ctx.lineTo(x + w / 2, y + 2); ctx.lineTo(x + w + 2, y + 17);
     ctx.closePath();
     ctx.fillStyle = '#3c8c5e'; ctx.fill();
-    ctx.lineWidth = 1.4; ctx.strokeStyle = '#b8ffd0'; ctx.stroke();
-    /* 小窗户 */
+    ctx.lineWidth = 1.3; ctx.strokeStyle = '#b8ffd0'; ctx.stroke();
     ctx.fillStyle = '#ffe99c';
-    ctx.fillRect(x + 12, y + 25, 10, 8);
-    ctx.fillRect(x + w - 22, y + 25, 10, 8);
+    ctx.fillRect(x + 12, y + 24, 9, 7);
+    ctx.fillRect(x + w - 21, y + 24, 9, 7);
   } else if (kind === 'fuse'){
-    /* 组装车间：工业锯齿铁皮顶 + 小烟囱 */
     ctx.fillStyle = '#3b668c';
-    rr(x + 2, y + 6, w - 4, 14, 4); ctx.fill();
+    rr(x + 2, y + 6, w - 4, 13, 4); ctx.fill();
     ctx.strokeStyle = '#9cd8ff'; ctx.lineWidth = 1.2; ctx.stroke();
-    ctx.fillStyle = '#5c7c99';
-    ctx.fillRect(x + w - 18, y + 1, 8, 8);
-    /* 齿轮图标 */
+    ctx.fillStyle = '#5c7c99'; ctx.fillRect(x + w - 18, y + 1, 8, 8);
     ctx.strokeStyle = '#ffd98a'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.arc(x + w / 2, y + 30, 6, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x + w / 2, y + 28, 5.5, 0, Math.PI * 2); ctx.stroke();
   } else {
-    /* 零食小卖部：红白条纹遮阳棚 */
     var stripes = 6, sw = (w - 4) / stripes;
     for (var si = 0; si < stripes; si++){
       ctx.fillStyle = (si % 2 === 0) ? '#d96348' : '#ffe8be';
-      ctx.fillRect(Math.round(x + 2 + si * sw), y + 7, Math.ceil(sw), 12);
+      ctx.fillRect(Math.round(x + 2 + si * sw), y + 7, Math.ceil(sw), 11);
     }
     ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.2;
-    ctx.strokeRect(x + 2, y + 7, w - 4, 12);
-    /* 小金币招牌 */
+    ctx.strokeRect(x + 2, y + 7, w - 4, 11);
     ctx.fillStyle = '#ffd166';
-    ctx.beginPath(); ctx.arc(x + w / 2, y + 30, 6.5, 0, Math.PI * 2); ctx.fill();
-    txt('$', x + w / 2, y + 33, 8.5, '#331b12', 'center', true);
+    ctx.beginPath(); ctx.arc(x + w / 2, y + 28, 6, 0, Math.PI * 2); ctx.fill();
+    txt('$', x + w / 2, y + 31, 8, '#331b12', 'center', true);
   }
 
-  /* 门口（小仓鼠跑到这里进门） */
-  var dw = 18, dh = 14, dx = Math.round(x + w / 2 - dw / 2), dy = y + h - dh;
-  ctx.fillStyle = '#1a1326';
-  ctx.fillRect(dx, dy, dw, dh);
-  ctx.strokeStyle = 'rgba(255,214,102,.45)'; ctx.lineWidth = 1;
-  ctx.strokeRect(dx, dy, dw, dh);
+  var dw = 16, dh = 13, dx = Math.round(x + w / 2 - dw / 2), dy = y + h - dh;
+  ctx.fillStyle = '#1a1326'; ctx.fillRect(dx, dy, dw, dh);
+  ctx.strokeStyle = 'rgba(255,214,102,.45)'; ctx.lineWidth = 1; ctx.strokeRect(dx, dy, dw, dh);
 
-  /* 建筑名称 & 副标题 */
-  txt(title, x + w / 2, y + 51, 11, '#fff5e0', 'center', true);
-  txt(sub, x + w / 2, y + 64, 8.5, '#cfc5e8', 'center');
+  txt(title, x + w / 2, y + 48, 10.5, '#fff5e0', 'center', true);
+  txt(sub, x + w / 2, y + 61, 8.2, '#cfc5e8', 'center');
 
-  if (badge){
-    var bw = Math.max(40, badge.length * 7 + 10), bh = 13;
-    var bx = Math.round(x + w - bw - 4), by = y + h - bh - 3;
-    rr(bx, by, bw, bh, 5);
-    ctx.fillStyle = 'rgba(18,14,28,.85)'; ctx.fill();
-    ctx.strokeStyle = bdCol; ctx.lineWidth = 0.9; ctx.stroke();
-    txt(badge, bx + bw / 2, by + 9.5, 7.5, bdCol, 'center', true);
-  }
   if (alertText){
     var ap = 0.55 + 0.45 * Math.sin(performance.now() * 0.011);
     var aw = 50, ah = 15, ax = Math.round(x + (w - aw) / 2), ay = y - 8;
@@ -12418,15 +12595,6 @@ function drawMapBuilding(x, y, w, h, kind, title, sub, badge, alertText, onTap){
   }
   ctx.restore();
   shopHit(x, y, w, h, onTap);
-}
-
-function mapStartWalk(fromX, fromY, toX, toY, dur, onDone){
-  MAP.walk = {
-    fromX: fromX, fromY: fromY, toX: toX, toY: toY,
-    t0: performance.now(), dur: dur || 620,
-    lastStepAt: 0, onDone: onDone || null
-  };
-  MAP.dust = [];
 }
 
 function drawMapPage(){
@@ -12440,28 +12608,165 @@ function drawMapPage(){
   if (!MAP.selLv || MAP.selLv < 1) MAP.selLv = maxLv;
   if (MAP.selLv > maxLv) MAP.selLv = maxLv;
 
-  /* 1. 顶栏：当前章节标题 + 金币 + 声音开关 */
-  var hY = Math.round(H * 0.048);
-  var curChIdx = Math.min(3, Math.max(0, Math.ceil(Math.min(12, MAP.selLv) / 3) - 1));
-  var curCh = MAP_CHAPTERS[curChIdx];
-  txt('工厂地图', pad, hY, Math.round(W * 0.044), C.ink, 'left', true);
-  txt('第' + curCh.id + '章·' + curCh.name, pad + 82, hY - 1, 10, curCh.accent, 'left', true);
+  var vpTop = 52;
+  var footH = 62, footY = H - footH - 16;
+  var vpBot = footY - 8;
+  var vpH = Math.max(240, vpBot - vpTop);
+  var innerX = pad + 4, innerW = W - (pad + 4) * 2;
 
-  var ms = 24, mx = W - pad - ms, my = hY - 17;
-  if (typeof drawMuteBtn === 'function') drawMuteBtn(mx, my, ms);
-  shopHit(mx, my, ms, ms, function(){ if (typeof toggleAudioMute === 'function') toggleAudioMute(); });
-  txt('金币 ' + SHOP.coins, mx - 10, hY, Math.round(W * 0.037), '#ffd166', 'right', true);
+  /* 纵深世界坐标（世界 Y=0 在大本营顶） */
+  var campH = 114;
+  var floorH = 156;
+  var stairGap = 24;   /* 楼层之间留出楼梯过渡带 */
+  var worldH = campH + 4 * (floorH + stairGap) + 28;
+  MAP.maxScroll = Math.max(0, worldH - vpH);
 
-  /* 2. 顶部大本营区：3 栋像素功能建筑（休息室/队伍 · 组装车间/组装 · 零食小卖部/商店） */
-  var campY = hY + 12, campH = 92;
-  var campW = W - pad * 2;
-  pxPanel(pad, campY, campW, campH, 'rgba(28,22,44,.86)', 'rgba(232,172,80,.36)', 1.2);
-  txt('仓鼠大本营 · 点击建筑进入', pad + 10, campY + 14, 9, '#cfc4e8', 'left', true);
+  /* 计算 12 个关卡在世界坐标里的脚底位置 (wx, wy) + 楼梯两端点 */
+  var nodeWPos = {};
+  var floorY = [];
+  var stairInfo = []; /* stairInfo[ci] = 从第 ci 层下到第 ci+1 层的楼梯 */
+  for (var ci = 0; ci < 4; ci++){
+    var fyTop = campH + stairGap + ci * (floorH + stairGap);
+    var walkY = fyTop + floorH - 30;  /* 地面踩踏线 */
+    floorY[ci] = { top: fyTop, walkY: walkY };
+    var rev = (ci % 2 === 1);
+    for (var si = 0; si < 3; si++){
+      var lv = ci * 3 + si + 1;
+      var frac = rev ? [0.80, 0.50, 0.20][si] : [0.20, 0.50, 0.80][si];
+      nodeWPos[lv] = {
+        x: Math.round(innerX + innerW * frac),
+        y: walkY,
+        floor: ci
+      };
+    }
+    if (ci < 3){
+      var onRight = (ci % 2 === 0);
+      var stX = Math.round(innerX + innerW * (onRight ? 0.86 : 0.14));
+      var stBotX = Math.round(innerX + innerW * (onRight ? 0.78 : 0.22));
+      stairInfo[ci] = {
+        topX: stX, topY: walkY,
+        botX: stBotX, botY: fyTop + floorH + stairGap + floorH - 30
+      };
+    }
+  }
+  /* B0 大本营 → B1 入口楼梯（左侧） */
+  var campFloorY = campH - 18;
+  var entryStair = {
+    topX: Math.round(innerX + innerW * 0.16), topY: campFloorY,
+    botX: Math.round(innerX + innerW * 0.20), botY: floorY[0].walkY
+  };
 
-  var bGap = 8, bW = Math.floor((campW - 20 - bGap * 2) / 3), bH = 68, bY = campY + 18;
-  var bX0 = pad + 10, bX1 = bX0 + bW + bGap, bX2 = bX1 + bW + bGap;
+  /* 构造跨楼层走路路径（先走到楼梯口 → 沿台阶下/上楼 → 走到目标节点） */
+  function buildWalkWaypoints(fromX, fromY, fromFloor, toX, toY, toFloor){
+    var pts = [{ x: fromX, y: fromY }];
+    var curF = fromFloor;
+    while (curF !== toFloor){
+      if (curF === -1 && toFloor >= 0){
+        pts.push({ x: entryStair.topX, y: entryStair.topY });
+        pts.push({ x: entryStair.botX, y: entryStair.botY, stair: true });
+        curF = 0;
+      } else if (curF >= 0 && toFloor === -1){
+        while (curF > 0){
+          var stUp = stairInfo[curF - 1];
+          pts.push({ x: stUp.botX, y: stUp.botY });
+          pts.push({ x: stUp.topX, y: stUp.topY, stair: true });
+          curF--;
+        }
+        pts.push({ x: entryStair.botX, y: entryStair.botY });
+        pts.push({ x: entryStair.topX, y: entryStair.topY, stair: true });
+        curF = -1;
+      } else if (curF < toFloor){
+        var stDown = stairInfo[curF];
+        pts.push({ x: stDown.topX, y: stDown.topY });
+        pts.push({ x: stDown.botX, y: stDown.botY, stair: true });
+        curF++;
+      } else {
+        var stUp2 = stairInfo[curF - 1];
+        pts.push({ x: stUp2.botX, y: stUp2.botY });
+        pts.push({ x: stUp2.topX, y: stUp2.topY, stair: true });
+        curF--;
+      }
+    }
+    pts.push({ x: toX, y: toY });
+    return pts;
+  }
 
-  /* 检查是否有仓鼠可用转职证（屋顶闪烁提醒） */
+  /* 首次进入且有刚通关走路任务 → 启动小仓鼠沿走廊/下楼梯走到下一关 */
+  if (!MAP.walk && MAP.walkFromLv && MAP.walkToLv && !SHOP.event){
+    var pFrom = nodeWPos[Math.min(12, MAP.walkFromLv)] || nodeWPos[1];
+    var pTo = nodeWPos[Math.min(12, MAP.walkToLv)] || nodeWPos[12];
+    MAP.walkFromLv = 0;
+    MAP.walkToLv = 0;
+    MAP.autoScroll = true;
+    var pts = buildWalkWaypoints(pFrom.x, pFrom.y, pFrom.floor, pTo.x, pTo.y, pTo.floor);
+    mapStartWalkPath(pts, pFrom.floor !== pTo.floor ? 1150 : 720, function(){
+      sfx('pick');
+    });
+  }
+
+  /* 计算小仓鼠当前世界坐标 (hxW, hyW) */
+  var curAnchor = nodeWPos[Math.min(12, MAP.selLv)] || nodeWPos[1];
+  var hxW = curAnchor.x, hyW = curAnchor.y, facingLeft = false, walking = false, onStair = false;
+  if (MAP.walk){
+    var sm = mapSampleWalk(MAP.walk, now);
+    hxW = sm.x; hyW = sm.y;
+    facingLeft = sm.dx < -2;
+    walking = true;
+    onStair = sm.isStair;
+    var hop = Math.abs(Math.sin(sm.prog * Math.PI * (onStair ? 10 : 6))) * (onStair ? 5 : 7);
+    hyW -= hop;
+    if (now - MAP.walk.lastStepAt > (onStair ? 85 : 120)){
+      MAP.walk.lastStepAt = now;
+      MAP.dust.push({ x: hxW, y: sm.y, t0: now });
+      try { blip(onStair ? (300 + Math.random() * 50) : (380 + Math.random() * 60), 220, 26, 'triangle', 0.026); } catch (e) {}
+    }
+    if (sm.prog >= 1){
+      var doneFn = MAP.walk.onDone;
+      MAP.walk = null;
+      if (doneFn) doneFn();
+    }
+  } else {
+    hyW -= Math.abs(Math.sin(now * 0.0045)) * 2.5;
+  }
+
+  /* 镜头自动跟随小仓鼠（或新手指引需要看顶层大本营时自动滚回顶部） */
+  var _tutM = activeShopTut();
+  if (_tutM && !MAP.walk){
+    MAP.scrollY += (0 - MAP.scrollY) * 0.18;
+  } else if (MAP.autoScroll || MAP.walk){
+    var wantScroll = Math.max(0, Math.min(MAP.maxScroll, hyW - vpH * 0.56));
+    MAP.scrollY += (wantScroll - MAP.scrollY) * (MAP.walk ? 0.14 : 0.18);
+    if (!MAP.walk && Math.abs(wantScroll - MAP.scrollY) < 1) MAP.autoScroll = false;
+  }
+  MAP.scrollY = Math.max(0, Math.min(MAP.maxScroll, MAP.scrollY));
+  var syOff = Math.round(vpTop - MAP.scrollY);
+
+  /* ================= 裁剪视口：绘制整栋纵深地下工厂地图 ================= */
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, vpTop, W, vpH);
+  ctx.clip();
+
+  /* 工厂左右承重混凝土墙体 */
+  ctx.fillStyle = '#1b1529';
+  ctx.fillRect(pad, syOff, W - pad * 2, worldH);
+  ctx.strokeStyle = '#473c63'; ctx.lineWidth = 2;
+  ctx.strokeRect(pad, syOff, W - pad * 2, worldH);
+
+  /* --- B0：顶部「仓鼠大本营」大厅 --- */
+  var campY = syOff + 6;
+  ctx.fillStyle = '#2b223d';
+  ctx.fillRect(innerX, campY, innerW, campH - 8);
+  /* 大厅地板 */
+  ctx.fillStyle = '#4c3a5e';
+  ctx.fillRect(innerX, syOff + campFloorY, innerW, 18);
+  ctx.fillStyle = '#a892c9';
+  ctx.fillRect(innerX, syOff + campFloorY, innerW, 2.5);
+  txt('B0 · 仓鼠大本营（点击建筑进入）', innerX + 8, campY + 14, 9, '#e4dcff', 'left', true);
+
+  var bGap = 8, bW = Math.floor((innerW - 16 - bGap * 2) / 3), bH = 68, bY = campY + 22;
+  var bX0 = innerX + 8, bX1 = bX0 + bW + bGap, bX2 = bX1 + bW + bGap;
+
   var anyGearAlert = false;
   if (typeof ratHasUnseenGear === 'function'){
     for (var ri = 0; ri < SHOP.rats.length; ri++){
@@ -12469,72 +12774,30 @@ function drawMapPage(){
     }
   }
 
-  /* 3. 中部：4 大章 × 3 关 S 形工厂路线图 */
-  var mapTop = campY + campH + 10;
-  var mapBot = H - 94;
-  var availH = Math.max(360, mapBot - mapTop);
-  var chGap = 7;
-  var chH = Math.floor((availH - chGap * 3) / 4);
-  var nodePos = {};
-
-  /* 先算出 12 个关卡节点的屏幕中心坐标（S 形蛇形排布） */
-  for (var ci = 0; ci < 4; ci++){
-    var chY = mapTop + ci * (chH + chGap);
-    var rev = (ci % 2 === 1);
-    var nW = Math.floor((campW - 24 - 16) / 3);
-    for (var si = 0; si < 3; si++){
-      var lv = ci * 3 + si + 1;
-      var colIdx = rev ? (2 - si) : si;
-      var nx = pad + 12 + colIdx * (nW + 8);
-      var ny = chY + 23;
-      var nh = Math.max(44, chH - 29);
-      nodePos[lv] = { x: nx, y: ny, w: nW, h: nh, cx: nx + nW / 2, cy: ny + nh / 2 };
-    }
-  }
-
-  /* 当前小仓鼠所在的起点坐标（用于点建筑或点节点时从这里跑过去） */
-  var curAnchor = nodePos[Math.min(12, MAP.selLv)] || nodePos[1];
-  var curHX = curAnchor.cx, curHY = curAnchor.cy - 10;
-  if (MAP.walk){
-    var wp0 = Math.min(1, (now - MAP.walk.t0) / Math.max(1, MAP.walk.dur));
-    curHX = MAP.walk.fromX + (MAP.walk.toX - MAP.walk.fromX) * wp0;
-    curHY = MAP.walk.fromY + (MAP.walk.toY - MAP.walk.fromY) * wp0;
-  }
-
-  /* 首次进入且有刚通关走路任务 → 启动小仓鼠从 prevLv 走到 nextLv */
-  if (!MAP.walk && MAP.walkFromLv && MAP.walkToLv && !SHOP.event){
-    var pFrom = nodePos[Math.min(12, MAP.walkFromLv)] || nodePos[1];
-    var pTo = nodePos[Math.min(12, MAP.walkToLv)] || nodePos[12];
-    MAP.walkFromLv = 0;
-    MAP.walkToLv = 0;
-    mapStartWalk(pFrom.cx, pFrom.cy - 10, pTo.cx, pTo.cy - 10, 760, function(){
-      sfx('pick');
-    });
-  }
-
-  /* 绘制 3 栋大本营建筑（点击后小仓鼠快跑进门） */
-  var _tutM = activeShopTut();
-  drawMapBuilding(bX0, bY, bW, bH, 'team', '休息室', '队伍 · 战' + squadOnCount() + '/' + fieldCap(), '',
-    anyGearAlert ? '可转职!' : '', function(){
+  /* 只有在视口内才注册建筑点击（避免滚出屏幕误点） */
+  var curFloorNow = curAnchor.floor;
+  function registerBuilding(bx, by, kind, title, sub, alertTxt, onArrive){
+    drawMapBuilding(bx, by, bW, bH, kind, title, sub, alertTxt, function(){
+      if (by + bH < vpTop || by > vpBot) return;
       sfx('tap');
-      mapStartWalk(curHX, curHY, bX0 + bW / 2, bY + bH - 6, 230, function(){
-        SHOP.page = ''; SHOP.mainTab = 'team';
-      });
+      MAP.autoScroll = false;
+      var targetWX = bx + bW / 2, targetWY = campFloorY;
+      var ptsB = (curFloorNow === 0)
+        ? [{ x: hxW, y: curAnchor.y }, { x: entryStair.botX, y: entryStair.botY }, { x: entryStair.topX, y: entryStair.topY, stair: true }, { x: targetWX, y: targetWY }]
+        : [{ x: hxW, y: curAnchor.y }, { x: targetWX, y: targetWY }];
+      mapStartWalkPath(ptsB, 280, onArrive);
     });
-  drawMapBuilding(bX1, bY, bW, bH, 'fuse', '组装车间', '合体 / 继承', '', '', function(){
-    sfx('tap');
-    mapStartWalk(curHX, curHY, bX1 + bW / 2, bY + bH - 6, 230, function(){
-      SHOP.page = 'fuse'; FUSE.result = null; FUSE.main = -1; FUSE.sub = -1;
-    });
+  }
+  registerBuilding(bX0, bY, 'team', '休息室', '队伍 · 战' + squadOnCount() + '/' + fieldCap(), anyGearAlert ? '可转职!' : '', function(){
+    SHOP.page = ''; SHOP.mainTab = 'team';
   });
-  drawMapBuilding(bX2, bY, bW, bH, 'shop', '小卖部', '货架 / 抽卡', '', '', function(){
-    sfx('tap');
-    mapStartWalk(curHX, curHY, bX2 + bW / 2, bY + bH - 6, 230, function(){
-      SHOP.page = ''; SHOP.mainTab = 'shop';
-    });
+  registerBuilding(bX1, bY, 'fuse', '组装车间', '合体 / 继承', '', function(){
+    SHOP.page = 'fuse'; FUSE.result = null; FUSE.main = -1; FUSE.sub = -1;
+  });
+  registerBuilding(bX2, bY, 'shop', '小卖部', '货架 / 抽卡', '', function(){
+    SHOP.page = ''; SHOP.mainTab = 'shop';
   });
 
-  /* 新手指引聚光灯直接照在大本营对应建筑上！ */
   if (_tutM && !MAP.walk){
     if (_tutM.pulse === 'shop') setTutTarget(bX2, bY, bW, bH, _tutM.key === 'gacha' ? '进小卖部去抽卡' : '点这里进小卖部');
     else if (_tutM.pulse === 'team' || _tutM.pulse === 'detail' || _tutM.pulse === 'combo'){
@@ -12544,41 +12807,55 @@ function drawMapPage(){
     }
   }
 
-  /* 绘制 4 个章节带 + S 形传送带路径 + 12 个关卡节点 */
-  var lvTable = (RULES && RULES.rpg && RULES.rpg.levels) || [];
+  /* --- B1 ~ B4：4 个独立主题车间剖面 --- */
   for (var ci2 = 0; ci2 < 4; ci2++){
-    var ch = MAP_CHAPTERS[ci2];
-    var chY2 = mapTop + ci2 * (chH + chGap);
+    var fy = floorY[ci2].top + syOff;
     var chUnlocked = maxLv >= ci2 * 3 + 1;
-    rr(pad, chY2, campW, chH, 10);
-    ctx.fillStyle = chUnlocked ? ch.bg : 'rgba(24,20,36,.68)'; ctx.fill();
-    ctx.lineWidth = 1; ctx.strokeStyle = chUnlocked ? ch.bd : 'rgba(130,120,160,.22)'; ctx.stroke();
-    txt('第' + ch.id + '章 · ' + ch.name, pad + 10, chY2 + 15, 9.5,
-        chUnlocked ? ch.accent : '#6d6485', 'left', true);
-    if (!chUnlocked){
-      txt('通关上一章解锁', pad + campW - 10, chY2 + 15, 8.5, '#6d6485', 'right');
-    }
+    drawWorkshopScenery(ci2, innerX, fy, innerW, floorH, chUnlocked, now);
   }
 
-  /* 节点之间的像素虚线连线（1→2→3→4→...→12） */
+  /* --- 连接上下楼层的像素楼梯（B0→B1、B1→B2、B2→B3、B3→B4） --- */
+  drawPixelStaircase(entryStair.topX, entryStair.topY + syOff, entryStair.botX, entryStair.botY + syOff, true);
+  for (var si2 = 0; si2 < 3; si2++){
+    var st = stairInfo[si2];
+    drawPixelStaircase(st.topX, st.topY + syOff, st.botX, st.botY + syOff, maxLv >= (si2 + 1) * 3 + 1);
+  }
+
+  /* --- 车间铭牌（绘制在楼梯上层且水平居中，绝不被左右楼梯遮挡） --- */
+  for (var ciLbl = 0; ciLbl < 4; ciLbl++){
+    var chL = MAP_CHAPTERS[ciLbl] || MAP_CHAPTERS[0];
+    var fyL = floorY[ciLbl].top + syOff;
+    var unL = maxLv >= ciLbl * 3 + 1;
+    var lblTxt = chL.floor + ' · ' + chL.name + (unL ? '' : '（未解锁）');
+    var signW = unL ? 108 : 148, signH = 18;
+    var signX = Math.round(innerX + innerW / 2 - signW / 2);
+    var signY = Math.round(fyL + 5);
+    rr(signX, signY, signW, signH, 4);
+    ctx.fillStyle = 'rgba(14,10,24,0.88)'; ctx.fill();
+    ctx.strokeStyle = unL ? chL.accent : '#554d6e'; ctx.lineWidth = 1; ctx.stroke();
+    txt(lblTxt, signX + signW / 2, signY + 12.5, 9, unL ? chL.accent : '#8b82a6', 'center', true);
+  }
+
+  /* --- 同层地板路线虚线 + 12 个地面站台节点（真实地图站点，非方框 UI 卡） --- */
+  var lvTable = (RULES && RULES.rpg && RULES.rpg.levels) || [];
+  var slotUnlockHint = { 2: '3人位', 4: '4人位', 6: '5人位' };
   ctx.save();
-  ctx.setLineDash([4, 4]);
-  ctx.lineWidth = 2.2;
-  for (var li = 1; li < 12; li++){
-    var a = nodePos[li], b = nodePos[li + 1];
-    var passed = li < maxLv;
-    ctx.strokeStyle = passed ? 'rgba(121,201,138,.72)' : 'rgba(130,120,160,.28)';
+  ctx.setLineDash([5, 5]);
+  ctx.lineWidth = 2;
+  for (var ci3 = 0; ci3 < 4; ci3++){
+    var lvA = ci3 * 3 + 1, lvC = ci3 * 3 + 3;
+    var pA = nodeWPos[lvA], pC = nodeWPos[lvC];
+    ctx.strokeStyle = (maxLv > lvA) ? 'rgba(255,217,138,0.52)' : 'rgba(130,120,160,0.24)';
     ctx.beginPath();
-    ctx.moveTo(a.cx, a.cy);
-    ctx.lineTo(b.cx, b.cy);
+    ctx.moveTo(pA.x, pA.y + syOff + 6);
+    ctx.lineTo(pC.x, pC.y + syOff + 6);
     ctx.stroke();
   }
   ctx.restore();
 
-  /* 绘制 12 个关卡节点卡片 */
-  var slotUnlockHint = { 2: '3人位', 4: '4人位', 6: '5人位' };
   for (var lv2 = 1; lv2 <= 12; lv2++){
-    var np = nodePos[lv2];
+    var np = nodeWPos[lv2];
+    var sx = np.x, sy = np.y + syOff;
     var cfg = lvTable[lv2 - 1] || {};
     var isBoss = (lv2 % 3 === 0);
     var isCleared = lv2 < maxLv;
@@ -12590,105 +12867,71 @@ function drawMapPage(){
     if (nm.length > 5) nm = nm.slice(0, 5);
 
     ctx.save();
-    rr(np.x, np.y, np.w, np.h, 8);
-    ctx.fillStyle = isLocked ? 'rgba(20,16,30,.85)'
-                  : (isSel ? 'rgba(62,48,26,.96)'
-                  : (isBoss ? 'rgba(60,24,34,.92)' : 'rgba(34,27,50,.92)'));
-    ctx.fill();
-    ctx.lineWidth = isSel ? 2.2 : (isFrontier ? 1.8 : 1.1);
-    ctx.strokeStyle = isSel ? '#ffd166'
-                    : (isFrontier ? 'rgba(255,214,102,.85)'
-                    : (isCleared ? 'rgba(121,201,138,.65)'
-                    : (isBoss ? 'rgba(255,112,102,.42)' : 'rgba(120,110,150,.26)')));
+    /* 地面金属站台圆盘 */
+    if (isFrontier || isSel){
+      var gp = 0.45 + 0.45 * Math.sin(now * 0.008);
+      ctx.fillStyle = 'rgba(255,209,102,' + (0.16 + 0.14 * gp).toFixed(2) + ')';
+      ctx.beginPath(); ctx.ellipse(sx, sy + 5, 32, 11, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = isLocked ? '#241e33' : (isSel ? '#ffd166' : (isCleared ? '#4ca86c' : (isBoss ? '#c93b4b' : '#6c5a99')));
+    ctx.beginPath(); ctx.ellipse(sx, sy + 5, 24, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = isSel ? 2 : 1.2;
+    ctx.strokeStyle = isLocked ? '#463e5c' : (isSel ? '#fff5cc' : '#24150e');
     ctx.stroke();
 
-    /* 左上：章-关号 */
-    txt(code, np.x + 7, np.y + 15, 10, isLocked ? '#625a78' : (isSel ? '#ffe699' : '#f0e8ff'), 'left', true);
-    /* 右上：状态标（✓ / BOSS / 锁） */
-    if (isCleared){
-      txt('✓', np.x + np.w - 7, np.y + 15, 10, '#7be098', 'right', true);
-    } else if (isLocked){
-      txt('锁', np.x + np.w - 7, np.y + 14, 8, '#625a78', 'right');
-    } else if (isFrontier){
-      var fp = 0.55 + 0.45 * Math.sin(now * 0.008);
-      ctx.fillStyle = 'rgba(255,209,102,' + fp.toFixed(2) + ')';
-      ctx.beginPath(); ctx.arc(np.x + np.w - 10, np.y + 11, 3.5, 0, Math.PI * 2); ctx.fill();
-    }
-    /* 中下：关卡名 */
-    txt(nm, np.x + np.w / 2, np.y + np.h - 11, 9.5, isLocked ? '#5a5270' : '#ddd4f2', 'center', isSel);
-
-    /* Boss 或 上场位解锁小标签 */
+    /* 站台上方 Boss / 里程碑小旗帜 */
     if (isBoss){
-      var btw = 28, bth = 11, btx = np.x + np.w - btw - 3, bty = np.y - 6;
-      rr(btx, bty, btw, bth, 4);
+      rr(sx - 18, sy - 42, 36, 13, 4);
       ctx.fillStyle = isLocked ? '#38222a' : '#8a1e2c'; ctx.fill();
-      ctx.strokeStyle = isLocked ? '#66404a' : '#ff8c78'; ctx.lineWidth = 0.9; ctx.stroke();
-      txt('BOSS', btx + btw / 2, bty + 8.5, 7, isLocked ? '#8c6a74' : '#ffe0a8', 'center', true);
+      ctx.strokeStyle = isLocked ? '#66404a' : '#ff8c78'; ctx.lineWidth = 1; ctx.stroke();
+      txt('BOSS', sx, sy - 32.5, 7.5, isLocked ? '#8c6a74' : '#ffe0a8', 'center', true);
     } else if (slotUnlockHint[lv2]){
-      var stw = 28, sth = 11, stx = np.x + np.w - stw - 3, sty = np.y - 6;
-      rr(stx, sty, stw, sth, 4);
+      rr(sx - 18, sy - 42, 36, 13, 4);
       ctx.fillStyle = isCleared ? '#1e4d32' : '#3a2f16'; ctx.fill();
-      ctx.strokeStyle = isCleared ? '#7be098' : '#ffd166'; ctx.lineWidth = 0.9; ctx.stroke();
-      txt(slotUnlockHint[lv2], stx + stw / 2, sty + 8.5, 7, isCleared ? '#b8ffd0' : '#ffe699', 'center', true);
+      ctx.strokeStyle = isCleared ? '#7be098' : '#ffd166'; ctx.lineWidth = 1; ctx.stroke();
+      txt(slotUnlockHint[lv2], sx, sy - 32.5, 7.5, isCleared ? '#b8ffd0' : '#ffe699', 'center', true);
     }
+
+    /* 地板上的站点铭牌（紧贴站台下方楼板处，绝不挡小仓鼠） */
+    var tagW = 86, tagH = 16;
+    rr(sx - tagW / 2, sy + 12, tagW, tagH, 5);
+    ctx.fillStyle = isSel ? 'rgba(54,40,18,0.94)' : 'rgba(16,12,26,0.84)'; ctx.fill();
+    ctx.lineWidth = isSel ? 1.3 : 0.9;
+    ctx.strokeStyle = isSel ? '#ffd166' : (isCleared ? 'rgba(121,201,138,0.55)' : 'rgba(140,130,170,0.3)');
+    ctx.stroke();
+    var mark = isCleared ? '✓ ' : (isLocked ? '锁 ' : '');
+    txt(mark + code + ' ' + nm, sx, sy + 23, 8.2,
+        isLocked ? '#6c6482' : (isSel ? '#ffe699' : (isCleared ? '#b8ffd0' : '#e6defa')), 'center', isSel);
     ctx.restore();
 
-    if (!isLocked){
-      (function(targetLv, tPos){
-        shopHit(np.x, np.y, np.w, np.h, function(){
-          if (MAP.selLv === targetLv && !MAP.walk){
-            sfx('tap');
-            return;
-          }
+    if (!isLocked && sy > vpTop - 20 && sy < vpBot + 20){
+      (function(targetLv, tNode){
+        shopHit(sx - 44, sy - 38, 88, 66, function(){
+          if (MAP.selLv === targetLv && !MAP.walk){ sfx('tap'); return; }
           sfx('tap');
+          var fromF = curAnchor.floor;
           MAP.selLv = targetLv;
-          mapStartWalk(curHX, curHY, tPos.cx, tPos.cy - 10, 300, null);
+          MAP.autoScroll = true;
+          var ptsN = buildWalkWaypoints(hxW, curAnchor.y, fromF, tNode.x, tNode.y, tNode.floor);
+          mapStartWalkPath(ptsN, fromF !== tNode.floor ? 780 : 340, null);
         });
       })(lv2, np);
     }
   }
 
-  /* 12 关全通后：无尽夜班入口条 */
+  /* 12 关全通后：B4 底部无尽夜班传送门 */
   if (maxLv > 12){
-    var exY = mapTop + 4 * (chH + chGap) - 2;
-    if (exY + 24 < mapBot + 10){
-      rr(pad, exY, campW, 22, 8);
-      ctx.fillStyle = MAP.selLv > 12 ? 'rgba(92,56,22,.92)' : 'rgba(42,32,62,.9)'; ctx.fill();
-      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.2; ctx.stroke();
-      txt('★ 无尽夜班 · 当前已解锁第 ' + maxLv + ' 关（点此挑战）', W / 2, exY + 15, 9.5, '#ffd98a', 'center', true);
-      shopHit(pad, exY, campW, 22, function(){ MAP.selLv = maxLv; sfx('tap'); });
+    var exY = floorY[3].top + floorH + 6 + syOff;
+    rr(innerX + 14, exY, innerW - 28, 24, 8);
+    ctx.fillStyle = MAP.selLv > 12 ? 'rgba(92,56,22,.92)' : 'rgba(42,32,62,.9)'; ctx.fill();
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.2; ctx.stroke();
+    txt('★ 地下深层无尽夜班 · 第 ' + maxLv + ' 关（点此挑战）', W / 2, exY + 15.5, 9.5, '#ffd98a', 'center', true);
+    if (exY > vpTop && exY < vpBot){
+      shopHit(innerX + 14, exY, innerW - 28, 24, function(){ MAP.selLv = maxLv; sfx('tap'); });
     }
   }
 
-  /* 4. 绘制走路/待命的小仓鼠 + 脚下小尘土粒子 */
-  var hx = curAnchor.cx, hy = curAnchor.cy - 10, facingLeft = false, walking = false;
-  if (MAP.walk){
-    var wObj = MAP.walk;
-    var prog = Math.min(1, (now - wObj.t0) / Math.max(1, wObj.dur));
-    var ease = prog < 0.5 ? (2 * prog * prog) : (1 - Math.pow(-2 * prog + 2, 2) / 2);
-    hx = wObj.fromX + (wObj.toX - wObj.fromX) * ease;
-    hy = wObj.fromY + (wObj.toY - wObj.fromY) * ease;
-    facingLeft = (wObj.toX < wObj.fromX - 2);
-    walking = true;
-    /* 走路弹跳 + 脚下尘土 + 轻快脚步声 */
-    var hop = Math.abs(Math.sin(prog * Math.PI * 5)) * 7;
-    hy -= hop;
-    if (now - wObj.lastStepAt > 120){
-      wObj.lastStepAt = now;
-      MAP.dust.push({ x: hx, y: hy + 16, t0: now });
-      try { blip(360 + Math.random() * 60, 260, 28, 'triangle', 0.025); } catch (e) {}
-    }
-    if (prog >= 1){
-      var doneFn = wObj.onDone;
-      MAP.walk = null;
-      if (doneFn) doneFn();
-    }
-  } else {
-    /* 待命微微呼吸弹跳 */
-    hy -= Math.abs(Math.sin(now * 0.0045)) * 3;
-  }
-
-  /* 尘土小圆点 */
+  /* --- 尘土粒子 + 走路/下楼梯的小仓鼠 --- */
   for (var di = MAP.dust.length - 1; di >= 0; di--){
     var d0 = MAP.dust[di];
     var ageD = (now - d0.t0) / 360;
@@ -12696,30 +12939,57 @@ function drawMapPage(){
     ctx.save();
     ctx.globalAlpha = (1 - ageD) * 0.65;
     ctx.fillStyle = '#ffe8be';
-    ctx.beginPath(); ctx.arc(d0.x, d0.y - ageD * 5, 2.5 + ageD * 2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(d0.x, d0.y + syOff + 2 - ageD * 6, 2.4 + ageD * 2, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
-  /* 画小仓鼠（优先用队伍第1只仓鼠贴图，走动时翻转朝向） */
   var leadRat = (SHOP.rats && SHOP.rats[SHOP.squad[0] >= 0 ? SHOP.squad[0] : 0]) || { line: 'none', tier: 1 };
   var hImg = (typeof ratArt64 === 'function') ? ratArt64(leadRat) : null;
+  var hsX = Math.round(hxW), hsY = Math.round(hyW + syOff);
   ctx.save();
-  /* 脚下阴影 */
-  ctx.fillStyle = 'rgba(0,0,0,.42)';
-  ctx.beginPath(); ctx.ellipse(hx, hy + 15, 11, 4, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.translate(Math.round(hx), Math.round(hy));
+  ctx.fillStyle = 'rgba(0,0,0,.45)';
+  ctx.beginPath(); ctx.ellipse(hsX, hsY + 4, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.translate(hsX, hsY - 14);
   if (facingLeft) ctx.scale(-1, 1);
   if (hImg){
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(hImg, -19, -22, 38, 38);
+    ctx.drawImage(hImg, -20, -20, 40, 40);
   } else {
     ctx.fillStyle = '#f0b86e';
     ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
 
-  /* 5. 底部：选中关卡说明 + 金色「出战 ▶」按钮 */
-  var footH = 62, footY = H - footH - 18;
+  /* 右侧细长电梯井滚动条指示器 */
+  if (MAP.maxScroll > 10){
+    var sbH = Math.max(28, Math.round(vpH * (vpH / worldH)));
+    var sbY = vpTop + Math.round((vpH - sbH) * (MAP.scrollY / MAP.maxScroll));
+    rr(W - pad + 1, sbY, 4, sbH, 2);
+    ctx.fillStyle = 'rgba(255,214,102,0.45)'; ctx.fill();
+  }
+  ctx.restore(); /* 结束裁剪视口 */
+
+  /* ================= 固定顶栏 ================= */
+  ctx.fillStyle = 'rgba(20,15,32,0.95)';
+  ctx.fillRect(0, 0, W, vpTop);
+  ctx.fillStyle = 'rgba(232,172,80,0.32)';
+  ctx.fillRect(0, vpTop - 1, W, 1);
+
+  var hY = 34;
+  var curChIdx = Math.min(3, Math.max(0, Math.ceil(Math.min(12, MAP.selLv) / 3) - 1));
+  var curCh = MAP_CHAPTERS[curChIdx];
+  txt('工厂地图', pad, hY, Math.round(W * 0.044), C.ink, 'left', true);
+  txt(curCh.floor + '·' + curCh.name + '  上下滑动看全厂', pad + 82, hY - 1, 9, curCh.accent, 'left', true);
+
+  var ms = 24, mx = W - pad - ms, my = hY - 17;
+  if (typeof drawMuteBtn === 'function') drawMuteBtn(mx, my, ms);
+  shopHit(mx, my, ms, ms, function(){ if (typeof toggleAudioMute === 'function') toggleAudioMute(); });
+  txt('金币 ' + SHOP.coins, mx - 10, hY, Math.round(W * 0.037), '#ffd166', 'right', true);
+
+  /* ================= 固定底栏：选中关卡说明 + 金色「出战 ▶」 ================= */
+  ctx.fillStyle = 'rgba(20,15,32,0.96)';
+  ctx.fillRect(0, vpBot, W, H - vpBot);
+  var campW = W - pad * 2;
   var goW = 114, infoW = campW - goW - 10;
   var selCfg = lvTable[(MAP.selLv - 1) % Math.max(1, lvTable.length)] || {};
   var isReplay = MAP.selLv < maxLv;
@@ -16134,12 +16404,50 @@ canvas.addEventListener('pointerdown', function(e){
   try {
     var rect = canvas.getBoundingClientRect();
     var pt = [e.clientX - rect.left, e.clientY - rect.top - SAFE_TOP];
+    /* 工厂地图视口内支持上下拖拽滚动：按下先记录，未拖动则抬起触发点击 */
+    if (S.phase === 'shop' && SHOP.page === 'map' && !SHOP.event && !SHOP.codex && !SHOP.comboGuide
+        && pt[1] >= 52 && pt[1] <= H - 86){
+      MAP.drag = { startY: pt[1], startScroll: MAP.scrollY, moved: false, pt: pt };
+      if (e.preventDefault) e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
     if (hitShop(pt)){
       if (e.preventDefault) e.preventDefault();
       e.stopImmediatePropagation();
     }
   } catch (err) {}
 }, true);
+
+canvas.addEventListener('pointermove', function(e){
+  if (!MAP.drag || S.phase !== 'shop' || SHOP.page !== 'map') return;
+  try {
+    var rect = canvas.getBoundingClientRect();
+    var py = e.clientY - rect.top - SAFE_TOP;
+    var dy = py - MAP.drag.startY;
+    if (Math.abs(dy) > 6) MAP.drag.moved = true;
+    if (MAP.drag.moved){
+      MAP.autoScroll = false;
+      MAP.scrollY = Math.max(0, Math.min(MAP.maxScroll, MAP.drag.startScroll - dy));
+    }
+  } catch (err) {}
+}, true);
+
+canvas.addEventListener('pointerup', function(e){
+  if (!MAP.drag) return;
+  var d = MAP.drag;
+  MAP.drag = null;
+  if (!d.moved && S.phase === 'shop' && SHOP.page === 'map'){
+    try { hitShop(d.pt); } catch (err) {}
+  }
+}, true);
+
+canvas.addEventListener('wheel', function(e){
+  if (S.phase !== 'shop' || SHOP.page !== 'map' || SHOP.event || SHOP.codex) return;
+  MAP.autoScroll = false;
+  MAP.scrollY = Math.max(0, Math.min(MAP.maxScroll, MAP.scrollY + (e.deltaY || 0) * 0.6));
+  if (e.preventDefault) e.preventDefault();
+}, { passive: false });
 
 window.addEventListener('keydown', function(e){
   if (S.phase !== 'shop') return;
