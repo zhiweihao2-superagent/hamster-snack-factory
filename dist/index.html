@@ -10899,7 +10899,7 @@ var SHOP = {
   offers: [],
   refreshLeft: 3,
   earned: 0,
-  tutDone: { step1: false, step2: false, step3: false },
+  tutDone: { step1: false, step2: false, step3: false, combo: false, gacha: false },
   unlockMsg: null
 };
 
@@ -11049,7 +11049,7 @@ function shopSave(){
       shard: SHOP.shard | 0, gachaPity: SHOP.gachaPity | 0, tier2Pity: SHOP.tier2Pity | 0,
       nextBuff: SHOP.nextBuff || null,
       seenGearSig: SHOP.seenGearSig || {},
-      tutDone: SHOP.tutDone || { step1: false, step2: false, step3: false, combo: false }
+      tutDone: SHOP.tutDone || { step1: false, step2: false, step3: false, combo: false, gacha: false }
     }));
   } catch (e) {}
 }
@@ -11096,7 +11096,7 @@ function shopLoad(){
     if (typeof o.nextBuff === 'string' && o.nextBuff) SHOP.nextBuff = o.nextBuff;
     if (o.seenGearSig && typeof o.seenGearSig === 'object') SHOP.seenGearSig = o.seenGearSig;
     if (o.tutDone && typeof o.tutDone === 'object'){
-      SHOP.tutDone = { step1: !!o.tutDone.step1, step2: !!o.tutDone.step2, step3: !!o.tutDone.step3, combo: !!o.tutDone.combo };
+      SHOP.tutDone = { step1: !!o.tutDone.step1, step2: !!o.tutDone.step2, step3: !!o.tutDone.step3, combo: !!o.tutDone.combo, gacha: !!o.tutDone.gacha };
     }
     if (Array.isArray(o.squad)) SHOP.squad = o.squad.slice();
     squadNormalize();
@@ -11611,9 +11611,9 @@ function drawFactoryEvent(){
   ctx.restore();
 }
 
-/* ---------- 第一章循序渐进新手引导（3步分散到第1~3关通关后的准备页） ---------- */
+/* ---------- 第一章循序渐进新手引导（4步分散到第1~3关通关后的准备页） ---------- */
 function markTutDone(key){
-  if (!SHOP.tutDone) SHOP.tutDone = { step1: false, step2: false, step3: false };
+  if (!SHOP.tutDone) SHOP.tutDone = { step1: false, step2: false, step3: false, combo: false, gacha: false };
   if (SHOP.tutDone[key]) return;
   SHOP.tutDone[key] = true;
   shopSave();
@@ -11628,21 +11628,21 @@ function hasAnyItemInBag(){
 
 function activeShopTut(){
   if (S.phase !== 'shop' || SHOP.codex || SHOP.event || SHOP.comboGuide) return null;
-  if (!SHOP.tutDone) SHOP.tutDone = { step1: false, step2: false, step3: false, combo: false };
+  if (!SHOP.tutDone) SHOP.tutDone = { step1: false, step2: false, step3: false, combo: false, gacha: false };
   var isPrepCur = !!SHOP.fromTitle || SHOP.advance === false;
   var nextLv = isPrepCur ? (SHOP.level || 1) : ((SHOP.level || 1) + 1);
   if (nextLv === 2 && !SHOP.tutDone.step1){
     if (SHOP.rats.length < 3){
       return {
         key: 'step1',
-        title: '新手课 1/3 · 招募新仓鼠',
+        title: '新手课 1/4 · 招募新仓鼠',
         msg: '点顶部「商店」买或抽1只新鼠，准备派第3只上场！',
         pulse: 'shop'
       };
     }
     return {
       key: 'step1',
-      title: '新手课 1/3 · 派仓鼠上场',
+      title: '新手课 1/4 · 派仓鼠上场',
       msg: '切回「队伍」，双击未上场的仓鼠（或点详情→上场）',
       pulse: 'team'
     };
@@ -11659,22 +11659,49 @@ function activeShopTut(){
     if (!hasAnyItemInBag()){
       return {
         key: 'step2',
-        title: '新手课 2/3 · 商店买道具',
+        title: '新手课 2/4 · 商店买道具',
         msg: '去「商店」买一本技能书或转职证，强化你的主力鼠！',
         pulse: 'shop'
       };
     }
     return {
       key: 'step2',
-      title: '新手课 2/3 · 给仓鼠用道具',
+      title: '新手课 2/4 · 给仓鼠用道具',
       msg: '点「详情」进技能/转职证页，把刚买的道具用到仓鼠身上！',
       pulse: 'detail'
+    };
+  }
+  if (((nextLv === 3 && SHOP.tutDone.step2) || (nextLv === 4 && SHOP.tutDone.step3)) && !SHOP.tutDone.gacha){
+    if (SHOP.page !== 'gacha'){
+      return {
+        key: 'gacha',
+        title: '新手课 3/4 · 商店抽卡',
+        msg: SHOP.mainTab === 'shop'
+          ? '点下方「去抽奖」，认识仓鼠池（抽新工鼠）与道具池！'
+          : '除了货架直购，进「商店 → 去抽奖」还能抽新工鼠和道具！',
+        pulse: 'shop'
+      };
+    }
+    if (GACHA_TAB !== 'item'){
+      return {
+        key: 'gacha',
+        title: '新手课 3/4 · 仓鼠池（抽新工鼠）',
+        msg: '除货架买外，这里可抽带天赋/技能的高阶工鼠！点「道具池」继续',
+        pulse: 'gachaItem'
+      };
+    }
+    return {
+      key: 'gacha',
+      title: '新手课 3/4 · 道具池（抽转职证/金币）',
+      msg: '可抽转职证、金币与碎片，10连必出转职证！可试抽或点完成',
+      pulse: 'gachaPull',
+      doneBtn: true
     };
   }
   if (nextLv === 4 && !SHOP.tutDone.step3){
     return {
       key: 'step3',
-      title: '新手课 3/3 · 组装合体毕业',
+      title: '新手课 4/4 · 组装合体毕业',
       msg: '点顶部「组装」，选2只仓鼠合体继承技能，4人位已解锁！',
       pulse: 'fuse'
     };
@@ -11768,6 +11795,7 @@ function drawShopTutBar(){
   if (SHOP.codex || SHOP.event) return;
   if (typeof FUSE !== 'undefined' && (FUSE.anim || FUSE.confirm)) return;
   if (typeof GACHA !== 'undefined' && GACHA && GACHA.reveal) return;
+  if (typeof revealActive === 'function' && revealActive()) return;
   var tut = activeShopTut();
   var unlock = SHOP.unlockMsg;
   if (!tut && !unlock) return;
@@ -11781,9 +11809,11 @@ function drawShopTutBar(){
   var by = H - btnH - Math.round(H * 0.030);
   /* 放在底部合击条上方，绝不遮挡底部出战/确认按钮 */
   var barH = tut ? 50 : 34;
-  var barY = (SHOP.page === '' || !SHOP.page) && SHOP.mainTab !== 'shop'
-    ? (by - 36 - barH - (tut && tut.key === 'combo' ? 42 : 6))
-    : (H - barH - 96);
+  var barY = SHOP.page === 'gacha'
+    ? (H - barH - 22)
+    : ((SHOP.page === '' || !SHOP.page) && SHOP.mainTab !== 'shop'
+      ? (by - 36 - barH - (tut && tut.key === 'combo' ? 42 : 6))
+      : (H - barH - 96));
 
   ctx.save();
   pxPanel(pad, barY, bw, barH, 'rgba(28,20,46,.96)', '#ffd166', 1.8);
@@ -11793,7 +11823,7 @@ function drawShopTutBar(){
 
   if (tut){
     txt(tut.title, pad + 10, barY + 18, 10.5, '#ffd98a', 'left', true);
-    /* 右上角「跳过」按钮 */
+    /* 右上角「跳过」或「完成」按钮 */
     var skW = 42, skH = 20, skX = pad + bw - skW - 8, skY = barY + 6;
     if (unlock){
       var uW = 62, uX = skX - uW - 6;
@@ -11801,15 +11831,19 @@ function drawShopTutBar(){
       txt('+1 上场位', uX + uW / 2, barY + 18.5, 8.5, '#b8ffd0', 'center', true);
     }
     txt(tut.msg, pad + 10, barY + 37, 9.5, '#eee6ff', 'left', false);
-    pxPanel(skX, skY, skW, skH, 'rgba(52,40,78,.92)', 'rgba(199,182,255,.45)', 1);
-    txt('跳过', skX + skW / 2, skY + 13.5, 9, '#d8ccff', 'center', true);
-    (function(k){
+    pxPanel(skX, skY, skW, skH,
+      tut.doneBtn ? 'rgba(46,96,64,.95)' : 'rgba(52,40,78,.92)',
+      tut.doneBtn ? '#7be098' : 'rgba(199,182,255,.45)', 1);
+    txt(tut.doneBtn ? '完成' : '跳过', skX + skW / 2, skY + 13.5, 9,
+      tut.doneBtn ? '#eafff0' : '#d8ccff', 'center', true);
+    (function(k, isDone){
       shopHit(skX, skY, skW, skH, function(){
         markTutDone(k);
         SHOP.unlockMsg = null;
+        if (isDone) toast('已了解商店抽卡：仓鼠池抽新工鼠，道具池抽转职证！');
         sfx('tap');
       });
-    })(tut.key);
+    })(tut.key, !!tut.doneBtn);
   } else if (unlock){
     txt(unlock, pad + 12, barY + 21, 10.5, '#b8ffd0', 'left', true);
     var okW = 50, okH = 22, okX = pad + bw - okW - 8, okY = barY + 6;
@@ -12201,6 +12235,7 @@ function drawPityBar(x, y, w, cur, max, color){
 function drawGachaTabs(pad, y){
   var tabs = [['rat', '仓鼠池'], ['item', '道具池']];
   var bw = 92, bh = 40, gap = 8;
+  var _tutGT = activeShopTut();
   for (var i = 0; i < tabs.length; i++){
     var x = pad + i * (bw + gap);
     var on = GACHA_TAB === tabs[i][0];
@@ -12212,6 +12247,9 @@ function drawGachaTabs(pad, y){
     ctx.stroke();
     txt(tabs[i][1], x + bw / 2, y + 26, Math.max(11, Math.round(W * 0.031)),
         on ? '#241d2e' : C.ink, 'center', true);
+    if (_tutGT && _tutGT.key === 'gacha' && _tutGT.pulse === 'gachaItem' && tabs[i][0] === 'item'){
+      setTutTarget(x, y, bw, bh, '点这里看道具池');
+    }
     (function(key){
       shopHit(x, y, bw, bh, function(){ GACHA_TAB = key; sfx('tap'); });
     })(tabs[i][0]);
@@ -13017,34 +13055,38 @@ function drawGacha(){
   ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(232,172,80,.42)'; ctx.stroke();
 
   if (isRat){
-    txt('仓鼠池 · 单抽 ' + c.cost + ' · 十连 ' + (c.tenCost || c.cost * 9), pad + 14, py + 24,
-        Math.round(W * 0.035), C.ink, 'left', true);
-    txt('白板 91.5% · 二级 8% · 三级 0.5%', pad + 14, py + 48,
-        Math.max(10, Math.round(W * 0.026)), '#ffd98a', 'left');
-    txt('技能 0/1/2/3 = 30/42/22/6% · 等级 Ⅰ62/Ⅱ30/Ⅲ8', pad + 14, py + 67,
+    txt('仓鼠池 · 单抽 ' + c.cost + ' · 十连 ' + (c.tenCost || c.cost * 9), pad + 14, py + 23,
+        Math.round(W * 0.034), C.ink, 'left', true);
+    txt('获取新工鼠途径之二：可抽白板/二/三级，自带天赋与主动技', pad + 14, py + 41,
+        Math.max(9.5, Math.round(W * 0.024)), '#b8ffd0', 'left');
+    txt('白板 91.5% · 二级 8% · 三级 0.5%', pad + 14, py + 58,
         Math.max(10, Math.round(W * 0.025)), '#ffd98a', 'left');
-    txt('十抽保底一只二级 —— 距保底 ' + pityLeft + ' 抽', pad + 14, py + 86,
-        Math.max(10, Math.round(W * 0.025)), '#b5acc9', 'left');
-    txt('槽1 必为本职业天赋，槽2/3 可跨职业', pad + 14, py + 104,
-        Math.max(10, Math.round(W * 0.024)), '#a89ec0', 'left');
+    txt('技能 0/1/2/3 = 30/42/22/6% · 等级 Ⅰ62/Ⅱ30/Ⅲ8', pad + 14, py + 75,
+        Math.max(9.5, Math.round(W * 0.024)), '#ffd98a', 'left');
+    txt('十抽保底一只二级 —— 距保底 ' + pityLeft + ' 抽', pad + 14, py + 92,
+        Math.max(9.5, Math.round(W * 0.024)), '#b5acc9', 'left');
+    txt('槽1 必为本职业天赋，槽2/3 可跨职业', pad + 14, py + 108,
+        Math.max(9.5, Math.round(W * 0.0235)), '#a89ec0', 'left');
   } else {
-    txt('道具池 · 单抽 ' + c.cost + ' · 十连 ' + (c.tenCost || c.cost * 9), pad + 14, py + 24,
-        Math.round(W * 0.035), C.ink, 'left', true);
-    txt('金币 +30 40% · 碎片 ×1 30%', pad + 14, py + 48,
-        Math.max(10, Math.round(W * 0.026)), '#ffd98a', 'left');
-    txt('转职证 25%（无鼠可升折 2 碎片）· 大奖 5%', pad + 14, py + 67,
+    txt('道具池 · 单抽 ' + c.cost + ' · 十连 ' + (c.tenCost || c.cost * 9), pad + 14, py + 23,
+        Math.round(W * 0.034), C.ink, 'left', true);
+    txt('抽转职证、金币与碎片，多余碎片也能在下方免费换抽', pad + 14, py + 41,
+        Math.max(9.5, Math.round(W * 0.024)), '#b8ffd0', 'left');
+    txt('金币 +30 40% · 碎片 ×1 30%', pad + 14, py + 60,
         Math.max(10, Math.round(W * 0.025)), '#ffd98a', 'left');
-    txt('十连保底：必出 1 张转职证 —— 距保底 ' + pityLeft + ' 抽', pad + 14, py + 86,
-        Math.max(10, Math.round(W * 0.025)), '#b5acc9', 'left');
+    txt('转职证 25%（无鼠可升折 2 碎片）· 大奖 5%', pad + 14, py + 78,
+        Math.max(9.5, Math.round(W * 0.024)), '#ffd98a', 'left');
+    txt('十连保底：必出 1 张转职证 —— 距保底 ' + pityLeft + ' 抽', pad + 14, py + 96,
+        Math.max(9.5, Math.round(W * 0.024)), '#b5acc9', 'left');
   }
 
   /* 最近结果 */
-  var listY = py + 126;
+  var listY = py + 128;
   txt(isRat ? '本次结果' : '上次结果', pad + 14, listY, Math.max(10, Math.round(W * 0.026)), '#b5acc9', 'left', true);
   var hasResult = isRat ? (GACHA_LAST && GACHA_LAST.length > 0) : !!SLOT.last;
   if (!hasResult){
     txt(isRat ? '还没有抽过 —— 点下面「单抽」或「十连」开始' : '还没有摇过 —— 点下面「单抽」试试手气',
-        pad + 14, listY + 30, Math.max(10, Math.round(W * 0.025)), '#9d93b5', 'left');
+        pad + 14, listY + 28, Math.max(10, Math.round(W * 0.025)), '#9d93b5', 'left');
   }
   if (isRat){
     var recent = GACHA_LAST.slice(-10);
@@ -13059,8 +13101,8 @@ function drawGacha(){
       txt(tal || '—', lx + 34, ly + 4, 8, '#ffd98a', 'center', true);
       if (r.shard) txt('+' + r.shard + '碎', lx + 29, ly + 13, 7, '#c7b6ff', 'center');
     }
-  } else {
-    txt(SLOT.last || '还没抽过', pad + 14, listY + 24,
+  } else if (SLOT.last){
+    txt(SLOT.last, pad + 14, listY + 28,
         Math.max(11, Math.round(W * 0.032)), '#ffd98a', 'left', true);
   }
 
@@ -13068,6 +13110,10 @@ function drawGacha(){
   var btnY = py + ph - 54, bw = Math.round((W - pad * 2 - 24) / 2), bh = 44;
   var canOne = SHOP.coins >= (c.cost || 20);
   var canTen = SHOP.coins >= (c.tenCost || (c.cost || 20) * 9);
+  var _tutGP = activeShopTut();
+  if (_tutGP && _tutGP.key === 'gacha' && _tutGP.pulse === 'gachaPull' && !isRat && canOne){
+    setTutTarget(pad + 8, btnY, bw, bh, '点这里试抽道具');
+  }
   function gbtn(x, label, enabled, onTap){
     pxBtn(x, btnY, bw, bh, enabled ? C.amber : '#241d2e', '#9c5f18', enabled ? '#331b12' : '#3c3352', enabled);
     txt(label, x + bw / 2, btnY + (enabled ? 26 : 28), Math.max(11, Math.round(W * 0.035)),
@@ -13081,6 +13127,7 @@ function drawGacha(){
       if (r1) startReveal([r1]);
     } else {
       slotRoll();
+      if (SHOP.tutDone && !SHOP.tutDone.gacha) markTutDone('gacha');
       startReveal([{ rat: { line: 'none', tier: 1, talents: [] }, t3: '', prize: SLOT.last }]);
     }
     GACHA_FLASH = { t0: performance.now(), text: '', tier: 0 };
@@ -13098,6 +13145,7 @@ function drawGacha(){
         var prize = slotResolve();
         tenList.push({ rat: { line: 'none', tier: 1, talents: [] }, t3: '', prize: prize });
       }
+      if (SHOP.tutDone && !SHOP.tutDone.gacha) markTutDone('gacha');
       startReveal(tenList);
       GACHA_FLASH = { t0: performance.now(), text: "", tier: 0 };
     }
@@ -14497,11 +14545,18 @@ function drawStorePage(pad){
     drawOfferCard(pad, rowY + i * (barH + gap), cardW, barH, SHOP.offers[i], i);
   }
 
-  var gy = rowY + SHOP.offers.length * (barH + gap) + 18;
-  pxBtn(pad, gy, cardW, 50, 'rgba(92,74,142,.95)', '#382a5e', 'rgba(199,182,255,.85)', true);
-  txt('去抽奖 · 仓鼠池 / 道具池', W / 2, gy + 29, Math.max(12, Math.round(W * 0.032)),
+  var gy = rowY + SHOP.offers.length * (barH + gap) + 16;
+  var gh = 54;
+  pxBtn(pad, gy, cardW, gh, 'rgba(92,74,142,.95)', '#382a5e', 'rgba(199,182,255,.85)', true);
+  txt('去抽奖 · 仓鼠池 / 道具池', W / 2, gy + 23, Math.max(12, Math.round(W * 0.032)),
       '#f4efff', 'center', true);
-  shopHit(pad, gy, cardW, 50, function(){ SHOP.page = 'gacha'; sfx('tap'); });
+  txt('抽高阶工鼠（带天赋技能） · 抽转职证/金币/碎片', W / 2, gy + 41, Math.max(9.5, Math.round(W * 0.0235)),
+      '#ffd98a', 'center');
+  var _tutG = activeShopTut();
+  if (_tutG && _tutG.key === 'gacha'){
+    setTutTarget(pad, gy, cardW, gh, '点这里去抽卡');
+  }
+  shopHit(pad, gy, cardW, gh, function(){ SHOP.page = 'gacha'; GACHA_TAB = 'rat'; sfx('tap'); });
 
   var btnH = 48, bw2 = Math.round((W - pad * 2 - 10) / 2), by = H - 86;
   var canRef = SHOP.coins >= 8 && SHOP.refreshLeft > 0;
@@ -15421,7 +15476,7 @@ function resetSaveAndStart(){
   SHOP.box = []; SHOP.gears = {}; SHOP.books = {};
   SHOP.nextBuff = null; SHOP.event = null; SHOP.unlockMsg = null; SHOP.comboGuide = false;
   SHOP.seenGearSig = {};
-  SHOP.tutDone = { step1: false, step2: false, step3: false, combo: false };
+  SHOP.tutDone = { step1: false, step2: false, step3: false, combo: false, gacha: false };
   SHOP.fromTitle = false; SHOP.resetConfirm = false;
   SHOP.sel = 0;
   shopSave();
