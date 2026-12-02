@@ -161,18 +161,18 @@ var WAVES_DEFAULT = [
 var CHAPTER = RPGR.chapter || { name: '工厂开张', steps: 14, waves: WAVES_DEFAULT, tools: [1, 2, 1], onField: 2 };
 
 var EXTRA_LEVELS = [
-  /* 第3章 · 低温冷库（7~9关） */
-  { name: '冷库启封', chapter: '低温冷库', onField: 4, tools: [1,1,1], enemyTier: 2,
-    brief: '低温冷库：敌方护甲更厚',
-    mod: { hpMul: 1.25, atkMul: 1.12, cold: true, note: '低温冷库：敌人更耐打' },
+  /* 第3章 · 冰淇淋冷柜（7~9关） */
+  { name: '冷柜开盖', chapter: '冰淇淋冷柜', onField: 4, tools: [1,1,1], enemyTier: 2,
+    brief: '冰淇淋冷柜：敌方护甲更厚',
+    mod: { hpMul: 1.25, atkMul: 1.12, cold: true, note: '冰淇淋冷柜：敌人裹着脆冰更耐打' },
     waves: [
       [{ type: 'crate' }, { type: 'glue' }, { type: 'shell' }],
       [{ type: 'crate' }, { type: 'crate' }, { type: 'thief' }, { type: 'glue' }],
       [{ type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'crate' }],
       [{ type: 'boss' }, { type: 'glue' }, { type: 'shell' }]
     ] },
-  { name: '冰霜货运', chapter: '低温冷库', onField: 4, tools: [1,1,1], enemyTier: 3,
-    brief: '冷库激战：引信与胶水双压',
+  { name: '甜筒保卫战', chapter: '冰淇淋冷柜', onField: 4, tools: [1,1,1], enemyTier: 3,
+    brief: '冷柜激战：引信与胶水双压',
     mod: { hpMul: 1.32, atkMul: 1.20, cold: true, note: '引信与胶水齐上阵' },
     waves: [
       [{ type: 'blast' }, { type: 'glue' }, { type: 'crate' }, { type: 'shell' }],
@@ -180,8 +180,8 @@ var EXTRA_LEVELS = [
       [{ type: 'crate' }, { type: 'blast' }, { type: 'blast' }, { type: 'shell' }],
       [{ type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }]
     ] },
-  { name: '极寒质检', chapter: '低温冷库', onField: 5, tools: [1,1,1], enemyTier: 3,
-    brief: '冷库首领：双质检机镇守',
+  { name: '雪糕大巡检', chapter: '冰淇淋冷柜', onField: 5, tools: [1,1,1], enemyTier: 3,
+    brief: '冷柜首领：双质检机镇守',
     mod: { hpMul: 1.40, atkMul: 1.25, cold: true, note: '双质检机高压验收' },
     waves: [
       [{ type: 'crate' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
@@ -189,9 +189,9 @@ var EXTRA_LEVELS = [
       [{ type: 'shell' }, { type: 'blast' }, { type: 'crate' }, { type: 'glue' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'glue' }, { type: 'shell' }]
     ] },
-  /* 第4章 · 总部流水线（10~12关） */
-  { name: '总部总闸', chapter: '总部流水线', onField: 5, tools: [1,1,1], enemyTier: 3,
-    brief: '总部攻防：高频鼠潮来袭',
+  /* 第4章 · 草莓奶油工坊（10~12关） */
+  { name: '奶油裱花台', chapter: '草莓奶油工坊', onField: 5, tools: [1,1,1], enemyTier: 3,
+    brief: '草莓工坊：高频鼠潮来袭',
     mod: { hpMul: 1.48, atkMul: 1.30, chargeMul: 0.86, hq: true, note: '敌方出手大幅加快' },
     waves: [
       [{ type: 'crate' }, { type: 'shell' }, { type: 'shell' }, { type: 'blast' }, { type: 'thief' }],
@@ -199,8 +199,8 @@ var EXTRA_LEVELS = [
       [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }],
       [{ type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'shell' }, { type: 'crate' }]
     ] },
-  { name: '停电危机', chapter: '总部流水线', onField: 5, tools: [1,1,1], enemyTier: 3,
-    brief: '高压停电：大招停用，靠合击破局',
+  { name: '甜甜圈夜班', chapter: '草莓奶油工坊', onField: 5, tools: [1,1,1], enemyTier: 3,
+    brief: '停电夜班：大招停用，靠合击破局',
     mod: { hpMul: 1.54, atkMul: 1.34, noUlt: true, hq: true, note: '大招停用，多打连消合击！' },
     waves: [
       [{ type: 'crate' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }, { type: 'thief' }],
@@ -208,18 +208,18 @@ var EXTRA_LEVELS = [
       [{ type: 'boss' }, { type: 'thief' }, { type: 'blast' }, { type: 'glue' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'shell' }]
     ] },
-  { name: '终极验收', chapter: '总部流水线', onField: 5, tools: [1,1,1], enemyTier: 4,
-    brief: '终局 Boss：满编质检机军团',
-    mod: { hpMul: 1.65, atkMul: 1.42, hq: true, note: '终局大战：全员迎战质检军团！' },
+  { name: '草莓大蛋糕', chapter: '草莓奶油工坊', onField: 5, tools: [1,1,1], enemyTier: 4,
+    brief: '章节 Boss：满编质检机军团',
+    mod: { hpMul: 1.65, atkMul: 1.42, hq: true, note: '守卫巨型草莓蛋糕！' },
     waves: [
       [{ type: 'crate' }, { type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'shell' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'boss' }, { type: 'glue' }, { type: 'blast' }]
     ] },
-  /* 第5章 · 焦糖熔炉（13~15关） */
-  { name: '焦糖管道', chapter: '焦糖熔炉', onField: 5, tools: [1,1,1], enemyTier: 4,
-    brief: '熔炉传送带每6.2秒右移1格 · 敌攻加快',
+  /* 第5章 · 焦糖布丁厨房（13~15关） */
+  { name: '焦糖传送带', chapter: '焦糖布丁厨房', onField: 5, tools: [1,1,1], enemyTier: 4,
+    brief: '甜点传送带每6.2秒右移1格 · 敌攻加快',
     mod: { gimmick: 'conveyor', conveyorMs: 6200, chargeMul: 0.85, hpMul: 1.72, atkMul: 1.48, note: '焦糖传送带：底行每6.2秒右移1格！' },
     waves: [
       [{ type: 'crate' }, { type: 'shell' }, { type: 'blast' }, { type: 'thief' }],
@@ -227,7 +227,7 @@ var EXTRA_LEVELS = [
       [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }],
       [{ type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'shell' }, { type: 'crate' }]
     ] },
-  { name: '糖浆沸腾', chapter: '焦糖熔炉', onField: 5, tools: [1,1,1], enemyTier: 4,
+  { name: '华夫饼特供', chapter: '焦糖布丁厨房', onField: 5, tools: [1,1,1], enemyTier: 4,
     brief: '消除红饼干狂涨技力护盾 · 引信高频来袭',
     mod: { gimmick: 'gold_cookie', hpMul: 1.80, atkMul: 1.54, note: '焦糖金饼干：消饼干额外+18技力与1.5倍护盾！' },
     waves: [
@@ -236,82 +236,82 @@ var EXTRA_LEVELS = [
       [{ type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'shell' }]
     ] },
-  { name: '熔炉总管', chapter: '焦糖熔炉', onField: 5, tools: [1,1,1], enemyTier: 4,
-    brief: '熔炉首领：双质检机配引信重兵镇守',
-    mod: { hpMul: 1.90, atkMul: 1.60, hq: true, note: '熔炉高温高压，优先集火拆弹！' },
+  { name: '布丁总主厨', chapter: '焦糖布丁厨房', onField: 5, tools: [1,1,1], enemyTier: 4,
+    brief: '厨房首领：双质检机配引信重兵镇守',
+    mod: { hpMul: 1.90, atkMul: 1.60, hq: true, note: '焦糖甜锅沸腾，优先集火拆弹！' },
     waves: [
       [{ type: 'crate' }, { type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }],
       [{ type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'thief' }, { type: 'crate' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }]
     ] },
-  /* 第6章 · 抹茶温室（16~18关） */
-  { name: '抹茶苗圃', chapter: '抹茶温室', onField: 5, tools: [1,1,1], enemyTier: 4,
-    brief: '温室鼠海来袭 · 击杀溅射邻敌并爆金币',
-    mod: { gimmick: 'swarm', hpMul: 1.35, atkMul: 1.58, note: '温室鼠海：敌群密集，击杀溅射邻敌！' },
+  /* 第6章 · 抹茶甜品茶室（16~18关） */
+  { name: '马卡龙茶会', chapter: '抹茶甜品茶室', onField: 5, tools: [1,1,1], enemyTier: 4,
+    brief: '茶室鼠海来袭 · 击杀溅射邻敌并爆金币',
+    mod: { gimmick: 'swarm', hpMul: 1.35, atkMul: 1.58, note: '茶室鼠海：敌群密集，击杀溅射邻敌！' },
     waves: [
       [{ type: 'crate' }, { type: 'crate' }, { type: 'shell' }, { type: 'thief' }, { type: 'glue' }],
       [{ type: 'shell' }, { type: 'blast' }, { type: 'crate' }, { type: 'glue' }, { type: 'thief' }],
       [{ type: 'crate' }, { type: 'shell' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }],
       [{ type: 'boss' }, { type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }]
     ] },
-  { name: '孢子迷雾', chapter: '抹茶温室', onField: 5, tools: [1,1,1], enemyTier: 4,
+  { name: '抹茶奶油卷', chapter: '抹茶甜品茶室', onField: 5, tools: [1,1,1], enemyTier: 4,
     brief: '胶水与抛壳联防 · 敌方出手大幅加快',
-    mod: { hpMul: 1.98, atkMul: 1.64, chargeMul: 0.84, cold: true, note: '孢子迷雾：敌方厚甲且出手加快！' },
+    mod: { hpMul: 1.98, atkMul: 1.64, chargeMul: 0.84, cold: true, note: '抹茶霜雾：敌方厚甲且出手加快！' },
     waves: [
       [{ type: 'glue' }, { type: 'shell' }, { type: 'crate' }, { type: 'blast' }, { type: 'thief' }],
       [{ type: 'glue' }, { type: 'glue' }, { type: 'shell' }, { type: 'blast' }, { type: 'crate' }],
       [{ type: 'boss' }, { type: 'glue' }, { type: 'blast' }, { type: 'shell' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'glue' }, { type: 'blast' }]
     ] },
-  { name: '温室巨兽', chapter: '抹茶温室', onField: 5, tools: [1,1,1], enemyTier: 5,
-    brief: '每7.5秒锁定聚光列双倍产出 · 决战巨兽',
-    mod: { gimmick: 'spotlight', spotlightMs: 7500, hpMul: 2.10, atkMul: 1.70, note: '温室聚光灯：追着亮光列消除产出×2！' },
+  { name: '茶室大管家', chapter: '抹茶甜品茶室', onField: 5, tools: [1,1,1], enemyTier: 5,
+    brief: '每7.5秒锁定聚光列双倍产出 · 决战管家',
+    mod: { gimmick: 'spotlight', spotlightMs: 7500, hpMul: 2.10, atkMul: 1.70, note: '茶室聚光灯：追着亮光列消除产出×2！' },
     waves: [
       [{ type: 'crate' }, { type: 'glue' }, { type: 'shell' }, { type: 'blast' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'glue' }, { type: 'blast' }, { type: 'shell' }],
       [{ type: 'boss' }, { type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }]
     ] },
-  /* 第7章 · 量子品控室（19~21关） */
-  { name: '激光扫描', chapter: '量子品控室', onField: 5, tools: [1,1,1], enemyTier: 5,
-    brief: '激光每7秒锁定1列双倍产出 · 高速敌潮',
-    mod: { gimmick: 'spotlight', spotlightMs: 7000, chargeMul: 0.84, hpMul: 2.22, atkMul: 1.76, note: '量子激光列：亮光列产出翻倍！' },
+  /* 第7章 · 蓝莓星光糖果屋（19~21关） */
+  { name: '星光棒棒糖', chapter: '蓝莓星光糖果屋', onField: 5, tools: [1,1,1], enemyTier: 5,
+    brief: '星光每7秒锁定1列双倍产出 · 高速敌潮',
+    mod: { gimmick: 'spotlight', spotlightMs: 7000, chargeMul: 0.84, hpMul: 2.22, atkMul: 1.76, note: '糖果星光列：亮光列产出翻倍！' },
     waves: [
       [{ type: 'shell' }, { type: 'blast' }, { type: 'crate' }, { type: 'glue' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }],
       [{ type: 'shell' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'shell' }]
     ] },
-  { name: '高压隔离', chapter: '量子品控室', onField: 5, tools: [1,1,1], enemyTier: 5,
+  { name: '棉花糖夜空', chapter: '蓝莓星光糖果屋', onField: 5, tools: [1,1,1], enemyTier: 5,
     brief: '大招停用 · 合击伤害×1.35且QTE+1.5秒',
-    mod: { gimmick: 'blackout', noUlt: true, hpMul: 2.34, atkMul: 1.82, hq: true, note: '量子隔离：大招停用，靠合击破防！' },
+    mod: { gimmick: 'blackout', noUlt: true, hpMul: 2.34, atkMul: 1.82, hq: true, note: '星光夜幕：大招停用，靠合击破防！' },
     waves: [
       [{ type: 'crate' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }],
       [{ type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }, { type: 'crate' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }]
     ] },
-  { name: '量子主机', chapter: '量子品控室', onField: 5, tools: [1,1,1], enemyTier: 5,
-    brief: '品控首领：量子质检主机矩阵高频压制',
-    mod: { hpMul: 2.48, atkMul: 1.88, chargeMul: 0.82, hq: true, note: '量子主机高频攻势，善用集火与合击！' },
+  { name: '糖果罐之王', chapter: '蓝莓星光糖果屋', onField: 5, tools: [1,1,1], enemyTier: 5,
+    brief: '糖果首领：星光质检军团高频压制',
+    mod: { hpMul: 2.48, atkMul: 1.88, chargeMul: 0.82, hq: true, note: '糖果屋高频攻势，善用集火与合击！' },
     waves: [
       [{ type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'crate' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }]
     ] },
-  /* 第8章 · 黄金金库（22~24关） */
-  { name: '金库外闸', chapter: '黄金金库', onField: 5, tools: [1,1,1], enemyTier: 5,
-    brief: '黄金传送带每5.8秒右移1格 · 精锐拦截',
-    mod: { gimmick: 'conveyor', conveyorMs: 5800, hpMul: 2.62, atkMul: 1.94, note: '金库传送带急加速，稳住阵线！' },
+  /* 第8章 · 蜂蜜芝士城堡（22~24关） */
+  { name: '蜂蜜城门', chapter: '蜂蜜芝士城堡', onField: 5, tools: [1,1,1], enemyTier: 5,
+    brief: '蜂蜜传送带每5.8秒右移1格 · 精锐拦截',
+    mod: { gimmick: 'conveyor', conveyorMs: 5800, hpMul: 2.62, atkMul: 1.94, note: '蜂蜜传送带急加速，稳住阵线！' },
     waves: [
       [{ type: 'crate' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }, { type: 'crate' }],
       [{ type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }]
     ] },
-  { name: '皇家卫队', chapter: '黄金金库', onField: 5, tools: [1,1,1], enemyTier: 5,
+  { name: '芝士皇家卫队', chapter: '蜂蜜芝士城堡', onField: 5, tools: [1,1,1], enemyTier: 5,
     brief: '黄金饼干充能狂飙 · 敌方高速双引信压境',
     mod: { gimmick: 'gold_cookie', chargeMul: 0.80, hpMul: 2.78, atkMul: 2.02, hq: true, note: '黄金饼干狂涨技力，速杀双引信！' },
     waves: [
@@ -320,9 +320,9 @@ var EXTRA_LEVELS = [
       [{ type: 'boss' }, { type: 'boss' }, { type: 'shell' }, { type: 'blast' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }]
     ] },
-  { name: '金库总验收', chapter: '黄金金库', onField: 5, tools: [1,1,1], enemyTier: 5,
-    brief: '最终决战：三质检机皇室卫队镇守金库',
-    mod: { hpMul: 2.95, atkMul: 2.12, hq: true, note: '黄金金库终极之战，全厂总动员！' },
+  { name: '芝士城堡总验收', chapter: '蜂蜜芝士城堡', onField: 5, tools: [1,1,1], enemyTier: 5,
+    brief: '最终决战：三质检机皇家卫队镇守城堡',
+    mod: { hpMul: 2.95, atkMul: 2.12, hq: true, note: '蜂蜜芝士城堡终极之战，全厂总动员！' },
     waves: [
       [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }],
@@ -333,16 +333,16 @@ var EXTRA_LEVELS = [
 var LEVELS_TABLE = ((RPGR.levels && RPGR.levels.length) ? RPGR.levels.slice() : [CHAPTER]).concat(EXTRA_LEVELS);
 /* 强化第 1–6 关的「一关一特色」机制，让每关在棋盘/战场上都有一眼可见的差异 */
 var LV16_OVERRIDES = [
-  { chapter: '烘焙车间', name: '工厂开张', brief: '新手热身 · 列直连与连消合击' },
-  { chapter: '烘焙车间', name: '急速传送带', brief: '底行每7秒右移1格 · 双方攻速加快',
+  { chapter: '饼干烘焙坊', name: '工厂开张', brief: '新手热身 · 列直连与连消合击' },
+  { chapter: '饼干烘焙坊', name: '急速传送带', brief: '底行每7秒右移1格 · 双方攻速加快',
     mod: { gimmick: 'conveyor', conveyorMs: 7000, chargeMul: 0.84, hpMul: 0.95, atkMul: 1, note: '急速传送带：底行零食每 7 秒右移 1 格！' } },
-  { chapter: '烘焙车间', name: '金饼干特供', brief: '消除饼干额外+18技力与1.5倍护盾',
+  { chapter: '饼干烘焙坊', name: '金饼干特供', brief: '消除饼干额外+18技力与1.5倍护盾',
     mod: { gimmick: 'gold_cookie', hpMul: 1.0, atkMul: 1.0, note: '金饼干特供：红饼干泛金光，消除狂涨技力与护盾！' } },
-  { chapter: '物流仓库', name: '鼠海狂潮', brief: '敌血0.65× · 击杀溅射邻敌并爆+2金币',
+  { chapter: '坚果打包屋', name: '鼠海狂潮', brief: '敌血0.65× · 击杀溅射邻敌并爆+2金币',
     mod: { gimmick: 'swarm', hpMul: 0.65, atkMul: 0.90, note: '鼠海狂潮：敌群脆皮，击杀引发溅射并爆金币！' } },
-  { chapter: '物流仓库', name: '质检聚光灯', brief: '每8秒锁定1列聚光 · 该列消除产出×2',
-    mod: { gimmick: 'spotlight', spotlightMs: 8000, hpMul: 1.22, atkMul: 1.12, note: '质检聚光灯：追着亮光列消除，产出翻倍！' } },
-  { chapter: '物流仓库', name: '断电夜班', brief: '大招停用 · 合击伤害×1.35且QTE+1.5秒',
+  { chapter: '坚果打包屋', name: '礼盒聚光灯', brief: '每8秒锁定1列聚光 · 该列消除产出×2',
+    mod: { gimmick: 'spotlight', spotlightMs: 8000, hpMul: 1.22, atkMul: 1.12, note: '礼盒聚光灯：追着亮光列消除，产出翻倍！' } },
+  { chapter: '坚果打包屋', name: '断电夜班', brief: '大招停用 · 合击伤害×1.35且QTE+1.5秒',
     mod: { gimmick: 'blackout', noUlt: true, hpMul: 1.0, atkMul: 1.22, note: '断电夜班：大招停用，备用电大幅强化合击！' } }
 ];
 for (var lvi = 0; lvi < LV16_OVERRIDES.length && lvi < LEVELS_TABLE.length; lvi++){
@@ -4288,118 +4288,381 @@ function drawFormationGrid(){
   ctx.restore();
 }
 
-/* 八章主题舞台地板色温与墙面校准（与 B1~B8 车间视觉完全统一） */
+/* 八章主题可爱零食工厂战斗舞台（与大地图 B1~B8 1:1 视觉对齐，纯程序像素画缓存，0 KB 新增图片）：
+   0 B1 饼干烘焙坊 · 1 B2 坚果打包屋 · 2 B3 冰淇淋冷柜 · 3 B4 草莓奶油工坊
+   4 B5 焦糖布丁厨房 · 5 B6 抹茶甜品茶室 · 6 B7 蓝莓星光糖果屋 · 7 B8 蜂蜜芝士城堡 */
 var STAGE_FLOOR_PAL = [
-  { top: '#31211d', bot: '#1e1414', grid: 'rgba(255,212,150,.075)', wallDim: 0.02, wallTint: 'rgba(255,170,80,.05)',  atmos: 'bakery' },
-  { top: '#242333', bot: '#161522', grid: 'rgba(218,205,245,.07)',  wallDim: 0.04, wallTint: '',                      atmos: 'warehouse' },
-  { top: '#1a2f45', bot: '#111f30', grid: 'rgba(160,224,255,.10)',  wallDim: 0.24, wallTint: 'rgba(80,175,255,.08)',  atmos: 'cold' },
-  { top: '#2d182f', bot: '#1a0e21', grid: 'rgba(255,150,190,.09)',  wallDim: 0.02, wallTint: 'rgba(190,62,120,.10)',  atmos: 'hq' },
-  { top: '#3b1c14', bot: '#210e0a', grid: 'rgba(255,158,74,.11)',   wallDim: 0.14, wallTint: 'rgba(255,88,28,.16)',   atmos: 'furnace' },
-  { top: '#173025', bot: '#0d1c15', grid: 'rgba(116,238,166,.10)',  wallDim: 0.16, wallTint: 'rgba(46,196,118,.15)',  atmos: 'greenhouse' },
-  { top: '#14203b', bot: '#0a1124', grid: 'rgba(112,226,255,.12)',  wallDim: 0.22, wallTint: 'rgba(68,128,255,.16)',  atmos: 'quantum' },
-  { top: '#302514', bot: '#1b140a', grid: 'rgba(255,218,108,.12)',  wallDim: 0.12, wallTint: 'rgba(255,196,56,.14)',  atmos: 'vault' }
+  { wall: '#42281d', wall2: '#543324', trim: '#df9246', top: '#4a2f22', bot: '#281913', grid: 'rgba(255,218,150,.11)', atmos: 'bakery' },
+  { wall: '#322844', wall2: '#3f3354', trim: '#a38bd4', top: '#3c3152', bot: '#201a2e', grid: 'rgba(230,214,255,.10)', atmos: 'pack' },
+  { wall: '#1c354c', wall2: '#254561', trim: '#70c5f0', top: '#244561', bot: '#132738', grid: 'rgba(184,236,255,.12)', atmos: 'icecream' },
+  { wall: '#421e36', wall2: '#542746', trim: '#f082ac', top: '#4a243e', bot: '#261221', grid: 'rgba(255,194,217,.12)', atmos: 'berry' },
+  { wall: '#452414', wall2: '#59301a', trim: '#eb9642', top: '#4d2a16', bot: '#29150b', grid: 'rgba(255,210,122,.12)', atmos: 'pudding' },
+  { wall: '#1b3b2a', wall2: '#244d37', trim: '#6fd193', top: '#234a35', bot: '#12291d', grid: 'rgba(176,255,204,.11)', atmos: 'matcha' },
+  { wall: '#1c244a', wall2: '#263161', trim: '#7aa8ff', top: '#242e5c', bot: '#121833', grid: 'rgba(180,218,255,.12)', atmos: 'candy' },
+  { wall: '#3d2c12', wall2: '#523b18', trim: '#f2c144', top: '#473416', bot: '#261b0b', grid: 'rgba(255,230,130,.13)', atmos: 'cheese' }
 ];
+var STAGE_BG_CACHE = {};
+
+function makeOffscreenCanvas(w, h){
+  var c = (typeof wx !== 'undefined' && wx && typeof wx.createCanvas === 'function')
+    ? wx.createCanvas() : document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w));
+  c.height = Math.max(1, Math.round(h));
+  return c;
+}
+
+function getChapterStageCanvas(chIdx, boxW, boxH){
+  var w = Math.max(64, Math.round(boxW));
+  var h = Math.max(64, Math.round(boxH));
+  var key = chIdx + '_' + w + '_' + h;
+  if (STAGE_BG_CACHE[key]) return STAGE_BG_CACHE[key];
+  var c = makeOffscreenCanvas(w, h);
+  var g = c.getContext('2d');
+  var pal = STAGE_FLOOR_PAL[chIdx] || STAGE_FLOOR_PAL[0];
+  var wallH = Math.round(h * 0.48);
+  var topPad = 24; /* 留给顶部章节标题条 */
+
+  function sn(v){ return Math.floor(v / 2) * 2; }
+  function pr(x, y, rw, rh, col){ g.fillStyle = col; g.fillRect(sn(x), sn(y), Math.max(2, sn(rw)), Math.max(2, sn(rh))); }
+  function pb(x, y, rw, rh, fill, border, hi){
+    pr(x, y, rw, rh, border || '#181020');
+    pr(x + 2, y + 2, rw - 4, rh - 4, fill);
+    if (hi) pr(x + 2, y + 2, rw - 4, 2, hi);
+  }
+
+  /* 1. 墙面底色渐变 */
+  var wg = g.createLinearGradient(0, 0, 0, wallH);
+  wg.addColorStop(0, pal.wall);
+  wg.addColorStop(1, pal.wall2);
+  g.fillStyle = wg;
+  g.fillRect(0, 0, w, wallH);
+
+  /* 2. 各章专属可爱零食工厂布景（与地图楼层 1:1 对齐） */
+  if (chIdx === 0){
+    /* B1 饼干烘焙坊：暖砖墙 + 彩色三角彩旗 + 中央仓鼠耳曲奇烤炉 + 两侧曲奇饼干叠叠乐 */
+    for (var by = topPad; by < wallH - 6; by += 12){
+      var bo = (((by - topPad) / 12) % 2 === 0) ? 0 : 12;
+      for (var bx = 4 + bo; bx < w - 16; bx += 24){
+        pr(bx, by, 22, 10, '#2c1711');
+        pr(bx + 2, by + 2, 18, 6, ((bx + by) % 36 === 0) ? '#6e3d2b' : '#593122');
+      }
+    }
+    var fCols = ['#ff8fa3', '#ffd166', '#8ef5b4', '#8cd4ff'];
+    pr(4, topPad + 2, w - 8, 2, '#1a1020');
+    for (var fi = 0; fi < Math.floor((w - 16) / 18); fi++){
+      var flx = 10 + fi * 18, fc = fCols[fi % 4];
+      pr(flx, topPad + 4, 10, 4, fc); pr(flx + 2, topPad + 8, 6, 4, fc); pr(flx + 4, topPad + 12, 2, 2, fc);
+    }
+    /* 中央仓鼠耳曲奇烤炉 */
+    var ovW = 62, ovH = Math.min(46, wallH - topPad - 18);
+    var ovX = sn(w / 2 - ovW / 2), ovY = wallH - ovH - 4;
+    pb(ovX + 6, ovY - 10, 14, 12, '#c77c44', '#1a101c', '#f0b67a');
+    pr(ovX + 10, ovY - 6, 6, 6, '#ff9ebb');
+    pb(ovX + ovW - 20, ovY - 10, 14, 12, '#c77c44', '#1a101c', '#f0b67a');
+    pr(ovX + ovW - 16, ovY - 6, 6, 6, '#ff9ebb');
+    pb(ovX, ovY, ovW, ovH, '#7a452d', '#1a101c', '#f0b478');
+    pr(ovX + 14, ovY + 12, 34, ovH - 18, '#1a0c0a');
+    pr(ovX + 18, ovY + 18, 26, ovH - 24, '#f2782e');
+    pr(ovX + 22, ovY + 22, 18, Math.max(6, ovH - 28), '#ffe878');
+    /* 左右曲奇饼干堆 */
+    var ckX = [22, w - 58];
+    for (var c0 = 0; c0 < 2; c0++){
+      var cx0 = ckX[c0], cy0 = wallH - 22;
+      pb(cx0, cy0, 34, 16, '#d9984c', '#1a101c', '#ffd58a');
+      pr(cx0 + 6, cy0 + 6, 4, 4, '#4a2614'); pr(cx0 + 20, cy0 + 8, 4, 4, '#4a2614');
+      pb(cx0 + 6, cy0 - 12, 22, 12, '#e6a85c', '#1a101c', '#ffe4a8');
+      pr(cx0 + 14, cy0 - 8, 4, 4, '#4a2614');
+    }
+  } else if (chIdx === 1){
+    /* B2 坚果打包屋：柔紫木板墙 + 顶部小串灯线 + 木质零食架（蝴蝶结大礼盒 + 花生麻袋） */
+    for (var wx = 12; wx < w - 6; wx += 22){
+      pr(wx, topPad, 2, wallH - topPad, 'rgba(18,12,32,0.34)');
+      pr(wx + 2, topPad, 2, wallH - topPad, 'rgba(180,160,230,0.09)');
+    }
+    pr(6, topPad + 4, w - 12, 2, '#1d152e');
+    for (var si = 0; si < 3; si++){
+      var rw = Math.min(76, Math.floor((w - 36) / 3));
+      var rx = sn(12 + si * ((w - 24 - rw) / 2));
+      var rh = Math.min(54, wallH - topPad - 14), ry = wallH - rh - 4;
+      pr(rx, ry, 4, rh, '#241710'); pr(rx + rw - 4, ry, 4, rh, '#241710');
+      pr(rx + 2, ry, 2, rh, '#a87042'); pr(rx + rw - 4, ry, 2, rh, '#a87042');
+      pr(rx, ry + Math.round(rh * 0.5), rw, 4, '#241710');
+      pr(rx + 2, ry + Math.round(rh * 0.5), rw - 4, 2, '#d49a62');
+      /* 蝴蝶结礼盒 */
+      var gCol = si === 1 ? '#ff8fb1' : '#7ac7f0';
+      pb(rx + 6, ry + 6, 24, 20, gCol, '#1a1226', null);
+      pr(rx + 16, ry + 6, 4, 20, '#ffe169'); pr(rx + 6, ry + 14, 24, 4, '#ffe169');
+      pr(rx + 12, ry + 2, 4, 4, '#ffe169'); pr(rx + 20, ry + 2, 4, 4, '#ffe169');
+      /* 花生麻袋 */
+      pb(rx + rw - 28, ry + 8, 22, 18, '#e6ba7a', '#1a1226', '#fff0c7');
+      pr(rx + rw - 22, ry + 4, 10, 4, '#c78c44');
+      pr(rx + rw - 22, ry + 14, 8, 6, '#b86e2e');
+      /* 下层爪印零食箱 */
+      pb(rx + 8, ry + Math.round(rh * 0.5) + 6, 26, 18, '#d49650', '#1a1226', '#f7ca88');
+      pr(rx + 18, ry + Math.round(rh * 0.5) + 12, 6, 4, '#ff9ebb');
+      pb(rx + rw - 28, ry + Math.round(rh * 0.5) + 8, 20, 16, '#6ec497', '#1a1226', '#a8f0c8');
+    }
+  } else if (chIdx === 2){
+    /* B3 冰淇淋冷柜：薄荷冰蓝条纹墙 + 顶部奶油雪檐 + 双球冰淇淋甜筒 + 中央彩虹雪糕柜 */
+    for (var px3 = 8; px3 < w - 8; px3 += 20){
+      g.fillStyle = 'rgba(130,215,255,0.11)';
+      g.fillRect(px3, topPad, 10, wallH - topPad);
+    }
+    pr(0, topPad, w, 8, '#e8f8ff');
+    for (var sc = 4; sc < w - 10; sc += 18){
+      pr(sc, topPad + 8, 12, 6, '#d4f1ff');
+      pr(sc + 2, topPad + 14, 8, 4, '#a8e2ff');
+    }
+    var icX = [28, w - 56];
+    for (var ii = 0; ii < 2; ii++){
+      var ix = icX[ii], iy = wallH - 52;
+      pr(ix + 4, iy + 24, 18, 6, '#e0a254'); pr(ix + 6, iy + 30, 14, 6, '#cc8a3d');
+      pr(ix + 8, iy + 36, 10, 6, '#b5742c'); pr(ix + 10, iy + 42, 6, 6, '#995e1f');
+      pb(ix + 2, iy + 12, 22, 14, '#9ef0d0', '#142333', '#d9fff0');
+      pb(ix + 4, iy, 18, 14, '#ff9ebb', '#142333', '#ffd9e6');
+      pr(ix + 11, iy - 4, 4, 4, '#ff4d6d');
+    }
+    var cabX = sn(w / 2) - 42, cabY = wallH - 46;
+    pb(cabX, cabY, 84, 42, '#2c597a', '#142333', '#94ddff');
+    pr(cabX + 6, cabY + 8, 72, 22, '#bfefff');
+    var pCols = ['#ff8fa3', '#ffe07d', '#8ef5b4', '#b8a6ff', '#ffad70'];
+    for (var pi = 0; pi < 5; pi++){
+      pr(cabX + 12 + pi * 12, cabY + 12, 8, 12, pCols[pi]);
+      pr(cabX + 15 + pi * 12, cabY + 24, 2, 4, '#d49a62');
+    }
+  } else if (chIdx === 3){
+    /* B4 草莓奶油工坊：粉白竖条纹墙 + 顶部奶油裱花 + 中央双层草莓大蛋糕 + 左右粉色甜甜圈 */
+    for (var qx = 8; qx < w - 8; qx += 20){
+      g.fillStyle = 'rgba(255,175,205,0.12)';
+      g.fillRect(qx, topPad, 10, wallH - topPad);
+    }
+    pr(0, topPad, w, 6, '#fff0f5');
+    for (var cr = 4; cr < w - 10; cr += 16) pr(cr, topPad + 6, 10, 6, '#ffc2d9');
+    var ckX4 = sn(w / 2);
+    pb(ckX4 - 36, wallH - 30, 72, 26, '#ffe8f0', '#241020', '#ffffff');
+    pr(ckX4 - 34, wallH - 18, 68, 6, '#ff7aa2');
+    pb(ckX4 - 24, wallH - 48, 48, 20, '#fff2f7', '#241020', '#ffffff');
+    pr(ckX4 - 22, wallH - 40, 44, 4, '#ff9ebb');
+    for (var sb = -1; sb <= 1; sb++){
+      pr(ckX4 + sb * 12 - 4, wallH - 58, 8, 10, '#ff476f');
+      pr(ckX4 + sb * 12 - 2, wallH - 60, 4, 2, '#6fd193');
+    }
+    var dnX = [42, w - 42];
+    for (var di = 0; di < 2; di++){
+      var dx = dnX[di], dy = wallH - 36;
+      pb(dx - 16, dy - 16, 32, 32, '#e6a863', '#241020', null);
+      pr(dx - 14, dy - 14, 28, 18, '#ff8fb8');
+      pr(dx - 5, dy - 5, 10, 10, pal.wall2);
+      pr(dx - 10, dy - 10, 4, 2, '#ffe07d'); pr(dx + 4, dy - 8, 4, 2, '#9ef0d0');
+    }
+  } else if (chIdx === 4){
+    /* B5 焦糖布丁厨房：华夫饼格纹墙 + 顶部滴落焦糖淋酱 + 中央Q弹巨型焦糖布丁 + 左右蜂蜜华夫饼堆 */
+    for (var wx5 = 12; wx5 < w - 10; wx5 += 24) pr(wx5, topPad, 2, wallH - topPad, 'rgba(26,12,6,0.34)');
+    for (var wy5 = topPad + 16; wy5 < wallH - 4; wy5 += 18) pr(4, wy5, w - 8, 2, 'rgba(26,12,6,0.30)');
+    pr(0, topPad, w, 8, '#c76822'); pr(0, topPad, w, 2, '#ffc470');
+    for (var dr = 8; dr < w - 12; dr += 22){
+      var drH = 6 + ((dr * 3) % 8);
+      pr(dr, topPad + 8, 8, drH, '#b55919');
+      pr(dr + 2, topPad + 8, 2, Math.max(2, drH - 2), '#ffbe66');
+    }
+    var pdX = sn(w / 2), pdY = wallH - 6;
+    pr(pdX - 38, pdY - 4, 76, 6, '#fff4e0');
+    pb(pdX - 28, pdY - 36, 56, 32, '#ffd666', '#211008', '#fff0a8');
+    pr(pdX - 26, pdY - 38, 52, 10, '#8c3d12');
+    pr(pdX - 20, pdY - 28, 8, 6, '#8c3d12'); pr(pdX + 10, pdY - 28, 8, 8, '#8c3d12');
+    pr(pdX - 4, pdY - 44, 8, 6, '#ff4d6d');
+    var wfX = [22, w - 58];
+    for (var wi = 0; wi < 2; wi++){
+      var fx = wfX[wi], fy = wallH - 28;
+      pb(fx, fy, 36, 24, '#d98c38', '#211008', '#ffd280');
+      pr(fx + 6, fy + 6, 8, 4, '#995818'); pr(fx + 20, fy + 6, 8, 4, '#995818');
+      pr(fx + 6, fy + 14, 8, 4, '#995818'); pr(fx + 20, fy + 14, 8, 4, '#995818');
+    }
+  } else if (chIdx === 5){
+    /* B6 抹茶甜品茶室：日式木格窗 + 垂坠嫩叶小白花 + 中央抹茶瑞士卷 + 左右三色马卡龙塔 */
+    for (var gx = 24; gx < w - 16; gx += 44){
+      pr(gx, topPad, 4, wallH - topPad, '#102419');
+      pr(gx + 2, topPad, 2, wallH - topPad, '#4e8a64');
+    }
+    pr(6, topPad + 28, w - 12, 4, '#3e7352');
+    for (var vf = 12; vf < w - 16; vf += 26){
+      pr(vf, topPad + 2, 10, 6, '#56c284');
+      pr(vf + 4, topPad + 8, 6, 6, '#8ef5b4');
+      pr(vf + 6, topPad + 4, 4, 4, '#fff7d6');
+    }
+    var mrX = sn(w / 2), mrY = wallH - 32;
+    pb(mrX - 32, mrY, 64, 28, '#48a868', '#102419', '#8ef5b4');
+    pb(mrX - 12, mrY + 4, 24, 20, '#fff7e6', '#102419', null);
+    pr(mrX - 4, mrY + 10, 8, 6, '#48a868');
+    var mcX = [24, w - 58], mcCols = ['#ff9ebb', '#ffe07d', '#7ee8a8'];
+    for (var mi = 0; mi < 2; mi++){
+      for (var mk = 0; mk < 3; mk++){
+        var mw = 32 - mk * 4, mx0 = mcX[mi] + mk * 2, my0 = wallH - 16 - mk * 12;
+        pb(mx0, my0, mw, 10, mcCols[mk], '#102419', null);
+        pr(mx0 + 2, my0 + 4, mw - 4, 2, '#fff8eb');
+      }
+    }
+  } else if (chIdx === 6){
+    /* B7 蓝莓星光糖果屋：星空墙 + 棉花糖云 + 左右巨型彩色棒棒糖 + 中央玻璃星星糖果罐 */
+    for (var st = 0; st < 14; st++){
+      pr(14 + ((st * 37) % Math.max(20, w - 28)), topPad + 6 + ((st * 19) % Math.max(16, wallH - topPad - 18)),
+        2, 2, st % 2 === 0 ? '#ffe88a' : '#a8d8ff');
+    }
+    for (var cl = 0; cl < 3; cl++){
+      var clx = sn(w * (0.20 + cl * 0.30)) - 22;
+      pr(clx + 6, topPad + 2, 32, 10, '#eef6ff');
+      pr(clx, topPad + 6, 44, 8, '#d6eaff');
+    }
+    var lpX = [42, w - 42];
+    for (var li7 = 0; li7 < 2; li7++){
+      var lpx = lpX[li7], lpy = wallH - 36;
+      pr(lpx - 2, lpy + 12, 4, 22, '#fff4e6');
+      pb(lpx - 16, lpy - 16, 32, 32, li7 === 0 ? '#ff8fb8' : '#7ae8ff', '#141833', null);
+      pr(lpx - 12, lpy - 12, 24, 4, '#fff7d6');
+      pr(lpx - 8, lpy - 4, 16, 4, '#ffe07d');
+      pr(lpx - 4, lpy + 4, 8, 4, '#fff7d6');
+    }
+    var jarX = sn(w / 2) - 26, jarY = wallH - 46;
+    pr(jarX + 8, jarY - 6, 36, 8, '#ffd166');
+    pb(jarX, jarY, 52, 42, '#283d73', '#a8d8ff', '#ffffff');
+    var cCols = ['#ff8fa3', '#ffe07d', '#8ef5b4', '#9ce0ff', '#d4a6ff'];
+    for (var cd = 0; cd < 8; cd++){
+      pr(jarX + 8 + (cd % 4) * 10, jarY + 16 + Math.floor(cd / 4) * 10, 6, 6, cCols[cd % 5]);
+    }
+  } else {
+    /* B8 蜂蜜芝士城堡：暖金蜂巢墙 + 顶部滴落蜂蜜 + 中央仓鼠皇冠芝士拱门 + 左右大孔芝士山 */
+    for (var hx = 14; hx < w - 16; hx += 28){
+      for (var hy = topPad + 12; hy < wallH - 16; hy += 18){
+        pb(hx + (((hy / 18) % 2) * 12), hy, 14, 12, '#4a3515', '#7d5b22', null);
+      }
+    }
+    pr(0, topPad, w, 8, '#f2b830');
+    for (var hd = 10; hd < w - 12; hd += 20){
+      var hdH = 6 + ((hd * 5) % 8);
+      pr(hd, topPad + 8, 8, hdH, '#e8a825');
+      pr(hd + 2, topPad + 8, 2, Math.max(2, hdH - 2), '#fff099');
+    }
+    var vCx = sn(w / 2), vH = Math.min(48, wallH - topPad - 18), vY = wallH - vH - 4;
+    pr(vCx - 12, vY - 10, 24, 10, '#ffd84d');
+    pr(vCx - 12, vY - 14, 4, 4, '#fff4a8'); pr(vCx - 2, vY - 16, 4, 6, '#fff4a8'); pr(vCx + 8, vY - 14, 4, 4, '#fff4a8');
+    pb(vCx - 30, vY, 60, vH, '#f2c144', '#1f1508', '#fff2a6');
+    pr(vCx - 14, vY + 12, 28, vH - 14, '#24180a');
+    pr(vCx - 24, vY + 8, 6, 6, '#c78c1c'); pr(vCx + 18, vY + 18, 6, 6, '#c78c1c');
+    var chX = [18, w - 58];
+    for (var si8 = 0; si8 < 2; si8++){
+      var sx = chX[si8], sy = wallH - 18;
+      pb(sx, sy, 40, 14, '#f2c144', '#1c1308', '#fff2a6');
+      pr(sx + 8, sy + 4, 6, 4, '#c4891a'); pr(sx + 24, sy + 6, 6, 4, '#c4891a');
+      pb(sx + 6, sy - 12, 28, 12, '#ffd866', '#1c1308', '#fff7c2');
+      pr(sx + 16, sy - 8, 6, 4, '#cc9220');
+    }
+  }
+
+  /* 3. 墙脚厚像素甜品踢脚线 + 战斗地板渐变 */
+  pr(0, wallH - 4, w, 4, '#140c1c');
+  pr(0, wallH, w, 4, pal.trim);
+  pr(0, wallH, w, 2, 'rgba(255,248,230,0.45)');
+  var flg = g.createLinearGradient(0, wallH + 4, 0, h);
+  flg.addColorStop(0, pal.top);
+  flg.addColorStop(1, pal.bot);
+  g.fillStyle = flg;
+  g.fillRect(0, wallH + 4, w, h - wallH - 4);
+
+  STAGE_BG_CACHE[key] = c;
+  return c;
+}
 
 function drawFloorBg(now, bx, by, bw, bh){
   var f = floorRect();
-  var img = stageBgImg();
-  if (img){
-    var chIdx = currentChapterIdx();
-    var pal = STAGE_FLOOR_PAL[chIdx] || STAGE_FLOOR_PAL[0];
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    var boxW = bw - 2, boxH = bh - 2;
-    var iw = img.width || 330, ih = img.height || 168;
-    var dh = Math.round(boxW * ih / Math.max(1, iw));
-    ctx.drawImage(img, bx + 1, by + 1, boxW, dh);
-    if (pal.wallDim > 0){
-      ctx.fillStyle = 'rgba(12,14,26,' + pal.wallDim + ')';
-      ctx.fillRect(bx + 1, by + 1, boxW, Math.min(boxH, dh));
+  var chIdx = currentChapterIdx();
+  var pal = STAGE_FLOOR_PAL[chIdx] || STAGE_FLOOR_PAL[0];
+  var boxW = Math.max(64, Math.round(bw - 2));
+  var boxH = Math.max(64, Math.round(bh - 2));
+  var stageC = getChapterStageCanvas(chIdx, boxW, boxH);
+  var wallH = Math.round(boxH * 0.48);
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(stageC, bx + 1, by + 1, boxW, boxH);
+
+  /* 章节专属可爱动态点缀 */
+  if (pal.atmos === 'bakery' || pal.atmos === 'pudding'){
+    ctx.fillStyle = pal.atmos === 'pudding' ? 'rgba(255,214,102,0.58)' : 'rgba(255,224,135,0.50)';
+    for (var bf = 0; bf < 9; bf++){
+      var bfx = bx + 16 + ((bf * 57 + Math.floor(Math.sin(now * 0.002 + bf) * 10)) % Math.max(20, boxW - 32));
+      var bfy = by + boxH - 14 - ((bf * 37 + Math.floor(now * 0.020)) % Math.max(20, boxH - 36));
+      ctx.fillRect(Math.floor(bfx / 2) * 2, Math.floor(bfy / 2) * 2, 2, 2);
     }
-    if (pal.wallTint){
-      ctx.fillStyle = pal.wallTint;
-      ctx.fillRect(bx + 1, by + 1, boxW, Math.min(boxH, dh));
+  } else if (pal.atmos === 'pack'){
+    /* 顶部彩色小串灯柔和眨眼 */
+    var bCols = ['#ffe07d', '#ff9ebb', '#9ef0c0', '#9cd8ff'];
+    for (var bi = 0; bi < Math.floor((boxW - 20) / 22); bi++){
+      var blink = ((Math.floor(now / 360) + bi) % 3) !== 0;
+      ctx.fillStyle = blink ? bCols[bi % 4] : '#403857';
+      ctx.fillRect(bx + 14 + bi * 22, by + 30, 6, 6);
     }
-    /* 墙与地板平滑衔接：用本章地板主色做渐变 */
-    var fadeH = Math.min(Math.round(dh * 0.42), Math.round(boxH * 0.38));
-    var seamY = by + 1 + dh;
-    var fg = ctx.createLinearGradient(0, seamY - fadeH, 0, seamY);
-    fg.addColorStop(0, 'rgba(20,16,30,0)');
-    fg.addColorStop(1, pal.top);
-    ctx.fillStyle = fg;
-    ctx.fillRect(bx + 1, seamY - fadeH, boxW, fadeH);
-    if (boxH > dh){
-      var flg = ctx.createLinearGradient(0, seamY, 0, by + 1 + boxH);
-      flg.addColorStop(0, pal.top);
-      flg.addColorStop(1, pal.bot);
-      ctx.fillStyle = flg;
-      ctx.fillRect(bx + 1, seamY, boxW, boxH - dh);
+  } else if (pal.atmos === 'icecream'){
+    ctx.fillStyle = 'rgba(235,250,255,0.68)';
+    for (var sf = 0; sf < 12; sf++){
+      var sfx = bx + 10 + ((sf * 43 + Math.floor(now * 0.014)) % Math.max(20, boxW - 20));
+      var sfy = by + 26 + ((sf * 31 + Math.floor(now * 0.022)) % Math.max(20, boxH - 34));
+      ctx.fillRect(Math.floor(sfx / 2) * 2, Math.floor(sfy / 2) * 2, 2, 2);
     }
-    /* 章节专属动态氛围点缀 */
-    if (pal.atmos === 'cold'){
-      ctx.fillStyle = 'rgba(215,245,255,0.55)';
-      for (var sf = 0; sf < 12; sf++){
-        var sfx = bx + 10 + ((sf * 43 + Math.floor(now * 0.015)) % Math.max(20, boxW - 20));
-        var sfy = by + 12 + ((sf * 31 + Math.floor(now * 0.025)) % Math.max(20, boxH - 24));
-        ctx.fillRect(Math.floor(sfx / 2) * 2, Math.floor(sfy / 2) * 2, 2, 2);
-      }
-    } else if (pal.atmos === 'bakery' || pal.atmos === 'furnace'){
-      ctx.fillStyle = pal.atmos === 'furnace' ? 'rgba(255,146,64,0.62)' : 'rgba(255,218,125,0.42)';
-      var cntF = pal.atmos === 'furnace' ? 12 : 7;
-      for (var bf = 0; bf < cntF; bf++){
-        var bfx = bx + 16 + ((bf * 57 + Math.floor(Math.sin(now * 0.002 + bf) * 10)) % Math.max(20, boxW - 32));
-        var bfy = by + boxH - 12 - ((bf * 37 + Math.floor(now * (pal.atmos === 'furnace' ? 0.030 : 0.018))) % Math.max(20, boxH - 28));
-        ctx.fillRect(Math.floor(bfx / 2) * 2, Math.floor(bfy / 2) * 2, 2, 2);
-      }
-    } else if (pal.atmos === 'greenhouse'){
-      ctx.fillStyle = 'rgba(138,255,176,0.52)';
-      for (var gf = 0; gf < 10; gf++){
-        var gfx = bx + 14 + ((gf * 49 + Math.floor(Math.sin(now * 0.0018 + gf) * 14)) % Math.max(20, boxW - 28));
-        var gfy = by + 16 + ((gf * 29 + Math.floor(now * 0.014)) % Math.max(20, boxH - 30));
-        ctx.fillRect(Math.floor(gfx / 2) * 2, Math.floor(gfy / 2) * 2, 2, 2);
-      }
-    } else if (pal.atmos === 'quantum'){
-      var qScan = bx + 8 + (Math.floor(now * 0.09) % Math.max(20, boxW - 16));
-      ctx.fillStyle = 'rgba(102,232,255,0.22)';
-      ctx.fillRect(qScan, by + 1, 3, Math.min(boxH, dh));
-    } else if (pal.atmos === 'vault'){
-      ctx.fillStyle = 'rgba(255,230,130,0.62)';
-      for (var vf = 0; vf < 9; vf++){
-        if (((Math.floor(now / 260) + vf) % 3) === 0) continue;
-        var vfx = bx + 16 + ((vf * 61) % Math.max(20, boxW - 32));
-        var vfy = by + 14 + ((vf * 37) % Math.max(20, boxH - 28));
-        ctx.fillRect(Math.floor(vfx / 2) * 2, Math.floor(vfy / 2) * 2, 2, 2);
-      }
-    } else if (pal.atmos === 'hq'){
-      var hqP = 0.04 + 0.05 * (0.5 + 0.5 * Math.sin(now * 0.005));
-      ctx.fillStyle = 'rgba(255,72,118,' + hqP.toFixed(3) + ')';
-      ctx.fillRect(bx + 1, by + 1, boxW, Math.min(boxH, dh));
+  } else if (pal.atmos === 'berry'){
+    for (var ht = 0; ht < 8; ht++){
+      var htx = bx + 18 + ((ht * 53 + Math.floor(Math.sin(now * 0.002 + ht) * 8)) % Math.max(20, boxW - 36));
+      var hty = by + boxH - 16 - ((ht * 29 + Math.floor(now * 0.016)) % Math.max(20, boxH - 40));
+      ctx.fillStyle = (ht % 2 === 0) ? 'rgba(255,168,204,0.72)' : 'rgba(255,240,248,0.65)';
+      ctx.fillRect(Math.floor(htx / 2) * 2, Math.floor(hty / 2) * 2, 2, 2);
     }
-    ctx.restore();
-    /* 地面区透视地砖格线（随章节色温着色） */
-    ctx.save();
-    ctx.strokeStyle = pal.grid;
-    ctx.lineWidth = 1;
-    var vx = (f.left + f.right) / 2, vy = f.top + 2;
-    for (var i = -5; i <= 5; i++){
-      var ex = vx + i * ((f.right - f.left) / 9);
-      ctx.beginPath(); ctx.moveTo(vx, vy); ctx.lineTo(ex, f.bottom); ctx.stroke();
+  } else if (pal.atmos === 'matcha'){
+    for (var gf = 0; gf < 10; gf++){
+      var gfx = bx + 14 + ((gf * 49 + Math.floor(Math.sin(now * 0.0018 + gf) * 14)) % Math.max(20, boxW - 28));
+      var gfy = by + 26 + ((gf * 29 + Math.floor(now * 0.014)) % Math.max(20, boxH - 36));
+      ctx.fillStyle = (gf % 2 === 0) ? 'rgba(255,214,230,0.68)' : 'rgba(150,255,190,0.62)';
+      ctx.fillRect(Math.floor(gfx / 2) * 2, Math.floor(gfy / 2) * 2, 2, 2);
     }
-    for (var k = 1; k <= 4; k++){
-      var t = k / 4, yy2 = vy + (f.bottom - vy) * t * t;
-      ctx.beginPath(); ctx.moveTo(f.left, yy2); ctx.lineTo(f.right, yy2); ctx.stroke();
+  } else if (pal.atmos === 'candy'){
+    for (var cf = 0; cf < 10; cf++){
+      if (((Math.floor(now / 260) + cf) % 3) === 0) continue;
+      var cfx = bx + 14 + ((cf * 53) % Math.max(20, boxW - 28));
+      var cfy = by + 28 + ((cf * 23) % Math.max(20, wallH - 30));
+      ctx.fillStyle = (cf % 2 === 0) ? '#ffe88a' : '#9ee4ff';
+      ctx.fillRect(Math.floor(cfx / 2) * 2, Math.floor(cfy / 2) * 2, 2, 2);
     }
-    ctx.restore();
-    /* 轻暗角：聚焦中间战场 */
-    var vg = ctx.createRadialGradient((bx + bx + bw) / 2, by + bh * 0.52, bh * 0.34,
-                                      (bx + bx + bw) / 2, by + bh * 0.52, bh * 0.96);
-    vg.addColorStop(0, 'rgba(0,0,0,0)');
-    vg.addColorStop(1, 'rgba(8,6,14,.32)');
-    ctx.fillStyle = vg;
-    ctx.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
-    return;
+  } else if (pal.atmos === 'cheese'){
+    ctx.fillStyle = 'rgba(255,236,140,0.68)';
+    for (var vf = 0; vf < 10; vf++){
+      if (((Math.floor(now / 240) + vf) % 3) === 0) continue;
+      var vfx = bx + 16 + ((vf * 61) % Math.max(20, boxW - 32));
+      var vfy = by + 28 + ((vf * 37) % Math.max(20, boxH - 36));
+      ctx.fillRect(Math.floor(vfx / 2) * 2, Math.floor(vfy / 2) * 2, 2, 2);
+    }
   }
-  drawFloorBgFallback(now);
+  ctx.restore();
+
+  /* 地面区透视地砖格线（随章节色温着色） */
+  ctx.save();
+  ctx.strokeStyle = pal.grid;
+  ctx.lineWidth = 1;
+  var vx = (f.left + f.right) / 2, vy = by + 1 + wallH + 4;
+  for (var i = -5; i <= 5; i++){
+    var ex = vx + i * ((f.right - f.left) / 9);
+    ctx.beginPath(); ctx.moveTo(vx, vy); ctx.lineTo(ex, f.bottom); ctx.stroke();
+  }
+  for (var k = 1; k <= 4; k++){
+    var t = k / 4, yy2 = vy + (f.bottom - vy) * t * t;
+    ctx.beginPath(); ctx.moveTo(f.left, yy2); ctx.lineTo(f.right, yy2); ctx.stroke();
+  }
+  ctx.restore();
+
+  /* 轻暗角：聚焦中间战场 */
+  var vg = ctx.createRadialGradient((bx + bx + bw) / 2, by + bh * 0.54, bh * 0.34,
+                                    (bx + bx + bw) / 2, by + bh * 0.54, bh * 0.98);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(8,6,14,.28)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
 }
 
 function drawFloorBgFallback(now){
@@ -6571,9 +6834,9 @@ function drawBattleEventHud(now){
     } else if (gim === 'blackout'){
       gLabel = '⚡ 断电 合击×1.35'; gCol = '#c7b6ff';
     } else if (R.mod.cold){
-      gLabel = '❄ 低温冷库'; gCol = '#8ee0ff';
+      gLabel = '🍦 冰淇淋冷柜'; gCol = '#8ee0ff';
     } else if (R.mod.hq){
-      gLabel = '🏭 总部高压'; gCol = '#ffba66';
+      gLabel = '🍰 甜品高压'; gCol = '#ffba66';
     }
     if (gLabel){
       var pw = Math.max(92, gLabel.length * 9 + 14), ph = 20;

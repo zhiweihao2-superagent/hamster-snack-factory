@@ -1639,16 +1639,16 @@ function drawComboGuideModal(){
   ctx.restore();
 }
 
-/* ---------- 7.4 纵深剖面「仓鼠零食工厂」大地图（从上到下 5 层 + 独立车间美术 + 像素楼梯下楼动画） ---------- */
+/* ---------- 7.4 纵深剖面「仓鼠零食工厂」大地图（8 大可爱零食主题楼层 + 与战斗舞台 1:1 对齐） ---------- */
 var MAP_CHAPTERS = [
-  { id: 1, floor: 'B1', name: '烘焙车间', wall: '#3c251d', wall2: '#4d2f24', trim: '#c97e3c', floorCol: '#593b2a', accent: '#ffd166' },
-  { id: 2, floor: 'B2', name: '物流仓库', wall: '#2a2638', wall2: '#353048', trim: '#8c7eb8', floorCol: '#433d57', accent: '#d2c2ff' },
-  { id: 3, floor: 'B3', name: '低温冷库', wall: '#192d42', wall2: '#203b57', trim: '#5eaee6', floorCol: '#2e4e6e', accent: '#8cd4ff' },
-  { id: 4, floor: 'B4', name: '总部流水线', wall: '#2c1834', wall2: '#3b2046', trim: '#d66898', floorCol: '#482854', accent: '#ff9ebb' },
-  { id: 5, floor: 'B5', name: '焦糖熔炉', wall: '#3a1a14', wall2: '#4d241b', trim: '#e07a34', floorCol: '#57281b', accent: '#ffaa5c' },
-  { id: 6, floor: 'B6', name: '抹茶温室', wall: '#163326', wall2: '#1f4534', trim: '#56c284', floorCol: '#254f3c', accent: '#8ef5b4' },
-  { id: 7, floor: 'B7', name: '量子品控室', wall: '#15223b', wall2: '#1d2f52', trim: '#54b8ff', floorCol: '#243a63', accent: '#7ce8ff' },
-  { id: 8, floor: 'B8', name: '黄金金库', wall: '#2e2412', wall2: '#403219', trim: '#e8b948', floorCol: '#52401e', accent: '#ffe27a' }
+  { id: 1, floor: 'B1', name: '饼干烘焙坊', wall: '#42281d', wall2: '#543324', trim: '#df9246', floorCol: '#63412d', accent: '#ffd873' },
+  { id: 2, floor: 'B2', name: '坚果打包屋', wall: '#322844', wall2: '#3f3354', trim: '#a38bd4', floorCol: '#4f4266', accent: '#ffe199' },
+  { id: 3, floor: 'B3', name: '冰淇淋冷柜', wall: '#1c354c', wall2: '#254561', trim: '#70c5f0', floorCol: '#2e5575', accent: '#b8ecff' },
+  { id: 4, floor: 'B4', name: '草莓奶油工坊', wall: '#421e36', wall2: '#542746', trim: '#f082ac', floorCol: '#5e2e4f', accent: '#ffc2d9' },
+  { id: 5, floor: 'B5', name: '焦糖布丁厨房', wall: '#452414', wall2: '#59301a', trim: '#eb9642', floorCol: '#66381e', accent: '#ffd37a' },
+  { id: 6, floor: 'B6', name: '抹茶甜品茶室', wall: '#1b3b2a', wall2: '#244d37', trim: '#6fd193', floorCol: '#2c5c42', accent: '#b8ffd0' },
+  { id: 7, floor: 'B7', name: '蓝莓星光糖果屋', wall: '#1c244a', wall2: '#263161', trim: '#7aa8ff', floorCol: '#2d3b70', accent: '#c4e0ff' },
+  { id: 8, floor: 'B8', name: '蜂蜜芝士城堡', wall: '#3d2c12', wall2: '#523b18', trim: '#f2c144', floorCol: '#61481d', accent: '#ffea8a' }
 ];
 
 function mapStartWalkPath(pts, durMs, onDone){
@@ -1803,239 +1803,341 @@ function drawWorkshopScenery(ci, x, y, w, h, unlocked, now){
   ctx.fillRect(sx0, sy0 + 6, sw0, 4);
 
   if (ci === 0){
-    /* B1 烘焙车间：2色错缝像素红砖 + 像素烟囱大烤炉 + 阶梯像素灯束 */
+    /* B1 饼干烘焙坊：暖红砖墙 + 彩色三角彩旗 + 仓鼠耳曲奇大烤炉 + 曲奇饼干堆 + 暖光吊灯 */
     for (var by = sy0 + 8; by < sy0 + sh0 - 34; by += 12){
       var off = (((by - sy0) / 12) % 2 === 0) ? 0 : 12;
       for (var bx = sx0 + 4 + off; bx < sx0 + sw0 - 18; bx += 24){
-        ctx.fillStyle = unlocked ? '#2a1611' : '#141120';
+        ctx.fillStyle = unlocked ? '#2c1711' : '#141120';
         ctx.fillRect(bx, by, 22, 10);
-        ctx.fillStyle = unlocked ? (((bx + by) % 36 === 0) ? '#633728' : '#522d20') : '#241f33';
+        ctx.fillStyle = unlocked ? (((bx + by) % 36 === 0) ? '#6e3d2b' : '#593122') : '#241f33';
         ctx.fillRect(bx + 2, by + 2, 18, 6);
-        if (unlocked && (bx + by) % 48 === 0){
-          ctx.fillStyle = '#754330';
-          ctx.fillRect(bx + 2, by + 2, 14, 2);
-        }
       }
     }
-    var ovW = 56, ovH = 44;
-    var ovX = mpSnap(sx0 + sw0 / 2 - ovW / 2), ovY = sy0 + 30;
-    mpRect(ovX + 22, sy0, 12, 32, '#140e1f');
-    mpRect(ovX + 24, sy0, 8, 30, unlocked ? '#4a3d4f' : '#262133');
-    mpRect(ovX + 24, sy0, 2, 30, unlocked ? '#7d6c85' : '#3a334d');
-    mpBox(ovX, ovY, ovW, ovH, unlocked ? '#6b3b28' : '#282236', unlocked ? '#a86442' : '#403854', unlocked ? '#cf8659' : null);
-    var fx0 = ovX + 12, fy0 = ovY + 14;
-    mpRect(fx0 + 4, fy0, 24, 24, '#140b0a');
-    mpRect(fx0, fy0 + 4, 32, 20, '#140b0a');
-    mpRect(fx0 + 2, fy0 + 2, 28, 22, '#24110c');
+    /* 顶部彩色三角彩旗 */
+    var flagCols = ['#ff8fa3', '#ffd166', '#8ef5b4', '#8cd4ff'];
+    mpRect(sx0 + 6, sy0 + 10, sw0 - 12, 2, '#1a1020');
+    for (var fi0 = 0; fi0 < Math.floor((sw0 - 20) / 18); fi0++){
+      var flx = sx0 + 12 + fi0 * 18;
+      var fcol = unlocked ? flagCols[fi0 % 4] : '#3a344d';
+      mpRect(flx, sy0 + 12, 10, 4, fcol);
+      mpRect(flx + 2, sy0 + 16, 6, 4, fcol);
+      mpRect(flx + 4, sy0 + 20, 2, 2, fcol);
+    }
+    /* 中央仓鼠耳曲奇烤炉 */
+    var ovW = 58, ovH = 44;
+    var ovX = mpSnap(sx0 + sw0 / 2 - ovW / 2), ovY = sy0 + 36;
+    /* 两只萌萌的圆仓鼠耳朵 */
+    mpBox(ovX + 6, ovY - 12, 14, 14, unlocked ? '#c77c44' : '#322b42', unlocked ? '#f0b67a' : '#4a425e', null);
+    mpRect(ovX + 10, ovY - 8, 6, 6, unlocked ? '#ff9ebb' : '#3d344d');
+    mpBox(ovX + ovW - 20, ovY - 12, 14, 14, unlocked ? '#c77c44' : '#322b42', unlocked ? '#f0b67a' : '#4a425e', null);
+    mpRect(ovX + ovW - 16, ovY - 8, 6, 6, unlocked ? '#ff9ebb' : '#3d344d');
+    mpBox(ovX, ovY, ovW, ovH, unlocked ? '#7a452d' : '#282236', unlocked ? '#c97e4a' : '#403854', unlocked ? '#f0b478' : null);
+    var fx0 = ovX + 13, fy0 = ovY + 14;
+    mpRect(fx0, fy0, 32, 24, '#1a0c0a');
     if (unlocked){
-      var fFrame = Math.floor(now / 140) % 3;
+      var fFrame = Math.floor(now / 150) % 3;
       var fh = 12 + (fFrame === 1 ? 4 : (fFrame === 2 ? 2 : 0));
-      mpRect(fx0 + 6, fy0 + 24 - fh, 20, fh, '#e86a24');
-      mpRect(fx0 + 10, fy0 + 24 - fh - 2, 12, fh, '#ff9c38');
-      mpRect(fx0 + 12, fy0 + 24 - Math.max(6, fh - 4), 8, Math.max(6, fh - 4), '#ffe878');
-      if (fFrame !== 0) mpRect(fx0 + 14 + (fFrame === 1 ? -2 : 2), fy0 + 24 - fh - 4, 4, 4, '#ffd166');
+      mpRect(fx0 + 4, fy0 + 22 - fh, 24, fh, '#f2782e');
+      mpRect(fx0 + 8, fy0 + 22 - fh - 2, 16, fh, '#ffad42');
+      mpRect(fx0 + 12, fy0 + 22 - Math.max(6, fh - 4), 8, Math.max(6, fh - 4), '#fff099');
     }
-    for (var li = 0; li < 2; li++){
-      var lx = mpSnap(sx0 + sw0 * (li === 0 ? 0.22 : 0.78));
-      mpRect(lx, sy0, 2, 16, '#140e1f');
-      mpRect(lx - 10, sy0 + 14, 22, 8, '#140e1f');
-      mpRect(lx - 8, sy0 + 16, 18, 4, unlocked ? '#d98c36' : '#3a344d');
-      mpRect(lx - 4, sy0 + 20, 10, 4, unlocked ? '#fff0a6' : '#554d6e');
-      if (unlocked){
-        for (var ly = sy0 + 24; ly < sy0 + sh0 - 32; ly += 4){
-          var progL = (ly - (sy0 + 24)) / Math.max(1, sh0 - 56);
-          var halfL = mpSnap(8 + progL * 24);
-          ctx.fillStyle = ((ly / 4) % 2 === 0) ? 'rgba(255,224,128,0.13)' : 'rgba(255,224,128,0.06)';
-          ctx.fillRect(lx - halfL, ly, halfL * 2, 4);
-        }
-      }
+    /* 左右两堆圆滚滚巧克力豆曲奇 */
+    var ckSides = [sx0 + 24, sx0 + sw0 - 54];
+    for (var ci0 = 0; ci0 < 2; ci0++){
+      var ckx = ckSides[ci0], cky = sy0 + sh0 - 50;
+      mpBox(ckx, cky + 4, 28, 14, unlocked ? '#d9984c' : '#332d42', '#1a101c', unlocked ? '#ffd58a' : null);
+      mpRect(ckx + 6, cky + 8, 4, 4, unlocked ? '#4a2614' : '#1e1929');
+      mpRect(ckx + 16, cky + 10, 4, 4, unlocked ? '#4a2614' : '#1e1929');
+      mpBox(ckx + 4, cky - 8, 20, 12, unlocked ? '#e6a85c' : '#3b344d', '#1a101c', unlocked ? '#ffe4a8' : null);
+      mpRect(ckx + 10, cky - 4, 4, 4, unlocked ? '#4a2614' : '#1e1929');
     }
   } else if (ci === 1){
-    /* B2 物流仓库：波纹像素铁墙 + 3 座像素钢铁货架 + 精细像素木箱 + 阶梯黄黑警示带 */
-    for (var wx = sx0 + 10; wx < sx0 + sw0 - 4; wx += 16){
-      ctx.fillStyle = unlocked ? 'rgba(18,14,28,0.35)' : 'rgba(10,8,18,0.3)';
-      ctx.fillRect(wx, sy0 + 6, 4, sh0 - 38);
-      ctx.fillStyle = unlocked ? 'rgba(140,126,184,0.10)' : 'rgba(80,72,110,0.08)';
-      ctx.fillRect(wx + 4, sy0 + 6, 2, sh0 - 38);
+    /* B2 坚果打包屋：柔紫奶油木板墙 + 彩色小串灯 + 蝴蝶结大礼盒 & 花生麻袋 & 爪印零食箱 */
+    for (var wx = sx0 + 12; wx < sx0 + sw0 - 4; wx += 20){
+      ctx.fillStyle = unlocked ? 'rgba(20,14,34,0.32)' : 'rgba(10,8,18,0.28)';
+      ctx.fillRect(wx, sy0 + 6, 2, sh0 - 38);
+      ctx.fillStyle = unlocked ? 'rgba(180,160,230,0.09)' : 'rgba(80,72,110,0.07)';
+      ctx.fillRect(wx + 2, sy0 + 6, 2, sh0 - 38);
     }
+    /* 顶部小串灯 */
+    mpRect(sx0 + 8, sy0 + 12, sw0 - 16, 2, '#1d152e');
+    var bulbCols = ['#ffe07d', '#ff9ebb', '#9ef0c0', '#9cd8ff'];
+    for (var bi = 0; bi < Math.floor((sw0 - 24) / 22); bi++){
+      var blx = sx0 + 16 + bi * 22;
+      var blink = unlocked && (((Math.floor(now / 360) + bi) % 3) !== 0);
+      mpRect(blx, sy0 + 14, 6, 6, blink ? bulbCols[bi % 4] : '#403857');
+      if (blink) mpRect(blx + 2, sy0 + 14, 2, 2, '#ffffff');
+    }
+    /* 温馨木质零食架 + 蝴蝶结礼盒 & 花生罐 */
     for (var ri = 0; ri < 3; ri++){
-      var rw = 64, rh = 58;
+      var rw = 64, rh = 56;
       var rx = mpSnap(sx0 + 14 + ri * ((sw0 - 28 - rw) / 2));
-      var ry = sy0 + 26;
-      mpRect(rx, ry, 4, rh, '#140e1f'); mpRect(rx + rw - 4, ry, 4, rh, '#140e1f');
-      mpRect(rx + 2, ry, 2, rh, unlocked ? '#7e769e' : '#3a344d');
-      mpRect(rx + rw - 4, ry, 2, rh, unlocked ? '#7e769e' : '#3a344d');
-      mpRect(rx, ry + 26, rw, 4, '#140e1f');
-      mpRect(rx + 2, ry + 26, rw - 4, 2, unlocked ? '#9e94bf' : '#4a4361');
-      mpRect(rx, ry + rh - 4, rw, 4, '#140e1f');
-      mpRect(rx + 2, ry + rh - 4, rw - 4, 2, unlocked ? '#9e94bf' : '#4a4361');
-      var c1 = unlocked ? '#c78a44' : '#363047', h1 = unlocked ? '#f0be78' : '#4a435e', s1 = unlocked ? '#8c5a26' : '#241f33';
-      var c2 = unlocked ? '#5fa382' : '#2b383e', h2 = unlocked ? '#99dbb8' : '#3b4c54', s2 = unlocked ? '#3b6e55' : '#1e282d';
-      mpCrate(rx + 6, ry + 10, 20, 16, c1, h1, s1, unlocked ? '#ffd166' : null);
-      mpCrate(rx + 30, ry + 6, 26, 20, c1, h1, s1, unlocked ? '#ff8066' : null);
-      mpCrate(rx + 8, ry + 34, 26, 20, c1, h1, s1, unlocked ? '#8fd3ff' : null);
-      mpCrate(rx + 38, ry + 38, 18, 16, c2, h2, s2, unlocked ? '#ffe699' : null);
-    }
-    var syWarn = sy0 + sh0 - 36;
-    mpRect(sx0, syWarn, sw0, 6, '#140e1f');
-    for (var sxW = sx0; sxW < sx0 + sw0; sxW += 12){
-      ctx.fillStyle = unlocked ? '#e6b23a' : '#453e59';
-      ctx.fillRect(sxW, syWarn, 6, 2);
-      ctx.fillRect(sxW + 2, syWarn + 2, 6, 2);
-      ctx.fillRect(sxW + 4, syWarn + 4, 6, 2);
+      var ry = sy0 + 30;
+      mpRect(rx, ry, 4, rh, '#241710'); mpRect(rx + rw - 4, ry, 4, rh, '#241710');
+      mpRect(rx + 2, ry, 2, rh, unlocked ? '#a87042' : '#3a344d');
+      mpRect(rx + rw - 4, ry, 2, rh, unlocked ? '#a87042' : '#3a344d');
+      mpRect(rx, ry + 26, rw, 4, '#241710');
+      mpRect(rx + 2, ry + 26, rw - 4, 2, unlocked ? '#d49a62' : '#4a4361');
+      /* 上层：丝带蝴蝶结礼盒 */
+      var gCol = unlocked ? (ri === 1 ? '#ff8fb1' : '#7ac7f0') : '#38324a';
+      var rCol = unlocked ? '#ffe169' : '#524969';
+      mpBox(rx + 8, ry + 6, 22, 20, gCol, '#1a1226', null);
+      mpRect(rx + 17, ry + 6, 4, 20, rCol);
+      mpRect(rx + 8, ry + 14, 22, 4, rCol);
+      mpRect(rx + 13, ry + 2, 4, 4, rCol); mpRect(rx + 21, ry + 2, 4, 4, rCol);
+      /* 上层右：圆滚滚花生袋 */
+      mpBox(rx + 36, ry + 8, 20, 18, unlocked ? '#e6ba7a' : '#3b354d', '#1a1226', unlocked ? '#fff0c7' : null);
+      mpRect(rx + 42, ry + 4, 8, 4, unlocked ? '#c78c44' : '#332d42');
+      mpRect(rx + 42, ry + 14, 8, 6, unlocked ? '#b86e2e' : '#2a2438');
+      /* 下层：贴着仓鼠爪印的暖色木箱 */
+      mpCrate(rx + 8, ry + 34, 24, 20, unlocked ? '#d49650' : '#363047', unlocked ? '#f7ca88' : '#4a435e', unlocked ? '#96622b' : '#241f33', unlocked ? '#ff9ebb' : null);
+      mpCrate(rx + 36, ry + 36, 20, 18, unlocked ? '#6ec497' : '#2b383e', unlocked ? '#a8f0c8' : '#3b4c54', unlocked ? '#448564' : '#1e282d', unlocked ? '#ffe699' : null);
     }
   } else if (ci === 2){
-    /* B3 低温冷库：铆钉冷板墙 + 像素制冷蓝管 + 三色阶梯冰柱 + 飘落像素雪花 */
-    for (var px = sx0 + 36; px < sx0 + sw0 - 8; px += 44){
-      mpRect(px, sy0 + 6, 2, sh0 - 38, unlocked ? '#132233' : '#131824');
-      mpRect(px + 2, sy0 + 6, 2, sh0 - 38, unlocked ? '#2c4d6e' : '#222a3b');
-      mpRect(px + 6, sy0 + 10, 2, 2, unlocked ? '#6098c4' : '#323f54');
-      mpRect(px + 6, sy0 + sh0 - 42, 2, 2, unlocked ? '#6098c4' : '#323f54');
+    /* B3 冰淇淋冷柜：薄荷冰蓝条纹墙 + 顶部奶油雪檐 + 巨型双球冰淇淋甜筒 + 飘雪 */
+    for (var px = sx0 + 8; px < sx0 + sw0 - 8; px += 20){
+      ctx.fillStyle = unlocked ? 'rgba(130,215,255,0.10)' : 'rgba(70,95,120,0.08)';
+      ctx.fillRect(px, sy0 + 6, 10, sh0 - 38);
     }
-    mpRect(sx0 + 6, sy0 + 18, sw0 - 12, 10, '#121c2b');
-    mpRect(sx0 + 8, sy0 + 20, sw0 - 16, 6, unlocked ? '#3d74a1' : '#263242');
-    mpRect(sx0 + 8, sy0 + 20, sw0 - 16, 2, unlocked ? '#9ce0ff' : '#3e526b');
-    for (var ix = sx0 + 16; ix < sx0 + sw0 - 18; ix += 26){
-      var ih = 10 + (((ix * 7) % 5) * 2);
-      mpRect(ix - 2, sy0 + 28, 10, Math.max(4, mpSnap(ih * 0.45)), '#121c2b');
-      mpRect(ix, sy0 + 28, 6, Math.max(4, mpSnap(ih * 0.45)), unlocked ? '#72c8f5' : '#394b61');
-      mpRect(ix, sy0 + 28, 2, Math.max(4, mpSnap(ih * 0.4)), unlocked ? '#e6f9ff' : '#586e8a');
-      mpRect(ix, sy0 + 28 + mpSnap(ih * 0.45), 6, Math.max(4, mpSnap(ih * 0.35)), '#121c2b');
-      mpRect(ix + 2, sy0 + 28 + mpSnap(ih * 0.45), 2, Math.max(4, mpSnap(ih * 0.55)), unlocked ? '#c7f1ff' : '#4a607a');
+    /* 顶部圆润白奶油雪檐 */
+    mpRect(sx0 + 2, sy0 + 6, sw0 - 4, 10, unlocked ? '#e8f8ff' : '#3d4c5e');
+    for (var sc = sx0 + 6; sc < sx0 + sw0 - 12; sc += 18){
+      mpRect(sc, sy0 + 16, 12, 6, unlocked ? '#d4f1ff' : '#344354');
+      mpRect(sc + 2, sy0 + 22, 8, 4, unlocked ? '#a8e2ff' : '#2b3847');
+    }
+    /* 左右两支可爱双球冰淇淋甜筒 + 中央彩虹雪糕柜 */
+    var icSides = [sx0 + 28, sx0 + sw0 - 54];
+    for (var ii = 0; ii < 2; ii++){
+      var icx = icSides[ii], icy = sy0 + 44;
+      /* 蛋筒 */
+      mpRect(icx + 4, icy + 24, 18, 6, unlocked ? '#e0a254' : '#3d3645');
+      mpRect(icx + 6, icy + 30, 14, 6, unlocked ? '#cc8a3d' : '#332d3b');
+      mpRect(icx + 8, icy + 36, 10, 6, unlocked ? '#b5742c' : '#292430');
+      mpRect(icx + 10, icy + 42, 6, 6, unlocked ? '#995e1f' : '#211d26');
+      /* 下球（香草/薄荷） */
+      mpBox(icx + 2, icy + 12, 22, 14, unlocked ? '#9ef0d0' : '#34474d', '#142333', unlocked ? '#d9fff0' : null);
+      /* 上球（草莓粉）+ 小樱桃 */
+      mpBox(icx + 4, icy, 18, 14, unlocked ? '#ff9ebb' : '#423447', '#142333', unlocked ? '#ffd9e6' : null);
+      mpRect(icx + 11, icy - 4, 4, 4, unlocked ? '#ff4d6d' : '#523442');
+    }
+    /* 中央冰品甜柜 */
+    var cabX = mpSnap(sx0 + sw0 * 0.50) - 34, cabY = sy0 + 42;
+    mpBox(cabX, cabY, 68, 44, unlocked ? '#2c597a' : '#212e3d', unlocked ? '#94ddff' : '#3d5066', unlocked ? '#e6f9ff' : null);
+    mpRect(cabX + 6, cabY + 8, 56, 22, unlocked ? '#bfefff' : '#2d3f52');
+    var popCols = ['#ff8fa3', '#ffe07d', '#8ef5b4', '#b8a6ff'];
+    for (var pi = 0; pi < 4; pi++){
+      mpRect(cabX + 12 + pi * 12, cabY + 12, 8, 12, unlocked ? popCols[pi] : '#42556b');
+      mpRect(cabX + 15 + pi * 12, cabY + 24, 2, 4, unlocked ? '#d49a62' : '#384657');
     }
     if (unlocked){
       for (var fi = 0; fi < 9; fi++){
         var fx = mpSnap(sx0 + 16 + ((fi * 47 + Math.floor(now * 0.012)) % Math.max(20, sw0 - 32)));
-        var fy = mpSnap(sy0 + 34 + ((fi * 29 + Math.floor(now * 0.018)) % Math.max(20, sh0 - 70)));
-        ctx.fillStyle = (fi % 2 === 0) ? '#d6f5ff' : '#8cd4ff';
+        var fy = mpSnap(sy0 + 30 + ((fi * 29 + Math.floor(now * 0.016)) % Math.max(20, sh0 - 64)));
+        ctx.fillStyle = (fi % 2 === 0) ? '#ffffff' : '#a6e4ff';
         ctx.fillRect(fx, fy, 2, 2);
       }
     }
   } else if (ci === 3){
-    /* B4 总部流水线：钢板铆钉墙 + 2 个真像素旋转大齿轮 + 脉冲像素能量光束 */
-    for (var qx = sx0 + 24; qx < sx0 + sw0 - 8; qx += 36){
-      mpRect(qx, sy0 + 6, 2, sh0 - 38, '#1a0e21');
-      mpRect(qx + 2, sy0 + 6, 2, sh0 - 38, unlocked ? '#442452' : '#241c33');
+    /* B4 草莓奶油工坊：粉白竖条纹甜品墙 + 奶油裱花边 + 双层草莓大蛋糕 + 粉色甜甜圈 */
+    for (var qx = sx0 + 8; qx < sx0 + sw0 - 8; qx += 20){
+      ctx.fillStyle = unlocked ? 'rgba(255,175,205,0.11)' : 'rgba(90,70,105,0.08)';
+      ctx.fillRect(qx, sy0 + 6, 10, sh0 - 38);
     }
-    var gAng = (now * 0.0009) % (Math.PI * 2);
-    mpGear(sx0 + sw0 * 0.26, sy0 + 54, 22, gAng,
-      unlocked ? '#87426a' : '#302542', unlocked ? '#d678a8' : '#45385c', '#140c1f');
-    mpGear(sx0 + sw0 * 0.74, sy0 + 54, 22, -gAng,
-      unlocked ? '#87426a' : '#302542', unlocked ? '#d678a8' : '#45385c', '#140c1f');
-    mpRect(sx0 + 10, sy0 + 24, sw0 - 20, 6, '#140c1f');
-    mpRect(sx0 + 12, sy0 + 26, sw0 - 24, 2, unlocked ? '#b83d78' : '#362745');
+    /* 顶部粉色奶油波浪裱花 */
+    mpRect(sx0 + 2, sy0 + 6, sw0 - 4, 8, unlocked ? '#fff0f5' : '#3e324a');
+    for (var cr = sx0 + 6; cr < sx0 + sw0 - 12; cr += 16){
+      mpRect(cr, sy0 + 14, 10, 6, unlocked ? '#ffc2d9' : '#352a40');
+    }
+    /* 中央双层草莓奶油大蛋糕 */
+    var ckX = mpSnap(sx0 + sw0 * 0.50);
+    mpBox(ckX - 32, sy0 + sh0 - 58, 64, 26, unlocked ? '#ffe8f0' : '#342b40', '#241020', unlocked ? '#ffffff' : null);
+    mpRect(ckX - 30, sy0 + sh0 - 46, 60, 6, unlocked ? '#ff7aa2' : '#4a3852');
+    mpBox(ckX - 22, sy0 + sh0 - 78, 44, 20, unlocked ? '#fff2f7' : '#3b3047', '#241020', unlocked ? '#ffffff' : null);
+    mpRect(ckX - 20, sy0 + sh0 - 70, 40, 4, unlocked ? '#ff9ebb' : '#523e5c');
+    /* 蛋糕顶三颗大草莓 */
+    for (var sb = -1; sb <= 1; sb++){
+      var sbx = ckX + sb * 12 - 4;
+      mpRect(sbx, sy0 + sh0 - 88, 8, 10, unlocked ? '#ff476f' : '#4d3042');
+      mpRect(sbx + 2, sy0 + sh0 - 90, 4, 2, unlocked ? '#6fd193' : '#364a40');
+    }
+    /* 左右挂着粉色糖霜甜甜圈 */
+    var dnSides = [sx0 + 34, sx0 + sw0 - 34];
+    for (var di = 0; di < 2; di++){
+      var dnx = dnSides[di], dny = sy0 + 52;
+      mpBox(dnx - 14, dny - 14, 28, 28, unlocked ? '#e6a863' : '#3b3347', '#241020', null);
+      mpRect(dnx - 12, dny - 12, 24, 16, unlocked ? '#ff8fb8' : '#4a3954');
+      mpRect(dnx - 4, dny - 4, 8, 8, unlocked ? ch.wall : '#241d33');
+      mpRect(dnx - 8, dny - 8, 4, 2, unlocked ? '#ffe07d' : '#594b66');
+      mpRect(dnx + 4, dny - 6, 4, 2, unlocked ? '#9ef0d0' : '#594b66');
+    }
     if (unlocked){
-      var eOff = mpSnap((now * 0.06) % Math.max(20, sw0 - 40));
-      mpRect(sx0 + 12 + eOff, sy0 + 26, 12, 2, '#ffd166');
-      mpRect(sx0 + 12 + ((eOff + 120) % Math.max(20, sw0 - 40)), sy0 + 26, 10, 2, '#ff9ebb');
+      for (var ht = 0; ht < 6; ht++){
+        var htx = mpSnap(sx0 + 22 + ((ht * 53) % Math.max(20, sw0 - 44)));
+        var hty = mpSnap(sy0 + sh0 - 36 - ((ht * 21 + Math.floor(now * 0.014)) % Math.max(20, sh0 - 62)));
+        ctx.fillStyle = (ht % 2 === 0) ? '#ffb3ce' : '#fff0f7';
+        ctx.fillRect(htx, hty, 2, 2);
+      }
     }
   } else if (ci === 4){
-    /* B5 焦糖熔炉：暗红砖窑墙 + 顶部焦糖熔管 + 中央沸腾焦糖熔锅 + 上升火星 */
-    for (var fbx = sx0 + 14; fbx < sx0 + sw0 - 12; fbx += 28){
-      mpRect(fbx, sy0 + 10, 2, sh0 - 42, 'rgba(18,8,6,0.45)');
+    /* B5 焦糖布丁厨房：华夫饼格纹墙 + 顶部滴落焦糖淋酱 + 中央Q弹大焦糖布丁 + 两侧华夫饼堆 */
+    for (var wx5 = sx0 + 12; wx5 < sx0 + sw0 - 12; wx5 += 24){
+      mpRect(wx5, sy0 + 8, 2, sh0 - 40, 'rgba(26,12,6,0.35)');
     }
-    /* 焦糖保温顶管 */
-    mpRect(sx0 + 8, sy0 + 22, sw0 - 16, 10, '#1a0a08');
-    mpRect(sx0 + 10, sy0 + 24, sw0 - 20, 6, unlocked ? '#9e411c' : '#362522');
-    mpRect(sx0 + 10, sy0 + 24, sw0 - 20, 2, unlocked ? '#ffaa5c' : '#4f3834');
-    /* 中央大焦糖熔炉 */
-    var fCx = mpSnap(sx0 + sw0 * 0.50), fTop = sy0 + 46;
-    mpBox(fCx - 38, fTop, 76, sh0 - 76, unlocked ? '#592316' : '#261d24', unlocked ? '#d96b2b' : '#4a3d47', unlocked ? '#ffbf69' : null);
-    mpRect(fCx - 26, fTop + 12, 52, 26, '#170806');
-    var glowOn = unlocked && ((Math.floor(now / 260) % 2) === 0);
-    mpRect(fCx - 22, fTop + 16, 44, 18, unlocked ? (glowOn ? '#ff9233' : '#e85d22') : '#38292b');
-    mpRect(fCx - 16, fTop + 20, 32, 8, unlocked ? '#ffe180' : '#4c383b');
-    /* 两侧焦糖浆槽 + 上升火星 */
-    mpBox(sx0 + 18, sy0 + 62, 30, sh0 - 92, unlocked ? '#4a1f16' : '#231b26', unlocked ? '#c75d24' : '#41354a', null);
-    mpBox(sx0 + sw0 - 48, sy0 + 62, 30, sh0 - 92, unlocked ? '#4a1f16' : '#231b26', unlocked ? '#c75d24' : '#41354a', null);
+    for (var wy5 = sy0 + 24; wy5 < sy0 + sh0 - 36; wy5 += 20){
+      mpRect(sx0 + 6, wy5, sw0 - 12, 2, 'rgba(26,12,6,0.32)');
+    }
+    /* 顶部滴落琥珀焦糖淋酱边 */
+    mpRect(sx0 + 2, sy0 + 6, sw0 - 4, 8, unlocked ? '#c76822' : '#3a2b26');
+    mpRect(sx0 + 2, sy0 + 6, sw0 - 4, 2, unlocked ? '#ffc470' : '#4f3b34');
+    for (var dr = sx0 + 10; dr < sx0 + sw0 - 14; dr += 22){
+      var drH = 6 + ((dr * 3) % 8);
+      mpRect(dr, sy0 + 14, 8, drH, unlocked ? '#b55919' : '#332522');
+      mpRect(dr + 2, sy0 + 14, 2, drH - 2, unlocked ? '#ffbe66' : '#4a3732');
+    }
+    /* 中央Q弹巨型焦糖布丁 */
+    var pdX = mpSnap(sx0 + sw0 * 0.50), pdY = sy0 + sh0 - 34;
+    mpRect(pdX - 34, pdY - 4, 68, 6, unlocked ? '#fff4e0' : '#3b3545');
+    mpBox(pdX - 26, pdY - 34, 52, 30, unlocked ? '#ffd666' : '#3d3442', '#211008', unlocked ? '#fff0a8' : null);
+    /* 顶部焦糖淋帽 + 樱桃 */
+    mpRect(pdX - 24, pdY - 36, 48, 10, unlocked ? '#8c3d12' : '#2e242b');
+    mpRect(pdX - 18, pdY - 26, 8, 6, unlocked ? '#8c3d12' : '#2e242b');
+    mpRect(pdX + 8, pdY - 26, 8, 8, unlocked ? '#8c3d12' : '#2e242b');
+    mpRect(pdX - 4, pdY - 42, 8, 6, unlocked ? '#ff4d6d' : '#4a2e38');
+    /* 左右蜂蜜华夫饼堆 */
+    var wfSides = [sx0 + 20, sx0 + sw0 - 52];
+    for (var wi = 0; wi < 2; wi++){
+      var wfx = wfSides[wi], wfy = sy0 + sh0 - 54;
+      mpBox(wfx, wfy, 32, 22, unlocked ? '#d98c38' : '#362e3d', '#211008', unlocked ? '#ffd280' : null);
+      mpRect(wfx + 6, wfy + 6, 6, 4, unlocked ? '#995818' : '#26202b');
+      mpRect(wfx + 18, wfy + 6, 6, 4, unlocked ? '#995818' : '#26202b');
+      mpRect(wfx + 6, wfy + 14, 6, 4, unlocked ? '#995818' : '#26202b');
+      mpRect(wfx + 18, wfy + 14, 6, 4, unlocked ? '#995818' : '#26202b');
+    }
     if (unlocked){
-      for (var sp = 0; sp < 8; sp++){
-        var spx = mpSnap(sx0 + 22 + ((sp * 43 + Math.floor(Math.sin(now * 0.003 + sp) * 8)) % Math.max(20, sw0 - 44)));
-        var spy = mpSnap(sy0 + sh0 - 36 - ((sp * 23 + Math.floor(now * 0.022)) % Math.max(20, sh0 - 62)));
-        ctx.fillStyle = (sp % 2 === 0) ? '#ffe07d' : '#ff7b38';
+      for (var sp = 0; sp < 7; sp++){
+        var spx = mpSnap(sx0 + 22 + ((sp * 43 + Math.floor(Math.sin(now * 0.002 + sp) * 8)) % Math.max(20, sw0 - 44)));
+        var spy = mpSnap(sy0 + sh0 - 36 - ((sp * 23 + Math.floor(now * 0.018)) % Math.max(20, sh0 - 62)));
+        ctx.fillStyle = (sp % 2 === 0) ? '#ffe899' : '#ffad52';
         ctx.fillRect(spx, spy, 2, 2);
       }
     }
   } else if (ci === 5){
-    /* B6 抹茶温室：玻璃温室立柱 + 植物补光灯 + 悬垂藤蔓与抹茶灌木 + 荧光花粉 */
-    for (var gx = sx0 + 28; gx < sx0 + sw0 - 16; gx += 46){
-      mpRect(gx, sy0 + 6, 4, sh0 - 36, '#0d1f18');
-      mpRect(gx + 2, sy0 + 6, 2, sh0 - 36, unlocked ? '#2b6149' : '#23332c');
+    /* B6 抹茶甜品茶室：日式木格窗 + 垂坠嫩叶小花 + 抹茶奶油瑞士卷 + 三色马卡龙塔 */
+    for (var gx = sx0 + 26; gx < sx0 + sw0 - 16; gx += 44){
+      mpRect(gx, sy0 + 8, 4, sh0 - 38, '#102419');
+      mpRect(gx + 2, sy0 + 8, 2, sh0 - 38, unlocked ? '#4e8a64' : '#26382f');
     }
-    /* 顶部植物补光灯条 */
-    for (var gl = 0; gl < 3; gl++){
-      var lx = mpSnap(sx0 + sw0 * (0.20 + gl * 0.30)) - 22;
-      mpRect(lx, sy0 + 22, 44, 8, '#0c1c15');
-      mpRect(lx + 2, sy0 + 24, 40, 4, unlocked ? '#8ef5b4' : '#354f42');
+    mpRect(sx0 + 8, sy0 + 36, sw0 - 16, 4, unlocked ? '#3e7352' : '#24332b');
+    /* 顶部小绿叶与白花藤蔓 */
+    for (var vf = sx0 + 14; vf < sx0 + sw0 - 18; vf += 26){
+      mpRect(vf, sy0 + 10, 10, 6, unlocked ? '#56c284' : '#2a4035');
+      mpRect(vf + 4, sy0 + 16, 6, 6, unlocked ? '#8ef5b4' : '#354f42');
+      mpRect(vf + 6, sy0 + 12, 4, 4, unlocked ? '#fff7d6' : '#4a5c52');
     }
-    /* 温室抹茶种植箱 + 垂坠像素藤蔓 */
-    for (var gp = 0; gp < 3; gp++){
-      var px0 = mpSnap(sx0 + sw0 * (0.18 + gp * 0.32)) - 24;
-      mpBox(px0, sy0 + sh0 - 54, 48, 22, unlocked ? '#5c3c24' : '#2a2430', unlocked ? '#a87544' : '#4a4254', null);
-      mpRect(px0 + 4, sy0 + sh0 - 66, 40, 12, unlocked ? '#2f8a57' : '#263b32');
-      mpRect(px0 + 10, sy0 + sh0 - 72, 28, 8, unlocked ? '#56c284' : '#324d42');
-      mpRect(px0 + 16, sy0 + sh0 - 70, 12, 4, unlocked ? '#b8ffd0' : '#456357');
+    /* 中央抹茶奶油瑞士卷 */
+    var mrX = mpSnap(sx0 + sw0 * 0.50), mrY = sy0 + sh0 - 58;
+    mpBox(mrX - 28, mrY, 56, 26, unlocked ? '#48a868' : '#293d33', '#102419', unlocked ? '#8ef5b4' : null);
+    mpBox(mrX - 10, mrY + 4, 20, 18, unlocked ? '#fff7e6' : '#3d4a44', '#102419', null);
+    mpRect(mrX - 4, mrY + 10, 8, 6, unlocked ? '#48a868' : '#293d33');
+    /* 左右三色马卡龙塔 */
+    var mcSides = [sx0 + 24, sx0 + sw0 - 54];
+    var mcCols = ['#ff9ebb', '#ffe07d', '#7ee8a8'];
+    for (var mi = 0; mi < 2; mi++){
+      var mcx = mcSides[mi], mcy = sy0 + sh0 - 42;
+      for (var mk = 0; mk < 3; mk++){
+        var mw = 28 - mk * 4, mx0 = mcx + mk * 2, my0 = mcy - mk * 12;
+        mpBox(mx0, my0, mw, 10, unlocked ? mcCols[mk] : '#364540', '#102419', null);
+        mpRect(mx0 + 2, my0 + 4, mw - 4, 2, unlocked ? '#fff8eb' : '#4d5c57');
+      }
     }
     if (unlocked){
       for (var pl = 0; pl < 8; pl++){
         var plx = mpSnap(sx0 + 16 + ((pl * 51 + Math.floor(Math.sin(now * 0.002 + pl) * 10)) % Math.max(20, sw0 - 32)));
-        var ply = mpSnap(sy0 + 34 + ((pl * 27 + Math.floor(now * 0.012)) % Math.max(20, sh0 - 70)));
-        ctx.fillStyle = (pl % 2 === 0) ? '#c2ffd8' : '#73e8a4';
+        var ply = mpSnap(sy0 + 28 + ((pl * 27 + Math.floor(now * 0.012)) % Math.max(20, sh0 - 62)));
+        ctx.fillStyle = (pl % 2 === 0) ? '#ffd6e6' : '#a8ffc8';
         ctx.fillRect(plx, ply, 2, 2);
       }
     }
   } else if (ci === 6){
-    /* B7 量子品控室：深蓝科技网格墙 + 双侧脉冲主机柜 + 水平激光扫描光束 */
-    for (var kx = sx0 + 20; kx < sx0 + sw0 - 12; kx += 32){
-      mpRect(kx, sy0 + 6, 2, sh0 - 36, 'rgba(84,184,255,0.12)');
+    /* B7 蓝莓星光糖果屋：星空甜品墙 + 棉花糖云 + 左右巨型彩色棒棒糖 + 中央星星糖果罐 */
+    for (var st = 0; st < 10; st++){
+      var stx = mpSnap(sx0 + 14 + ((st * 37) % Math.max(20, sw0 - 28)));
+      var sty = mpSnap(sy0 + 14 + ((st * 19) % Math.max(18, sh0 - 60)));
+      mpRect(stx, sty, 2, 2, unlocked ? (st % 2 === 0 ? '#ffe88a' : '#a8d8ff') : '#384266');
     }
-    /* 左右量子服务器机柜 */
-    var rks = [sx0 + 16, sx0 + sw0 - 54];
-    for (var ri = 0; ri < 2; ri++){
-      var rx0 = rks[ri];
-      mpBox(rx0, sy0 + 34, 38, sh0 - 66, unlocked ? '#1b2c4f' : '#1e2236', unlocked ? '#54b8ff' : '#3e4766', unlocked ? '#b5e8ff' : null);
-      for (var ly = 0; ly < 4; ly++){
-        var ledOn = unlocked && (((Math.floor(now / 240) + ly + ri) % 3) !== 0);
-        mpRect(rx0 + 8, sy0 + 44 + ly * 14, 10, 4, ledOn ? '#7ce8ff' : '#2b3e66');
-        mpRect(rx0 + 22, sy0 + 44 + ly * 14, 8, 4, ledOn ? '#ff88d1' : '#2b3e66');
-      }
+    /* 顶部棉花糖云朵 */
+    for (var cl = 0; cl < 3; cl++){
+      var clx = mpSnap(sx0 + sw0 * (0.20 + cl * 0.30)) - 22;
+      mpRect(clx + 6, sy0 + 10, 32, 10, unlocked ? '#eef6ff' : '#353e5c');
+      mpRect(clx, sy0 + 14, 44, 8, unlocked ? '#d6eaff' : '#2c354f');
     }
-    /* 中央全息示波屏 + 水平扫描光束 */
-    var mCx = mpSnap(sx0 + sw0 * 0.50);
-    mpBox(mCx - 34, sy0 + 38, 68, 44, '#0c162b', unlocked ? '#54b8ff' : '#3e4766', null);
+    /* 左右巨型彩色螺旋棒棒糖 */
+    var lpSides = [sx0 + 36, sx0 + sw0 - 36];
+    for (var li7 = 0; li7 < 2; li7++){
+      var lpx = lpSides[li7], lpy = sy0 + 52;
+      mpRect(lpx - 2, lpy + 12, 4, 30, unlocked ? '#fff4e6' : '#424a66');
+      mpBox(lpx - 14, lpy - 14, 28, 28, unlocked ? (li7 === 0 ? '#ff8fb8' : '#7ae8ff') : '#37405e', '#141833', null);
+      mpRect(lpx - 10, lpy - 10, 20, 4, unlocked ? '#fff7d6' : '#4d587d');
+      mpRect(lpx - 6, lpy - 2, 12, 4, unlocked ? '#ffe07d' : '#4d587d');
+      mpRect(lpx - 4, lpy + 4, 8, 4, unlocked ? '#fff7d6' : '#4d587d');
+    }
+    /* 中央玻璃星星糖果罐 */
+    var jarX = mpSnap(sx0 + sw0 * 0.50) - 24, jarY = sy0 + 44;
+    mpRect(jarX + 8, jarY - 6, 32, 8, unlocked ? '#ffd166' : '#454d6e');
+    mpBox(jarX, jarY, 48, 44, unlocked ? '#283d73' : '#232942', unlocked ? '#a8d8ff' : '#444f73', unlocked ? '#ffffff' : null);
+    var cCols = ['#ff8fa3', '#ffe07d', '#8ef5b4', '#9ce0ff', '#d4a6ff'];
+    for (var cd = 0; cd < 8; cd++){
+      mpRect(jarX + 8 + (cd % 4) * 9, jarY + 18 + Math.floor(cd / 4) * 10, 6, 6, unlocked ? cCols[cd % 5] : '#3c4566');
+    }
     if (unlocked){
-      for (var wx = 0; wx < 52; wx += 4){
-        var wy = sy0 + 58 + Math.round(Math.sin(now * 0.008 + wx * 0.25) * 9);
-        mpRect(mCx - 26 + wx, wy, 4, 2, '#7ce8ff');
+      for (var sg = 0; sg < 8; sg++){
+        if (((Math.floor(now / 260) + sg) % 3) === 0) continue;
+        var sgx = mpSnap(sx0 + 18 + ((sg * 53) % Math.max(20, sw0 - 36)));
+        var sgy = mpSnap(sy0 + 24 + ((sg * 23) % Math.max(20, sh0 - 58)));
+        ctx.fillStyle = (sg % 2 === 0) ? '#ffe88a' : '#9ee4ff';
+        ctx.fillRect(sgx, sgy, 2, 2);
       }
-      var scanX = mpSnap(sx0 + 14 + ((now * 0.065) % Math.max(20, sw0 - 28)));
-      ctx.fillStyle = 'rgba(124,232,255,0.28)';
-      ctx.fillRect(scanX, sy0 + 24, 4, sh0 - 56);
     }
   } else {
-    /* B8 黄金金库：黑曜金钢壁 + 中央巨型圆形金库门 + 两侧金砖堆 + 闪烁金光 */
-    for (var vx = sx0 + 22; vx < sx0 + sw0 - 12; vx += 34){
-      mpRect(vx, sy0 + 6, 2, sh0 - 36, '#1a1409');
-      mpRect(vx + 2, sy0 + 6, 2, sh0 - 36, unlocked ? '#4a3a1d' : '#262130');
+    /* B8 蜂蜜芝士城堡：暖金蜂巢墙 + 顶部滴落蜂蜜 + 中央仓鼠皇冠芝士拱门 + 两侧大孔芝士山 */
+    for (var hx = sx0 + 16; hx < sx0 + sw0 - 16; hx += 28){
+      for (var hy = sy0 + 24; hy < sy0 + sh0 - 42; hy += 20){
+        mpBox(hx + (((hy / 20) % 2) * 12), hy, 14, 12, unlocked ? '#4a3515' : '#262030', unlocked ? '#7d5b22' : '#362e45', null);
+      }
     }
-    /* 中央巨型圆形金库铁门（复用像素齿轮/圆盘风格） */
-    var vCx = mpSnap(sx0 + sw0 * 0.50), vCy = mpSnap(sy0 + 68);
-    mpGear(vCx, vCy, 26, (now * 0.0004) % (Math.PI * 2),
-      unlocked ? '#b88628' : '#362e3d', unlocked ? '#ffe27a' : '#4f4559', '#140f06');
-    mpBox(vCx - 12, vCy - 12, 24, 24, unlocked ? '#6b4d16' : '#241e2e', unlocked ? '#ffe27a' : '#4a4159', null);
-    /* 左右堆叠金砖塔 */
-    var stacks = [sx0 + 20, sx0 + sw0 - 56];
+    /* 顶部滴落金黄蜂蜜 */
+    mpRect(sx0 + 2, sy0 + 6, sw0 - 4, 8, unlocked ? '#f2b830' : '#423845');
+    for (var hd = sx0 + 12; hd < sx0 + sw0 - 14; hd += 20){
+      var hdH = 6 + ((hd * 5) % 8);
+      mpRect(hd, sy0 + 14, 8, hdH, unlocked ? '#e8a825' : '#382f3b');
+      mpRect(hd + 2, sy0 + 14, 2, hdH - 2, unlocked ? '#fff099' : '#4f4454');
+    }
+    /* 中央仓鼠皇冠芝士拱门 */
+    var vCx = mpSnap(sx0 + sw0 * 0.50), vY = sy0 + 38;
+    /* 拱门顶小皇冠 */
+    mpRect(vCx - 12, vY - 10, 24, 10, unlocked ? '#ffd84d' : '#453c4f');
+    mpRect(vCx - 12, vY - 14, 4, 4, unlocked ? '#fff4a8' : '#574c63');
+    mpRect(vCx - 2, vY - 16, 4, 6, unlocked ? '#fff4a8' : '#574c63');
+    mpRect(vCx + 8, vY - 14, 4, 4, unlocked ? '#fff4a8' : '#574c63');
+    mpBox(vCx - 28, vY, 56, sh0 - 68, unlocked ? '#f2c144' : '#383042', '#1f1508', unlocked ? '#fff2a6' : null);
+    mpRect(vCx - 14, vY + 14, 28, sh0 - 82, '#24180a');
+    mpRect(vCx - 22, vY + 8, 6, 6, unlocked ? '#c78c1c' : '#2b2433');
+    mpRect(vCx + 16, vY + 22, 6, 6, unlocked ? '#c78c1c' : '#2b2433');
+    /* 左右堆叠大孔芝士块 */
+    var chSides = [sx0 + 18, sx0 + sw0 - 54];
     for (var si0 = 0; si0 < 2; si0++){
-      var stx = stacks[si0], sty = sy0 + sh0 - 40;
-      mpBox(stx, sty, 36, 10, unlocked ? '#d9a12b' : '#363042', '#171108', unlocked ? '#fff0a8' : null);
-      mpBox(stx + 6, sty - 10, 24, 10, unlocked ? '#e8b948' : '#3d364a', '#171108', unlocked ? '#fff4bd' : null);
-      mpBox(stx + 12, sty - 20, 12, 10, unlocked ? '#ffd866' : '#453d54', '#171108', unlocked ? '#ffffff' : null);
+      var stx = chSides[si0], sty = sy0 + sh0 - 44;
+      mpBox(stx, sty, 36, 14, unlocked ? '#f2c144' : '#363042', '#1c1308', unlocked ? '#fff2a6' : null);
+      mpRect(stx + 8, sty + 4, 6, 4, unlocked ? '#c4891a' : '#262130');
+      mpRect(stx + 22, sty + 6, 4, 4, unlocked ? '#c4891a' : '#262130');
+      mpBox(stx + 6, sty - 12, 24, 12, unlocked ? '#ffd866' : '#3d364a', '#1c1308', unlocked ? '#fff7c2' : null);
+      mpRect(stx + 14, sty - 8, 6, 4, unlocked ? '#cc9220' : '#2b2536');
     }
     if (unlocked){
-      for (var gl0 = 0; gl0 < 7; gl0++){
+      for (var gl0 = 0; gl0 < 8; gl0++){
         if (((Math.floor(now / 260) + gl0) % 2) === 0) continue;
         var glx = mpSnap(sx0 + 18 + ((gl0 * 53) % Math.max(20, sw0 - 36)));
-        var gly = mpSnap(sy0 + 30 + ((gl0 * 29) % Math.max(20, sh0 - 66)));
+        var gly = mpSnap(sy0 + 26 + ((gl0 * 29) % Math.max(20, sh0 - 62)));
         ctx.fillStyle = '#fff3b0';
         ctx.fillRect(glx, gly, 2, 2);
       }
