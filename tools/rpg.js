@@ -897,6 +897,75 @@ function markComboSeen(recipe){
   try { localStorage.setItem(COMBO_SEEN_KEY, JSON.stringify(m)); } catch (e) {}
 }
 
+/* 精英怪 / BOSS / 引信鼠首次登场时的集火教学（按类型分别持久记录一次） */
+var FOCUS_TUT_KEY = 'hamsterSnackFactory.focusTutSeen.v1';
+var _focusTutSeenCache = null;
+function loadFocusTutSeen(){
+  if (_focusTutSeenCache) return _focusTutSeenCache;
+  var map = {};
+  try {
+    var raw = localStorage.getItem(FOCUS_TUT_KEY);
+    if (raw) map = JSON.parse(raw) || {};
+  } catch (e) {}
+  _focusTutSeenCache = map;
+  return map;
+}
+function isFocusTutSeen(kind){
+  if (!kind) return true;
+  return !!loadFocusTutSeen()[kind];
+}
+function markFocusTutSeen(kind){
+  if (!kind) return;
+  var m = loadFocusTutSeen();
+  if (m[kind]) return;
+  m[kind] = 1;
+  try { localStorage.setItem(FOCUS_TUT_KEY, JSON.stringify(m)); } catch (e) {}
+}
+var FOCUS_TUT_COPY = {
+  blast: {
+    col: '#ff7a45',
+    title: '引信鼠 · 集火拆弹',
+    line1: '点击上方【引信鼠】锁定全队集火',
+    line2: '倒计时归零前击杀拆弹，再点可取消'
+  },
+  elite: {
+    col: '#ffd166',
+    title: '精英怪 · 全队集火',
+    line1: '点击上方【精英怪】锁定全队集火',
+    line2: '优先点杀高威胁目标，再点可取消'
+  },
+  boss: {
+    col: '#ff5d6c',
+    title: 'BOSS · 锁定集火',
+    line1: '点击上方【BOSS】锁定全队集火',
+    line2: '可随时点其他敌人切换，再点可取消'
+  }
+};
+function checkFocusTutorial(now){
+  if (R.focusTut) return true;
+  if (S.phase !== 'play' || R.paused || R.intro) return false;
+  if (R.tut && (!R.tutSwap || (R.tutRes < TUT_RES.length && !R.tutUlt))) return false;
+  if (R.comboQte && now < R.comboQte.t0 + R.comboQte.dur) return false;
+  var foes = aliveEnemies();
+  if (!foes.length) return false;
+  var picks = [
+    { kind: 'boss',  match: function(f){ return !!f.boss; } },
+    { kind: 'blast', match: function(f){ return f.type === 'blast'; } },
+    { kind: 'elite', match: function(f){ return !!f.elite && !f.boss; } }
+  ];
+  for (var p = 0; p < picks.length; p++){
+    var pk = picks[p];
+    if (isFocusTutSeen(pk.kind)) continue;
+    for (var i = 0; i < foes.length; i++){
+      if (pk.match(foes[i])){
+        R.focusTut = { kind: pk.kind, foe: foes[i], t0: now };
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 /* 11 套职业合击对应的手势轨道（归一化舞台坐标 [0..1, 0..1]，单笔连划即可触发） */
 var COMBO_GESTURES = {
   cross:         { title: '近战合击 · 十字裂空斩', hint: '划出「×」交叉斩',     col: '#ffbe55', dur: 3200, pts: [[0.20,0.28],[0.80,0.78],[0.80,0.28],[0.20,0.78]] },
@@ -3106,6 +3175,18 @@ function realtimeTick(dtMs){
     if (performance.now() < R.intro.t0 + R.intro.dur){ updateShots(dtMs); return; }
     R.intro = null;
   }
+  if (R.focusTut){
+    if (!R.focusTut.foe || !R.focusTut.foe.alive || R.enemies.indexOf(R.focusTut.foe) < 0){
+      R.focusTut = null;
+    } else {
+      updateShots(dtMs);
+      return;
+    }
+  }
+  if (checkFocusTutorial(performance.now())){
+    updateShots(dtMs);
+    return;
+  }
   /* 顿帧：重击的那 40–70ms 全场停一下，打击感全在这一下里 */
   if (R.hitstopUntil && performance.now() < R.hitstopUntil){
     updateShots(dtMs);
@@ -3615,6 +3696,7 @@ canvas.addEventListener('pointercancel', endComboQteStroke, true);
 canvas.addEventListener('pointerdown', function(e){
   try {
     if (S.phase !== 'play' || !L) return;
+    if (R.focusTut) return;
     if (R.tut && R.tutSwap && !R.tutUlt) return;
     var rect = canvas.getBoundingClientRect();
     var px = e.clientX - rect.left, py = e.clientY - rect.top - SAFE_TOP;
@@ -3640,6 +3722,47 @@ canvas.addEventListener('pointerdown', function(e){
     R.tutRes = (R.tutRes | 0) + 1;
     if (R.tutRes >= TUT_RES.length){ R.tutRes = TUT_RES.length; R.tutUlt = true; }
     sfx('tap');
+    if (e.preventDefault) e.preventDefault();
+    e.stopImmediatePropagation();
+  } catch (err) {}
+}, true);
+
+/* 首次集火教学交互：点击目标敌人直接锁定集火并关闭教学，点其它区域关闭教学 */
+canvas.addEventListener('pointerdown', function(e){
+  if (S.phase !== 'play' || !L || R.paused || !R.focusTut) return;
+  try {
+    var ft = R.focusTut;
+    var now = performance.now();
+    var rect = canvas.getBoundingClientRect();
+    var px = (e.clientX - rect.left) * (W / Math.max(1, rect.width));
+    var py = (e.clientY - rect.top) * (H / Math.max(1, rect.height)) - SAFE_TOP;
+    var hitFoe = null, bestD = 1e9;
+    var foes = aliveEnemies();
+    for (var i = 0; i < foes.length; i++){
+      var fo = foes[i];
+      var fx = unitX(fo);
+      var fy = unitY(fo) - Math.round(STAGE2.sprite * 0.42);
+      var dx = px - fx, dy = py - fy;
+      var rx = (fo === ft.foe) ? 46 : 36;
+      var ry = (fo === ft.foe) ? 52 : 42;
+      if (Math.abs(dx) <= rx && Math.abs(dy) <= ry){
+        var d2 = dx * dx + dy * dy;
+        if (d2 < bestD){ bestD = d2; hitFoe = fo; }
+      }
+    }
+    if (hitFoe){
+      R.focusFoe = hitFoe;
+      R.focusAt = now;
+      floatText('全队集火!', unitX(hitFoe), unitY(hitFoe) - 34, '#ff6b57', true);
+      pushLog('全队集火：' + hitFoe.name);
+      sfx('pick');
+      markFocusTutSeen(ft.kind);
+      R.focusTut = null;
+    } else if (now - ft.t0 >= 250){
+      markFocusTutSeen(ft.kind);
+      R.focusTut = null;
+      sfx('tap');
+    }
     if (e.preventDefault) e.preventDefault();
     e.stopImmediatePropagation();
   } catch (err) {}
@@ -3855,6 +3978,7 @@ startLevel = function(lv){
   R.tutT0 = 0;
   R.tutRes = 0;                       /* 资源说明当前是第几页（0..2，翻完置 tutUlt） */
   R.tut = !!CHAPTER.tut;              /* 教学关：先停住，等玩家滑一次 */
+  R.focusTut = null;
   if (!R.tut && CHAPTER.brief){
     R.intro = { t0: performance.now(), dur: 5000 };
   }
@@ -5034,6 +5158,134 @@ function drawTutorialResourcePage(now){
       Math.max(16, Math.round(W * 0.044)), '#241d2e', 'center', true);
 }
 
+function drawFocusTutorial(now){
+  var ft = R.focusTut;
+  if (!ft || !ft.foe || !ft.foe.alive || !L) return;
+  var info = FOCUS_TUT_COPY[ft.kind] || FOCUS_TUT_COPY.elite;
+  var foe = ft.foe;
+  var fx = unitX(foe);
+  var fy = unitY(foe) - Math.round(STAGE2.sprite * 0.44);
+  var pulse = 0.5 + 0.5 * Math.sin(now / 180);
+
+  ctx.save();
+  /* 压暗下方棋盘区域，让舞台上的目标敌人一目了然 */
+  if (L.boardW){
+    ctx.fillStyle = 'rgba(10,7,16,.64)';
+    rr(L.boardX - 4, L.boardY - 4, L.boardW + 8, L.boardW + 8, 12);
+    ctx.fill();
+  }
+
+  /* 目标敌人四周的脉冲准星框 + 靶环 */
+  var rBox = Math.round(STAGE2.sprite * 0.64) + Math.round(pulse * 3);
+  ctx.strokeStyle = info.col;
+  ctx.lineWidth = 2.4;
+  ctx.globalAlpha = 0.72 + 0.28 * pulse;
+  ctx.beginPath();
+  ctx.arc(fx, fy, rBox + 4, 0, Math.PI * 2);
+  ctx.stroke();
+
+  var cr = 9;
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#fff3d6';
+  ctx.beginPath();
+  ctx.moveTo(fx - rBox, fy - rBox + cr); ctx.lineTo(fx - rBox, fy - rBox); ctx.lineTo(fx - rBox + cr, fy - rBox);
+  ctx.moveTo(fx + rBox - cr, fy - rBox); ctx.lineTo(fx + rBox, fy - rBox); ctx.lineTo(fx + rBox, fy - rBox + cr);
+  ctx.moveTo(fx - rBox, fy + rBox - cr); ctx.lineTo(fx - rBox, fy + rBox); ctx.lineTo(fx - rBox + cr, fy + rBox);
+  ctx.moveTo(fx + rBox - cr, fy + rBox); ctx.lineTo(fx + rBox, fy + rBox); ctx.lineTo(fx + rBox, fy + rBox - cr);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  /* 2px 像素小手点击动画（指向目标敌人） */
+  var tapCycle = ((now - ft.t0) % 950) / 950;
+  var tapDown = tapCycle < 0.35 ? (tapCycle / 0.35)
+              : tapCycle < 0.65 ? (1 - (tapCycle - 0.35) / 0.30) : 0;
+  var hx = Math.round(fx + 6);
+  var hy = Math.round(fy + 10);
+  if (tapDown > 0.15){
+    ctx.save();
+    ctx.globalAlpha = 0.75 * (1 - tapDown * 0.6);
+    ctx.strokeStyle = '#fff5cc';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(hx, hy, 6 + tapDown * 12, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  var handRows = [
+    '....OO....',
+    '...OWWO...',
+    '...OWWO...',
+    '...OWWO...',
+    '...OWWOOO.',
+    '.O.OWWOWWO',
+    'OWOOWWOWWO',
+    'OWWWWWWWWO',
+    '.OWWWWWSSO',
+    '..OWWWWSSO',
+    '..OYYYYYYO',
+    '..OOOOOOOO'
+  ];
+  var u2 = 2;
+  var hyOff = Math.round((1 - tapDown) * 7);
+  for (var hr = 0; hr < handRows.length; hr++){
+    var rowStr = handRows[hr];
+    for (var hc = 0; hc < rowStr.length; hc++){
+      var ch = rowStr[hc];
+      if (ch === '.') continue;
+      ctx.fillStyle = ch === 'O' ? '#24150e'
+                    : ch === 'W' ? '#fff7e8'
+                    : ch === 'S' ? '#e2cfa8'
+                    : '#ffd166';
+      ctx.fillRect(hx + (hc - 4) * u2, hy + hyOff + hr * u2, u2, u2);
+    }
+  }
+
+  /* 棋盘上半部大字说明卡（不遮挡舞台上的敌人） */
+  var x = L.pad + 6, w = W - (L.pad + 6) * 2;
+  var y = L.boardY + 18, h = 152;
+  var titleFs = Math.max(17, Math.round(W * 0.045));
+  var bodyFs  = Math.max(14, Math.round(W * 0.037));
+  var hintFs  = Math.max(12, Math.round(W * 0.032));
+
+  /* 虚线引导箭头：从说明卡顶部指向目标敌人 */
+  var ax = clamp(fx, x + 28, x + w - 28);
+  ctx.save();
+  ctx.strokeStyle = info.col;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  ctx.moveTo(ax, y - 4);
+  ctx.lineTo(fx, fy + rBox + 8);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  rr(x - 4, y - 4, w + 8, h + 8, 12);
+  ctx.fillStyle = 'rgba(16,12,24,.95)'; ctx.fill();
+  ctx.lineWidth = 2.2; ctx.strokeStyle = info.col; ctx.stroke();
+
+  /* 左侧色块 + 标题 + 徽章 */
+  ctx.fillStyle = info.col;
+  rr(x + 8, y + 10, 6, 26, 3); ctx.fill();
+  txt(info.title, x + 22, y + 29, titleFs, info.col, 'left', true);
+
+  rr(x + w - 68, y + 11, 58, 22, 6);
+  ctx.fillStyle = 'rgba(255,255,255,.10)'; ctx.fill();
+  txt('集火教学', x + w - 39, y + 26, 11, '#ffe9b8', 'center', true);
+
+  /* 正文两行大字 */
+  txt(info.line1, x + 14, y + 64, bodyFs, '#fff8ec', 'left', true);
+  txt(info.line2, x + 14, y + 92, bodyFs, '#e9ddf5', 'left', true);
+
+  /* 底部操作提示条 */
+  rr(x + 12, y + 110, w - 24, 30, 8);
+  ctx.fillStyle = 'rgba(255,209,102,.16)'; ctx.fill();
+  ctx.lineWidth = 1.2; ctx.strokeStyle = info.col; ctx.stroke();
+  txt('点上方目标立即集火 · 点此跳过 ▶', x + w / 2, y + 130, hintFs, '#ffd98a', 'center', true);
+
+  ctx.restore();
+}
+
 function drawIntroOverlay(){
   var now = performance.now();
   var fs = Math.max(11, Math.round(W * 0.031));
@@ -5077,9 +5329,10 @@ function drawIntroOverlay(){
     ctx.restore();
   }
 
-  /* 教学关：第一步指位置，第二步讲资源 */
+  /* 教学关：第一步指位置，第二步讲资源；战斗中首次遇精英/BOSS/引信鼠时讲集火 */
   if (R.tut && !R.tutSwap) drawTutorialMoveHint(now);
   else if (R.tut && !R.tutUlt) drawTutorialResourcePage(now);
+  else if (R.focusTut) drawFocusTutorial(now);
 }
 
 /* ---------- 消除星光指引：从消除格子出发，经列头像条飞向战场上的对应仓鼠 ---------- */
@@ -7800,6 +8053,12 @@ window.__autoplay = function(st){
     R.tutRes = (R.tutRes | 0) + 1;
     if (R.tutRes >= TUT_RES.length){ R.tutRes = TUT_RES.length; R.tutUlt = true; }
     return 'tut';
+  }
+  if (R.focusTut){
+    if (R.focusTut.foe && R.focusTut.foe.alive) R.focusFoe = R.focusTut.foe;
+    markFocusTutSeen(R.focusTut.kind);
+    R.focusTut = null;
+    return 'focusTut';
   }
   if (S.phase === 'pick'){ chooseBuff(0); return 'pick'; }
   if (S.phase === 'play' && !S.anim && R.energy >= CFG.ult.cost){ useUlt(); return 'ult'; }
