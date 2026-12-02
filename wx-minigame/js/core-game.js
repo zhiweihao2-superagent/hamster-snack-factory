@@ -7449,10 +7449,11 @@ function drawTutorialMoveHint(now){
 
   /* 合击手势或合击演出期间自动隐藏教学条，避免遮挡画面 */
   if (!R.comboQte && !R.comboScene){
-    var ty = floorRect().top + 34;
-    rr(L.pad, ty - 17, W - L.pad * 2, 24, 12);
-    ctx.fillStyle = 'rgba(20,16,28,.85)'; ctx.fill();
-    txt('拖动零食完成三消，喂给上方对应仓鼠', W / 2, ty, Math.max(11, Math.round(W * 0.031)), C.ink, 'center', true);
+    var ty = floorRect().top + 36;
+    rr(L.pad, ty - 20, W - L.pad * 2, 30, 15);
+    ctx.fillStyle = 'rgba(20,16,28,.90)'; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,214,102,.75)'; ctx.stroke();
+    txt('滑动三消，喂给上方仓鼠', W / 2, ty, Math.max(14, Math.round(W * 0.038)), '#fff5d6', 'center', true);
   }
 }
 
@@ -7472,20 +7473,20 @@ function wrapLines(text, maxChars){
 
 var TUT_RES = [
   { type: 'col', name: '定向喂鼠', from: '列位直连', col: '#ffd166',
-    desc: '每列上方都有对应仓鼠头像！消掉哪一列的零食，就优先喂给正上方那只仓鼠。',
-    hint: '空位或退场列消除不浪费，会自动平均分给场上所有队友' },
-  { type: 0, name: '技能能量 (+技)', from: '花生', col: '#ffd98a',
-    desc: '消掉花生优先给该列仓鼠充能技能（+技），攒满立刻自动放技；也能攒大招「爆产」。',
-    hint: '棋盘上亮着的花生就是技能能量来源' },
-  { type: 1, name: '个人护盾 (+盾)', from: '饼干', col: '#9fc6ff',
-    desc: '消掉饼干优先给该列仓鼠套护盾（+盾），溢出的护盾会自动分给队友抗伤。',
-    hint: '棋盘上亮着的饼干就是护盾来源' },
-  { type: 2, name: '攻击加成 (+攻)', from: '瓜子', col: '#79c98a',
-    desc: '消掉瓜子让该列仓鼠 4.5 秒攻击 +25%（头像亮绿框「攻↑」），输出瞬间拉满。',
-    hint: '棋盘上亮着的绿瓜子就是增伤来源' },
-  { type: 'combo', name: '职业合击 (连消)', from: '2连消+手势', col: '#ffbe55',
-    desc: '单次移动触发 2 连消（掉落连锁）命中 ≥2 只仓鼠时，舞台慢动作亮起手势轨道，一笔划出即放合击！',
-    hint: '不同职业搭配触发不同合击（盾+射=盾墙狙击、刃+法=炎刃龙卷），4连消直接全队参战' }
+    desc: '消哪一列，就喂正上方那只仓鼠！',
+    hint: '空位消除会自动分给全队' },
+  { type: 0, name: '技能充能', from: '花生', col: '#ffd98a',
+    desc: '消花生充能技能，攒满自动放大招！',
+    hint: '棋盘亮起的就是花生' },
+  { type: 1, name: '个人护盾', from: '饼干', col: '#9fc6ff',
+    desc: '消饼干套护盾抗伤，溢出分给队友。',
+    hint: '棋盘亮起的就是饼干' },
+  { type: 2, name: '攻击加成', from: '瓜子', col: '#79c98a',
+    desc: '消瓜子攻击 +25%，爆发输出！',
+    hint: '棋盘亮起的就是瓜子' },
+  { type: 'combo', name: '职业合击', from: '2连消', col: '#ffbe55',
+    desc: '触发连消后，按轨道一笔划出合击！',
+    hint: '不同职业搭配触发专属合击' }
 ];
 
 function tutResIndex(){ return clamp(R.tutRes | 0, 0, TUT_RES.length - 1); }
@@ -7493,7 +7494,9 @@ function tutResIndex(){ return clamp(R.tutRes | 0, 0, TUT_RES.length - 1); }
 function drawTutorialResourcePage(now){
   var page = tutResIndex();
   var cur = TUT_RES[page];
-  var fs = Math.max(10, Math.round(W * 0.028));
+  var titleFs = Math.max(17, Math.round(W * 0.046));
+  var bodyFs  = Math.max(14, Math.round(W * 0.037));
+  var hintFs  = Math.max(12, Math.round(W * 0.032));
 
   /* 棋盘压暗，只把本页重点（列通道 或 对应零食）点亮 */
   ctx.save();
@@ -7590,25 +7593,26 @@ function drawTutorialResourcePage(now){
   }
   ctx.restore();
 
-  /* 舞台上半部：一张大卡讲本页规则 */
-  var x = L.pad + 8, w = W - (L.pad + 8) * 2;
-  var y = L.giftY + 24, h = 122;
+  /* 舞台上半部：大字简洁教学卡 */
+  var x = L.pad + 6, w = W - (L.pad + 6) * 2;
+  var y = L.giftY + 22, h = 124;
   rr(x - 4, y - 8, w + 8, h + 16, 12);
-  ctx.fillStyle = 'rgba(16,12,24,.92)'; ctx.fill();
-  ctx.lineWidth = 1.6; ctx.strokeStyle = cur.col; ctx.stroke();
+  ctx.fillStyle = 'rgba(16,12,24,.94)'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = cur.col; ctx.stroke();
 
-  /* 左侧色块 + 名字 */
+  /* 左侧色块 + 大标题 */
   ctx.fillStyle = cur.col;
-  rr(x + 8, y + 6, 6, 34, 3); ctx.fill();
-  txt(cur.from + ' → ' + cur.name, x + 22, y + 20, Math.round(W * 0.041), cur.col, 'left', true);
-  txt((page + 1) + ' / ' + TUT_RES.length, x + w - 12, y + 20, fs, C.muted, 'right');
+  rr(x + 8, y + 6, 6, 26, 3); ctx.fill();
+  txt(cur.from + ' → ' + cur.name, x + 22, y + 25, titleFs, cur.col, 'left', true);
+  txt((page + 1) + ' / ' + TUT_RES.length, x + w - 12, y + 24, hintFs, C.muted, 'right', true);
 
-  /* 说明按宽度折行 */
-  var lines = wrapLines(cur.desc, Math.floor((w - 28) / (fs * 1.02)));
-  for (var i = 0; i < lines.length && i < 4; i++){
-    txt(lines[i], x + 14, y + 46 + i * (fs + 5), fs, C.ink, 'left');
+  /* 正文大字按宽度折行（最多 2 行，精简清晰） */
+  var maxChars = Math.max(12, Math.floor((w - 28) / (bodyFs * 1.05)));
+  var lines = wrapLines(cur.desc, maxChars);
+  for (var i = 0; i < lines.length && i < 2; i++){
+    txt(lines[i], x + 14, y + 58 + i * (bodyFs + 8), bodyFs, '#fff8ec', 'left', true);
   }
-  txt('· ' + cur.hint, x + 14, y + 46 + Math.min(4, lines.length) * (fs + 5) + 4, fs, '#b9aecb', 'left');
+  txt('· ' + cur.hint, x + 14, y + 62 + Math.min(2, lines.length) * (bodyFs + 8) + 2, hintFs, '#cfc4e0', 'left');
 
   /* 底部按钮：翻页 / 开始 */
   var btnH = Math.round(Math.min(48, H * 0.056));
@@ -7616,8 +7620,8 @@ function drawTutorialResourcePage(now){
   if (by + btnH > H - 10) by = H - btnH - 10;
   rr(L.pad, by, W - L.pad * 2, btnH, btnH / 2);
   ctx.fillStyle = C.amber; ctx.fill();
-  txt(page < TUT_RES.length - 1 ? '知道了，下一个 ▶' : '开打 ▶', W / 2, by + btnH * 0.62,
-      Math.round(W * 0.043), '#241d2e', 'center', true);
+  txt(page < TUT_RES.length - 1 ? '下一步 ▶' : '开打 ▶', W / 2, by + btnH * 0.63,
+      Math.max(16, Math.round(W * 0.044)), '#241d2e', 'center', true);
 }
 
 function drawIntroOverlay(){
