@@ -13707,69 +13707,54 @@ function drawPixelStaircase(xTop, yTop, xBot, yBot, unlocked){
   ctx.restore();
 }
 
-/* 绘制顶层大本营的 3 栋纯像素建筑（休息室 / 组装车间 / 小卖部） */
+/* 绘制顶层大本营的 3 栋 16-bit 萌系像素建筑（休息室 / 组装车间 / 小卖部） */
 function drawMapBuilding(x, y, w, h, kind, title, sub, alertText, onTap){
   var sx = mpSnap(x), sy = mpSnap(y), sw = mpSnap(w), sh = mpSnap(h);
-  ctx.save();
-  mpRect(sx + 4, sy + sh - 4, sw, 6, 'rgba(8,5,16,0.55)');
-
-  var wallCol = kind === 'team' ? '#3f3259' : (kind === 'fuse' ? '#273d52' : '#523426');
+  var imgKey = kind === 'team' ? 'bld-team' : (kind === 'fuse' ? 'bld-fuse' : 'bld-shop');
+  var bImg = (typeof artFromMap === 'function' && typeof unitArtMap === 'function')
+    ? artFromMap(unitArtMap(), [imgKey]) : null;
   var bdCol = kind === 'team' ? '#8ce0a8' : (kind === 'fuse' ? '#7ec8f5' : '#f2b84b');
-  mpBox(sx, sy + 14, sw, sh - 14, wallCol, bdCol, null);
 
-  if (kind === 'team'){
-    for (var rStep = 0; rStep < 6; rStep++){
-      var inset = rStep * 6;
-      var rw2 = Math.max(12, sw + 4 - inset * 2);
-      var rx2 = mpSnap(sx + sw / 2 - rw2 / 2);
-      var ry2 = sy + 14 - rStep * 2;
-      mpRect(rx2 - 2, ry2, rw2 + 4, 4, '#120c1c');
-      mpRect(rx2, ry2, rw2, 2, (rStep % 2 === 0) ? '#3a8c5c' : '#52ad76');
-    }
-    for (var wi = 0; wi < 2; wi++){
-      var wx2 = wi === 0 ? (sx + 10) : (sx + sw - 22);
-      var wy2 = sy + 24;
-      mpRect(wx2, wy2, 12, 10, '#120c1c');
-      mpRect(wx2 + 2, wy2 + 2, 8, 6, '#ffe88c');
-      mpRect(wx2 + 5, wy2 + 2, 2, 6, '#593b2a');
-      mpRect(wx2 + 2, wy2 + 4, 8, 2, '#593b2a');
-    }
-  } else if (kind === 'fuse'){
-    mpBox(sx + 2, sy + 6, sw - 4, 12, '#3a688f', '#8fd3ff', '#c2ebff');
-    mpRect(sx + sw - 20, sy, 10, 10, '#120c1c');
-    mpRect(sx + sw - 18, sy + 2, 6, 6, '#6e8ba6');
-    var smOff = (Math.floor(performance.now() / 320) % 2) * 2;
-    mpRect(sx + sw - 16, sy - 4 - smOff, 4, 4, 'rgba(210,235,255,0.55)');
-    mpRect(sx + mpSnap(sw / 2) - 6, sy + 22, 12, 10, '#120c1c');
-    mpRect(sx + mpSnap(sw / 2) - 4, sy + 24, 8, 6, '#5ec4ff');
-    mpRect(sx + mpSnap(sw / 2) - 2, sy + 26, 4, 2, '#e6f9ff');
+  ctx.save();
+  if (bImg && bImg.width > 0 && bImg.height > 0){
+    /* 轻地面投影 */
+    ctx.fillStyle = 'rgba(8,5,16,0.48)';
+    ctx.beginPath();
+    ctx.ellipse(sx + sw / 2, sy + sh - 10, sw * 0.44, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    /* 保持原图纵横比绘制 16-bit 像素建筑，完整展示萌系屋顶（仓鼠耳 / 金星 / 曲奇金币） */
+    ctx.imageSmoothingEnabled = false;
+    var availH = sh - 18;
+    var availW = sw + 4;
+    var sc = Math.min(availW / bImg.width, availH / bImg.height);
+    var dw = Math.round(bImg.width * sc), dh = Math.round(bImg.height * sc);
+    var dx = Math.round(sx + (sw - dw) / 2);
+    var dy = Math.round(sy + sh - 16 - dh);
+    ctx.drawImage(bImg, dx, dy, dw, dh);
+
+    /* 底部紧凑深紫像素铭牌条：标题 + 副标题清晰不遮挡屋顶主景 */
+    var tagH = 22, tagY = sy + sh - tagH + 4;
+    rr(sx + 1, tagY, sw - 2, tagH, 5);
+    ctx.fillStyle = 'rgba(18,13,30,0.88)';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = bdCol;
+    ctx.stroke();
+    txt(title, sx + sw / 2, tagY + 10.5, 9.5, '#fff5e0', 'center', true);
+    txt(sub, sx + sw / 2, tagY + 19.5, 7.5, '#d5cbe8', 'center');
   } else {
-    mpRect(sx, sy + 6, sw, 14, '#120c1c');
-    var stripes = 6, swSt = Math.max(4, mpSnap((sw - 4) / stripes));
-    for (var si = 0; si < stripes; si++){
-      var stX = sx + 2 + si * swSt;
-      var stW = (si === stripes - 1) ? Math.max(4, (sx + sw - 2) - stX) : swSt;
-      mpRect(stX, sy + 8, stW, 8, (si % 2 === 0) ? '#d9573b' : '#ffe8be');
-      mpRect(stX, sy + 16, stW, 2, (si % 2 === 0) ? '#993420' : '#d6b888');
-    }
-    mpRect(sx + mpSnap(sw / 2) - 6, sy + 22, 12, 10, '#120c1c');
-    mpRect(sx + mpSnap(sw / 2) - 4, sy + 24, 8, 6, '#ffd166');
-    mpRect(sx + mpSnap(sw / 2) - 2, sy + 24, 2, 4, '#fff7cc');
+    mpRect(sx + 4, sy + sh - 4, sw, 6, 'rgba(8,5,16,0.55)');
+    var wallCol = kind === 'team' ? '#3f3259' : (kind === 'fuse' ? '#273d52' : '#523426');
+    mpBox(sx, sy + 14, sw, sh - 14, wallCol, bdCol, null);
+    txt(title, sx + sw / 2, sy + 46, 10.5, '#fff5e0', 'center', true);
+    txt(sub, sx + sw / 2, sy + 59, 8.0, '#cfc5e8', 'center');
   }
-
-  var dw = 16, dh = 14, dx = mpSnap(sx + sw / 2 - dw / 2), dy = sy + sh - dh;
-  mpRect(dx - 2, dy - 2, dw + 4, dh + 2, '#120c1c');
-  mpRect(dx, dy, dw, dh, '#261a36');
-  mpRect(dx + 2, dy + 2, dw - 4, dh - 2, '#473026');
-  mpRect(dx + dw - 6, dy + 6, 2, 2, '#ffd166');
-
-  txt(title, sx + sw / 2, sy + 46, 10.5, '#fff5e0', 'center', true);
-  txt(sub, sx + sw / 2, sy + 59, 8.0, '#cfc5e8', 'center');
 
   if (alertText){
     var ap = 0.55 + 0.45 * Math.sin(performance.now() * 0.011);
-    var aw = 50, ah = 16, ax = mpSnap(sx + (sw - aw) / 2), ay = sy - 8;
-    ctx.globalAlpha = 0.72 + 0.28 * ap;
+    var aw = 50, ah = 16, ax = mpSnap(sx + (sw - aw) / 2), ay = sy - 6;
+    ctx.globalAlpha = 0.78 + 0.22 * ap;
     mpBox(ax, ay, aw, ah, '#ffd166', '#331b12', '#fff7cc');
     txt(alertText, ax + aw / 2, ay + 11, 8, '#24150e', 'center', true);
   }
@@ -13797,7 +13782,7 @@ function drawMapPage(){
   /* 纵深世界坐标（世界 Y=0 在大本营顶） */
   var totalCh = MAP_CHAPTERS.length;
   var totalLv = totalCh * 3;
-  var campH = 114;
+  var campH = 132;
   var floorH = 156;
   var stairGap = 24;   /* 楼层之间留出楼梯过渡带 */
   var worldH = campH + totalCh * (floorH + stairGap) + 34;
@@ -13959,7 +13944,7 @@ function drawMapPage(){
   mpBox(innerX + 6, campY + 2, 172, 18, '#171126', '#927bb5', '#d5c6f0');
   txt('B0 · 仓鼠大本营（点建筑进入）', innerX + 92, campY + 14, 8.5, '#f0e8ff', 'center', true);
 
-  var bGap = 8, bW = Math.floor((innerW - 16 - bGap * 2) / 3), bH = 68, bY = campY + 22;
+  var bGap = 8, bW = Math.floor((innerW - 16 - bGap * 2) / 3), bH = 88, bY = campY + 20;
   var bX0 = innerX + 8, bX1 = bX0 + bW + bGap, bX2 = bX1 + bW + bGap;
 
   var anyGearAlert = false;
