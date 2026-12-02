@@ -216,6 +216,118 @@ var EXTRA_LEVELS = [
       [{ type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'shell' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'boss' }, { type: 'glue' }, { type: 'blast' }]
+    ] },
+  /* 第5章 · 焦糖熔炉（13~15关） */
+  { name: '焦糖管道', chapter: '焦糖熔炉', onField: 5, tools: [1,1,1], enemyTier: 4,
+    brief: '熔炉传送带每6.2秒右移1格 · 敌攻加快',
+    mod: { gimmick: 'conveyor', conveyorMs: 6200, chargeMul: 0.85, hpMul: 1.72, atkMul: 1.48, note: '焦糖传送带：底行每6.2秒右移1格！' },
+    waves: [
+      [{ type: 'crate' }, { type: 'shell' }, { type: 'blast' }, { type: 'thief' }],
+      [{ type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'crate' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'shell' }, { type: 'crate' }]
+    ] },
+  { name: '糖浆沸腾', chapter: '焦糖熔炉', onField: 5, tools: [1,1,1], enemyTier: 4,
+    brief: '消除红饼干狂涨技力护盾 · 引信高频来袭',
+    mod: { gimmick: 'gold_cookie', hpMul: 1.80, atkMul: 1.54, note: '焦糖金饼干：消饼干额外+18技力与1.5倍护盾！' },
+    waves: [
+      [{ type: 'blast' }, { type: 'crate' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'blast' }, { type: 'blast' }, { type: 'shell' }, { type: 'crate' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'shell' }]
+    ] },
+  { name: '熔炉总管', chapter: '焦糖熔炉', onField: 5, tools: [1,1,1], enemyTier: 4,
+    brief: '熔炉首领：双质检机配引信重兵镇守',
+    mod: { hpMul: 1.90, atkMul: 1.60, hq: true, note: '熔炉高温高压，优先集火拆弹！' },
+    waves: [
+      [{ type: 'crate' }, { type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'thief' }, { type: 'crate' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }]
+    ] },
+  /* 第6章 · 抹茶温室（16~18关） */
+  { name: '抹茶苗圃', chapter: '抹茶温室', onField: 5, tools: [1,1,1], enemyTier: 4,
+    brief: '温室鼠海来袭 · 击杀溅射邻敌并爆金币',
+    mod: { gimmick: 'swarm', hpMul: 1.35, atkMul: 1.58, note: '温室鼠海：敌群密集，击杀溅射邻敌！' },
+    waves: [
+      [{ type: 'crate' }, { type: 'crate' }, { type: 'shell' }, { type: 'thief' }, { type: 'glue' }],
+      [{ type: 'shell' }, { type: 'blast' }, { type: 'crate' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'crate' }, { type: 'shell' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }],
+      [{ type: 'boss' }, { type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }]
+    ] },
+  { name: '孢子迷雾', chapter: '抹茶温室', onField: 5, tools: [1,1,1], enemyTier: 4,
+    brief: '胶水与抛壳联防 · 敌方出手大幅加快',
+    mod: { hpMul: 1.98, atkMul: 1.64, chargeMul: 0.84, cold: true, note: '孢子迷雾：敌方厚甲且出手加快！' },
+    waves: [
+      [{ type: 'glue' }, { type: 'shell' }, { type: 'crate' }, { type: 'blast' }, { type: 'thief' }],
+      [{ type: 'glue' }, { type: 'glue' }, { type: 'shell' }, { type: 'blast' }, { type: 'crate' }],
+      [{ type: 'boss' }, { type: 'glue' }, { type: 'blast' }, { type: 'shell' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'glue' }, { type: 'blast' }]
+    ] },
+  { name: '温室巨兽', chapter: '抹茶温室', onField: 5, tools: [1,1,1], enemyTier: 5,
+    brief: '每7.5秒锁定聚光列双倍产出 · 决战巨兽',
+    mod: { gimmick: 'spotlight', spotlightMs: 7500, hpMul: 2.10, atkMul: 1.70, note: '温室聚光灯：追着亮光列消除产出×2！' },
+    waves: [
+      [{ type: 'crate' }, { type: 'glue' }, { type: 'shell' }, { type: 'blast' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'glue' }, { type: 'blast' }, { type: 'shell' }],
+      [{ type: 'boss' }, { type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }]
+    ] },
+  /* 第7章 · 量子品控室（19~21关） */
+  { name: '激光扫描', chapter: '量子品控室', onField: 5, tools: [1,1,1], enemyTier: 5,
+    brief: '激光每7秒锁定1列双倍产出 · 高速敌潮',
+    mod: { gimmick: 'spotlight', spotlightMs: 7000, chargeMul: 0.84, hpMul: 2.22, atkMul: 1.76, note: '量子激光列：亮光列产出翻倍！' },
+    waves: [
+      [{ type: 'shell' }, { type: 'blast' }, { type: 'crate' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }],
+      [{ type: 'shell' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'shell' }]
+    ] },
+  { name: '高压隔离', chapter: '量子品控室', onField: 5, tools: [1,1,1], enemyTier: 5,
+    brief: '大招停用 · 合击伤害×1.35且QTE+1.5秒',
+    mod: { gimmick: 'blackout', noUlt: true, hpMul: 2.34, atkMul: 1.82, hq: true, note: '量子隔离：大招停用，靠合击破防！' },
+    waves: [
+      [{ type: 'crate' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }, { type: 'crate' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }]
+    ] },
+  { name: '量子主机', chapter: '量子品控室', onField: 5, tools: [1,1,1], enemyTier: 5,
+    brief: '品控首领：量子质检主机矩阵高频压制',
+    mod: { hpMul: 2.48, atkMul: 1.88, chargeMul: 0.82, hq: true, note: '量子主机高频攻势，善用集火与合击！' },
+    waves: [
+      [{ type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'crate' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }]
+    ] },
+  /* 第8章 · 黄金金库（22~24关） */
+  { name: '金库外闸', chapter: '黄金金库', onField: 5, tools: [1,1,1], enemyTier: 5,
+    brief: '黄金传送带每5.8秒右移1格 · 精锐拦截',
+    mod: { gimmick: 'conveyor', conveyorMs: 5800, hpMul: 2.62, atkMul: 1.94, note: '金库传送带急加速，稳住阵线！' },
+    waves: [
+      [{ type: 'crate' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }, { type: 'crate' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }]
+    ] },
+  { name: '皇家卫队', chapter: '黄金金库', onField: 5, tools: [1,1,1], enemyTier: 5,
+    brief: '黄金饼干充能狂飙 · 敌方高速双引信压境',
+    mod: { gimmick: 'gold_cookie', chargeMul: 0.80, hpMul: 2.78, atkMul: 2.02, hq: true, note: '黄金饼干狂涨技力，速杀双引信！' },
+    waves: [
+      [{ type: 'blast' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'shell' }, { type: 'blast' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }]
+    ] },
+  { name: '金库总验收', chapter: '黄金金库', onField: 5, tools: [1,1,1], enemyTier: 5,
+    brief: '最终决战：三质检机皇室卫队镇守金库',
+    mod: { hpMul: 2.95, atkMul: 2.12, hq: true, note: '黄金金库终极之战，全厂总动员！' },
+    waves: [
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }]
     ] }
 ];
 var LEVELS_TABLE = ((RPGR.levels && RPGR.levels.length) ? RPGR.levels.slice() : [CHAPTER]).concat(EXTRA_LEVELS);
@@ -4108,15 +4220,19 @@ function stageYOf(u, isFoe){ return u ? unitY(u) - STAGE2.sprite * 0.45 : floorY
    两侧摆机箱和管道当布景，让 x/y 两轴移动有空间感。 */
 /* 舞台背景图：构建时由 studio 注入成 window.GAME.assets.stage_bg（data URL） */
 var BG_IMG = null;
-/* 按章节映射专属舞台背景（每 3 关一章，与大地图 B1~B4 主题严格对应）：
+/* 按章节映射专属舞台背景（每 3 关一章，零新增图片，复用 4 张底图 + 独立色温/氛围特效覆盖 B1~B8）：
    第1章 B1 烘焙车间 → stage-bg-1（暖光吊灯 + 彩旗 + 零食传送带）
    第2章 B2 物流仓库 → stage-bg-2（黄黑警示带 + 木箱货柜 + 蒸汽管）
    第3章 B3 低温冷库 → stage-bg-5（冰蓝冷库钢板 + 冷气灯 + 飘雪）
-   第4章 B4 总部流水线 → stage-bg-4（红警高压总线 + 警报灯 + 暗红工业墙） */
-var CHAPTER_STAGE_BG = [1, 2, 5, 4];
+   第4章 B4 总部流水线 → stage-bg-4（红警高压总线 + 警报灯 + 暗红工业墙）
+   第5章 B5 焦糖熔炉 → stage-bg-1 + 熔岩橙红调色 + 火星上升
+   第6章 B6 抹茶温室 → stage-bg-2 + 翡翠绿调色 + 荧光花粉
+   第7章 B7 量子品控室 → stage-bg-5 + 赛博蓝紫调色 + 扫描光束
+   第8章 B8 黄金金库 → stage-bg-4 + 皇室鎏金调色 + 金粉闪光 */
+var CHAPTER_STAGE_BG = [1, 2, 5, 4, 1, 2, 5, 4];
 function currentChapterIdx(){
   var lv = Math.max(1, (R && R.cfg && R.cfg.level) || (S && S.level) || 1);
-  return Math.floor((lv - 1) / 3) % 4;
+  return Math.floor((lv - 1) / 3) % CHAPTER_STAGE_BG.length;
 }
 function stageBgImg(){
   if (typeof artFromMap === "function"){
@@ -4172,12 +4288,16 @@ function drawFormationGrid(){
   ctx.restore();
 }
 
-/* 四章主题舞台地板色温与墙面校准（与 B1~B4 车间视觉完全统一） */
+/* 八章主题舞台地板色温与墙面校准（与 B1~B8 车间视觉完全统一） */
 var STAGE_FLOOR_PAL = [
   { top: '#31211d', bot: '#1e1414', grid: 'rgba(255,212,150,.075)', wallDim: 0.02, wallTint: 'rgba(255,170,80,.05)',  atmos: 'bakery' },
   { top: '#242333', bot: '#161522', grid: 'rgba(218,205,245,.07)',  wallDim: 0.04, wallTint: '',                      atmos: 'warehouse' },
   { top: '#1a2f45', bot: '#111f30', grid: 'rgba(160,224,255,.10)',  wallDim: 0.24, wallTint: 'rgba(80,175,255,.08)',  atmos: 'cold' },
-  { top: '#2d182f', bot: '#1a0e21', grid: 'rgba(255,150,190,.09)',  wallDim: 0.02, wallTint: 'rgba(190,62,120,.10)',  atmos: 'hq' }
+  { top: '#2d182f', bot: '#1a0e21', grid: 'rgba(255,150,190,.09)',  wallDim: 0.02, wallTint: 'rgba(190,62,120,.10)',  atmos: 'hq' },
+  { top: '#3b1c14', bot: '#210e0a', grid: 'rgba(255,158,74,.11)',   wallDim: 0.14, wallTint: 'rgba(255,88,28,.16)',   atmos: 'furnace' },
+  { top: '#173025', bot: '#0d1c15', grid: 'rgba(116,238,166,.10)',  wallDim: 0.16, wallTint: 'rgba(46,196,118,.15)',  atmos: 'greenhouse' },
+  { top: '#14203b', bot: '#0a1124', grid: 'rgba(112,226,255,.12)',  wallDim: 0.22, wallTint: 'rgba(68,128,255,.16)',  atmos: 'quantum' },
+  { top: '#302514', bot: '#1b140a', grid: 'rgba(255,218,108,.12)',  wallDim: 0.12, wallTint: 'rgba(255,196,56,.14)',  atmos: 'vault' }
 ];
 
 function drawFloorBg(now, bx, by, bw, bh){
@@ -4215,7 +4335,7 @@ function drawFloorBg(now, bx, by, bw, bh){
       ctx.fillStyle = flg;
       ctx.fillRect(bx + 1, seamY, boxW, boxH - dh);
     }
-    /* 章节专属动态氛围点缀（低温冷库飘雪 / 烘焙暖火星 / 总部警报脉冲） */
+    /* 章节专属动态氛围点缀 */
     if (pal.atmos === 'cold'){
       ctx.fillStyle = 'rgba(215,245,255,0.55)';
       for (var sf = 0; sf < 12; sf++){
@@ -4223,12 +4343,32 @@ function drawFloorBg(now, bx, by, bw, bh){
         var sfy = by + 12 + ((sf * 31 + Math.floor(now * 0.025)) % Math.max(20, boxH - 24));
         ctx.fillRect(Math.floor(sfx / 2) * 2, Math.floor(sfy / 2) * 2, 2, 2);
       }
-    } else if (pal.atmos === 'bakery'){
-      ctx.fillStyle = 'rgba(255,218,125,0.42)';
-      for (var bf = 0; bf < 7; bf++){
+    } else if (pal.atmos === 'bakery' || pal.atmos === 'furnace'){
+      ctx.fillStyle = pal.atmos === 'furnace' ? 'rgba(255,146,64,0.62)' : 'rgba(255,218,125,0.42)';
+      var cntF = pal.atmos === 'furnace' ? 12 : 7;
+      for (var bf = 0; bf < cntF; bf++){
         var bfx = bx + 16 + ((bf * 57 + Math.floor(Math.sin(now * 0.002 + bf) * 10)) % Math.max(20, boxW - 32));
-        var bfy = by + boxH - 12 - ((bf * 37 + Math.floor(now * 0.018)) % Math.max(20, boxH - 28));
+        var bfy = by + boxH - 12 - ((bf * 37 + Math.floor(now * (pal.atmos === 'furnace' ? 0.030 : 0.018))) % Math.max(20, boxH - 28));
         ctx.fillRect(Math.floor(bfx / 2) * 2, Math.floor(bfy / 2) * 2, 2, 2);
+      }
+    } else if (pal.atmos === 'greenhouse'){
+      ctx.fillStyle = 'rgba(138,255,176,0.52)';
+      for (var gf = 0; gf < 10; gf++){
+        var gfx = bx + 14 + ((gf * 49 + Math.floor(Math.sin(now * 0.0018 + gf) * 14)) % Math.max(20, boxW - 28));
+        var gfy = by + 16 + ((gf * 29 + Math.floor(now * 0.014)) % Math.max(20, boxH - 30));
+        ctx.fillRect(Math.floor(gfx / 2) * 2, Math.floor(gfy / 2) * 2, 2, 2);
+      }
+    } else if (pal.atmos === 'quantum'){
+      var qScan = bx + 8 + (Math.floor(now * 0.09) % Math.max(20, boxW - 16));
+      ctx.fillStyle = 'rgba(102,232,255,0.22)';
+      ctx.fillRect(qScan, by + 1, 3, Math.min(boxH, dh));
+    } else if (pal.atmos === 'vault'){
+      ctx.fillStyle = 'rgba(255,230,130,0.62)';
+      for (var vf = 0; vf < 9; vf++){
+        if (((Math.floor(now / 260) + vf) % 3) === 0) continue;
+        var vfx = bx + 16 + ((vf * 61) % Math.max(20, boxW - 32));
+        var vfy = by + 14 + ((vf * 37) % Math.max(20, boxH - 28));
+        ctx.fillRect(Math.floor(vfx / 2) * 2, Math.floor(vfy / 2) * 2, 2, 2);
       }
     } else if (pal.atmos === 'hq'){
       var hqP = 0.04 + 0.05 * (0.5 + 0.5 * Math.sin(now * 0.005));
@@ -7822,7 +7962,8 @@ function drawFoeArt(x, y, s, foe){
 drawHeader = function(){
   var p = L.pad, y = Math.round(L.headerH * 0.66);
   var lvN = S.level || 1;
-  var code = lvN <= 12 ? (Math.ceil(lvN / 3) + '-' + (((lvN - 1) % 3) + 1)) : ('无尽' + (lvN - 12));
+  var totalMain = LEVELS_TABLE.length || 24;
+  var code = lvN <= totalMain ? (Math.ceil(lvN / 3) + '-' + (((lvN - 1) % 3) + 1)) : ('无尽' + (lvN - totalMain));
   txt(code + ' · ' + CHAPTER.name, p, y, Math.round(W * 0.041), C.ink, 'left', true);
 
   /* 右上角单一「暂停」按钮（重开/声音/回首页统一收进暂停菜单） */

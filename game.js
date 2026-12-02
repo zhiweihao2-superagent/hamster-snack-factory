@@ -3120,6 +3120,118 @@ var EXTRA_LEVELS = [
       [{ type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'shell' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'boss' }, { type: 'glue' }, { type: 'blast' }]
+    ] },
+  /* 第5章 · 焦糖熔炉（13~15关） */
+  { name: '焦糖管道', chapter: '焦糖熔炉', onField: 5, tools: [1,1,1], enemyTier: 4,
+    brief: '熔炉传送带每6.2秒右移1格 · 敌攻加快',
+    mod: { gimmick: 'conveyor', conveyorMs: 6200, chargeMul: 0.85, hpMul: 1.72, atkMul: 1.48, note: '焦糖传送带：底行每6.2秒右移1格！' },
+    waves: [
+      [{ type: 'crate' }, { type: 'shell' }, { type: 'blast' }, { type: 'thief' }],
+      [{ type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'crate' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'shell' }, { type: 'crate' }]
+    ] },
+  { name: '糖浆沸腾', chapter: '焦糖熔炉', onField: 5, tools: [1,1,1], enemyTier: 4,
+    brief: '消除红饼干狂涨技力护盾 · 引信高频来袭',
+    mod: { gimmick: 'gold_cookie', hpMul: 1.80, atkMul: 1.54, note: '焦糖金饼干：消饼干额外+18技力与1.5倍护盾！' },
+    waves: [
+      [{ type: 'blast' }, { type: 'crate' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'blast' }, { type: 'blast' }, { type: 'shell' }, { type: 'crate' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'shell' }]
+    ] },
+  { name: '熔炉总管', chapter: '焦糖熔炉', onField: 5, tools: [1,1,1], enemyTier: 4,
+    brief: '熔炉首领：双质检机配引信重兵镇守',
+    mod: { hpMul: 1.90, atkMul: 1.60, hq: true, note: '熔炉高温高压，优先集火拆弹！' },
+    waves: [
+      [{ type: 'crate' }, { type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'thief' }, { type: 'crate' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }]
+    ] },
+  /* 第6章 · 抹茶温室（16~18关） */
+  { name: '抹茶苗圃', chapter: '抹茶温室', onField: 5, tools: [1,1,1], enemyTier: 4,
+    brief: '温室鼠海来袭 · 击杀溅射邻敌并爆金币',
+    mod: { gimmick: 'swarm', hpMul: 1.35, atkMul: 1.58, note: '温室鼠海：敌群密集，击杀溅射邻敌！' },
+    waves: [
+      [{ type: 'crate' }, { type: 'crate' }, { type: 'shell' }, { type: 'thief' }, { type: 'glue' }],
+      [{ type: 'shell' }, { type: 'blast' }, { type: 'crate' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'crate' }, { type: 'shell' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }],
+      [{ type: 'boss' }, { type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }]
+    ] },
+  { name: '孢子迷雾', chapter: '抹茶温室', onField: 5, tools: [1,1,1], enemyTier: 4,
+    brief: '胶水与抛壳联防 · 敌方出手大幅加快',
+    mod: { hpMul: 1.98, atkMul: 1.64, chargeMul: 0.84, cold: true, note: '孢子迷雾：敌方厚甲且出手加快！' },
+    waves: [
+      [{ type: 'glue' }, { type: 'shell' }, { type: 'crate' }, { type: 'blast' }, { type: 'thief' }],
+      [{ type: 'glue' }, { type: 'glue' }, { type: 'shell' }, { type: 'blast' }, { type: 'crate' }],
+      [{ type: 'boss' }, { type: 'glue' }, { type: 'blast' }, { type: 'shell' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'glue' }, { type: 'blast' }]
+    ] },
+  { name: '温室巨兽', chapter: '抹茶温室', onField: 5, tools: [1,1,1], enemyTier: 5,
+    brief: '每7.5秒锁定聚光列双倍产出 · 决战巨兽',
+    mod: { gimmick: 'spotlight', spotlightMs: 7500, hpMul: 2.10, atkMul: 1.70, note: '温室聚光灯：追着亮光列消除产出×2！' },
+    waves: [
+      [{ type: 'crate' }, { type: 'glue' }, { type: 'shell' }, { type: 'blast' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'glue' }, { type: 'blast' }, { type: 'shell' }],
+      [{ type: 'boss' }, { type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }]
+    ] },
+  /* 第7章 · 量子品控室（19~21关） */
+  { name: '激光扫描', chapter: '量子品控室', onField: 5, tools: [1,1,1], enemyTier: 5,
+    brief: '激光每7秒锁定1列双倍产出 · 高速敌潮',
+    mod: { gimmick: 'spotlight', spotlightMs: 7000, chargeMul: 0.84, hpMul: 2.22, atkMul: 1.76, note: '量子激光列：亮光列产出翻倍！' },
+    waves: [
+      [{ type: 'shell' }, { type: 'blast' }, { type: 'crate' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }],
+      [{ type: 'shell' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'shell' }]
+    ] },
+  { name: '高压隔离', chapter: '量子品控室', onField: 5, tools: [1,1,1], enemyTier: 5,
+    brief: '大招停用 · 合击伤害×1.35且QTE+1.5秒',
+    mod: { gimmick: 'blackout', noUlt: true, hpMul: 2.34, atkMul: 1.82, hq: true, note: '量子隔离：大招停用，靠合击破防！' },
+    waves: [
+      [{ type: 'crate' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }, { type: 'crate' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }]
+    ] },
+  { name: '量子主机', chapter: '量子品控室', onField: 5, tools: [1,1,1], enemyTier: 5,
+    brief: '品控首领：量子质检主机矩阵高频压制',
+    mod: { hpMul: 2.48, atkMul: 1.88, chargeMul: 0.82, hq: true, note: '量子主机高频攻势，善用集火与合击！' },
+    waves: [
+      [{ type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'crate' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }]
+    ] },
+  /* 第8章 · 黄金金库（22~24关） */
+  { name: '金库外闸', chapter: '黄金金库', onField: 5, tools: [1,1,1], enemyTier: 5,
+    brief: '黄金传送带每5.8秒右移1格 · 精锐拦截',
+    mod: { gimmick: 'conveyor', conveyorMs: 5800, hpMul: 2.62, atkMul: 1.94, note: '金库传送带急加速，稳住阵线！' },
+    waves: [
+      [{ type: 'crate' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }, { type: 'crate' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }]
+    ] },
+  { name: '皇家卫队', chapter: '黄金金库', onField: 5, tools: [1,1,1], enemyTier: 5,
+    brief: '黄金饼干充能狂飙 · 敌方高速双引信压境',
+    mod: { gimmick: 'gold_cookie', chargeMul: 0.80, hpMul: 2.78, atkMul: 2.02, hq: true, note: '黄金饼干狂涨技力，速杀双引信！' },
+    waves: [
+      [{ type: 'blast' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'shell' }, { type: 'blast' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }]
+    ] },
+  { name: '金库总验收', chapter: '黄金金库', onField: 5, tools: [1,1,1], enemyTier: 5,
+    brief: '最终决战：三质检机皇室卫队镇守金库',
+    mod: { hpMul: 2.95, atkMul: 2.12, hq: true, note: '黄金金库终极之战，全厂总动员！' },
+    waves: [
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }],
+      [{ type: 'boss' }, { type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }]
     ] }
 ];
 var LEVELS_TABLE = ((RPGR.levels && RPGR.levels.length) ? RPGR.levels.slice() : [CHAPTER]).concat(EXTRA_LEVELS);
@@ -7012,15 +7124,19 @@ function stageYOf(u, isFoe){ return u ? unitY(u) - STAGE2.sprite * 0.45 : floorY
    两侧摆机箱和管道当布景，让 x/y 两轴移动有空间感。 */
 /* 舞台背景图：构建时由 studio 注入成 window.GAME.assets.stage_bg（data URL） */
 var BG_IMG = null;
-/* 按章节映射专属舞台背景（每 3 关一章，与大地图 B1~B4 主题严格对应）：
+/* 按章节映射专属舞台背景（每 3 关一章，零新增图片，复用 4 张底图 + 独立色温/氛围特效覆盖 B1~B8）：
    第1章 B1 烘焙车间 → stage-bg-1（暖光吊灯 + 彩旗 + 零食传送带）
    第2章 B2 物流仓库 → stage-bg-2（黄黑警示带 + 木箱货柜 + 蒸汽管）
    第3章 B3 低温冷库 → stage-bg-5（冰蓝冷库钢板 + 冷气灯 + 飘雪）
-   第4章 B4 总部流水线 → stage-bg-4（红警高压总线 + 警报灯 + 暗红工业墙） */
-var CHAPTER_STAGE_BG = [1, 2, 5, 4];
+   第4章 B4 总部流水线 → stage-bg-4（红警高压总线 + 警报灯 + 暗红工业墙）
+   第5章 B5 焦糖熔炉 → stage-bg-1 + 熔岩橙红调色 + 火星上升
+   第6章 B6 抹茶温室 → stage-bg-2 + 翡翠绿调色 + 荧光花粉
+   第7章 B7 量子品控室 → stage-bg-5 + 赛博蓝紫调色 + 扫描光束
+   第8章 B8 黄金金库 → stage-bg-4 + 皇室鎏金调色 + 金粉闪光 */
+var CHAPTER_STAGE_BG = [1, 2, 5, 4, 1, 2, 5, 4];
 function currentChapterIdx(){
   var lv = Math.max(1, (R && R.cfg && R.cfg.level) || (S && S.level) || 1);
-  return Math.floor((lv - 1) / 3) % 4;
+  return Math.floor((lv - 1) / 3) % CHAPTER_STAGE_BG.length;
 }
 function stageBgImg(){
   if (typeof artFromMap === "function"){
@@ -7076,12 +7192,16 @@ function drawFormationGrid(){
   ctx.restore();
 }
 
-/* 四章主题舞台地板色温与墙面校准（与 B1~B4 车间视觉完全统一） */
+/* 八章主题舞台地板色温与墙面校准（与 B1~B8 车间视觉完全统一） */
 var STAGE_FLOOR_PAL = [
   { top: '#31211d', bot: '#1e1414', grid: 'rgba(255,212,150,.075)', wallDim: 0.02, wallTint: 'rgba(255,170,80,.05)',  atmos: 'bakery' },
   { top: '#242333', bot: '#161522', grid: 'rgba(218,205,245,.07)',  wallDim: 0.04, wallTint: '',                      atmos: 'warehouse' },
   { top: '#1a2f45', bot: '#111f30', grid: 'rgba(160,224,255,.10)',  wallDim: 0.24, wallTint: 'rgba(80,175,255,.08)',  atmos: 'cold' },
-  { top: '#2d182f', bot: '#1a0e21', grid: 'rgba(255,150,190,.09)',  wallDim: 0.02, wallTint: 'rgba(190,62,120,.10)',  atmos: 'hq' }
+  { top: '#2d182f', bot: '#1a0e21', grid: 'rgba(255,150,190,.09)',  wallDim: 0.02, wallTint: 'rgba(190,62,120,.10)',  atmos: 'hq' },
+  { top: '#3b1c14', bot: '#210e0a', grid: 'rgba(255,158,74,.11)',   wallDim: 0.14, wallTint: 'rgba(255,88,28,.16)',   atmos: 'furnace' },
+  { top: '#173025', bot: '#0d1c15', grid: 'rgba(116,238,166,.10)',  wallDim: 0.16, wallTint: 'rgba(46,196,118,.15)',  atmos: 'greenhouse' },
+  { top: '#14203b', bot: '#0a1124', grid: 'rgba(112,226,255,.12)',  wallDim: 0.22, wallTint: 'rgba(68,128,255,.16)',  atmos: 'quantum' },
+  { top: '#302514', bot: '#1b140a', grid: 'rgba(255,218,108,.12)',  wallDim: 0.12, wallTint: 'rgba(255,196,56,.14)',  atmos: 'vault' }
 ];
 
 function drawFloorBg(now, bx, by, bw, bh){
@@ -7119,7 +7239,7 @@ function drawFloorBg(now, bx, by, bw, bh){
       ctx.fillStyle = flg;
       ctx.fillRect(bx + 1, seamY, boxW, boxH - dh);
     }
-    /* 章节专属动态氛围点缀（低温冷库飘雪 / 烘焙暖火星 / 总部警报脉冲） */
+    /* 章节专属动态氛围点缀 */
     if (pal.atmos === 'cold'){
       ctx.fillStyle = 'rgba(215,245,255,0.55)';
       for (var sf = 0; sf < 12; sf++){
@@ -7127,12 +7247,32 @@ function drawFloorBg(now, bx, by, bw, bh){
         var sfy = by + 12 + ((sf * 31 + Math.floor(now * 0.025)) % Math.max(20, boxH - 24));
         ctx.fillRect(Math.floor(sfx / 2) * 2, Math.floor(sfy / 2) * 2, 2, 2);
       }
-    } else if (pal.atmos === 'bakery'){
-      ctx.fillStyle = 'rgba(255,218,125,0.42)';
-      for (var bf = 0; bf < 7; bf++){
+    } else if (pal.atmos === 'bakery' || pal.atmos === 'furnace'){
+      ctx.fillStyle = pal.atmos === 'furnace' ? 'rgba(255,146,64,0.62)' : 'rgba(255,218,125,0.42)';
+      var cntF = pal.atmos === 'furnace' ? 12 : 7;
+      for (var bf = 0; bf < cntF; bf++){
         var bfx = bx + 16 + ((bf * 57 + Math.floor(Math.sin(now * 0.002 + bf) * 10)) % Math.max(20, boxW - 32));
-        var bfy = by + boxH - 12 - ((bf * 37 + Math.floor(now * 0.018)) % Math.max(20, boxH - 28));
+        var bfy = by + boxH - 12 - ((bf * 37 + Math.floor(now * (pal.atmos === 'furnace' ? 0.030 : 0.018))) % Math.max(20, boxH - 28));
         ctx.fillRect(Math.floor(bfx / 2) * 2, Math.floor(bfy / 2) * 2, 2, 2);
+      }
+    } else if (pal.atmos === 'greenhouse'){
+      ctx.fillStyle = 'rgba(138,255,176,0.52)';
+      for (var gf = 0; gf < 10; gf++){
+        var gfx = bx + 14 + ((gf * 49 + Math.floor(Math.sin(now * 0.0018 + gf) * 14)) % Math.max(20, boxW - 28));
+        var gfy = by + 16 + ((gf * 29 + Math.floor(now * 0.014)) % Math.max(20, boxH - 30));
+        ctx.fillRect(Math.floor(gfx / 2) * 2, Math.floor(gfy / 2) * 2, 2, 2);
+      }
+    } else if (pal.atmos === 'quantum'){
+      var qScan = bx + 8 + (Math.floor(now * 0.09) % Math.max(20, boxW - 16));
+      ctx.fillStyle = 'rgba(102,232,255,0.22)';
+      ctx.fillRect(qScan, by + 1, 3, Math.min(boxH, dh));
+    } else if (pal.atmos === 'vault'){
+      ctx.fillStyle = 'rgba(255,230,130,0.62)';
+      for (var vf = 0; vf < 9; vf++){
+        if (((Math.floor(now / 260) + vf) % 3) === 0) continue;
+        var vfx = bx + 16 + ((vf * 61) % Math.max(20, boxW - 32));
+        var vfy = by + 14 + ((vf * 37) % Math.max(20, boxH - 28));
+        ctx.fillRect(Math.floor(vfx / 2) * 2, Math.floor(vfy / 2) * 2, 2, 2);
       }
     } else if (pal.atmos === 'hq'){
       var hqP = 0.04 + 0.05 * (0.5 + 0.5 * Math.sin(now * 0.005));
@@ -10726,7 +10866,8 @@ function drawFoeArt(x, y, s, foe){
 drawHeader = function(){
   var p = L.pad, y = Math.round(L.headerH * 0.66);
   var lvN = S.level || 1;
-  var code = lvN <= 12 ? (Math.ceil(lvN / 3) + '-' + (((lvN - 1) % 3) + 1)) : ('无尽' + (lvN - 12));
+  var totalMain = LEVELS_TABLE.length || 24;
+  var code = lvN <= totalMain ? (Math.ceil(lvN / 3) + '-' + (((lvN - 1) % 3) + 1)) : ('无尽' + (lvN - totalMain));
   txt(code + ' · ' + CHAPTER.name, p, y, Math.round(W * 0.041), C.ink, 'left', true);
 
   /* 右上角单一「暂停」按钮（重开/声音/回首页统一收进暂停菜单） */
@@ -12434,8 +12575,9 @@ var MAP = { selLv: 1, walkFromLv: 0, walkToLv: 0, walk: null, dust: [], scrollY:
 
 function stageCodeOf(lv){
   lv = Math.max(1, lv | 0);
-  if (lv <= 12) return Math.ceil(lv / 3) + '-' + (((lv - 1) % 3) + 1);
-  return '无尽' + (lv - 12);
+  var totalLv = (typeof MAP_CHAPTERS !== 'undefined' && MAP_CHAPTERS.length) ? (MAP_CHAPTERS.length * 3) : 24;
+  if (lv <= totalLv) return Math.ceil(lv / 3) + '-' + (((lv - 1) % 3) + 1);
+  return '无尽' + (lv - totalLv);
 }
 
 function mapUnlockedLv(){
@@ -13003,7 +13145,11 @@ var MAP_CHAPTERS = [
   { id: 1, floor: 'B1', name: '烘焙车间', wall: '#3c251d', wall2: '#4d2f24', trim: '#c97e3c', floorCol: '#593b2a', accent: '#ffd166' },
   { id: 2, floor: 'B2', name: '物流仓库', wall: '#2a2638', wall2: '#353048', trim: '#8c7eb8', floorCol: '#433d57', accent: '#d2c2ff' },
   { id: 3, floor: 'B3', name: '低温冷库', wall: '#192d42', wall2: '#203b57', trim: '#5eaee6', floorCol: '#2e4e6e', accent: '#8cd4ff' },
-  { id: 4, floor: 'B4', name: '总部流水线', wall: '#2c1834', wall2: '#3b2046', trim: '#d66898', floorCol: '#482854', accent: '#ff9ebb' }
+  { id: 4, floor: 'B4', name: '总部流水线', wall: '#2c1834', wall2: '#3b2046', trim: '#d66898', floorCol: '#482854', accent: '#ff9ebb' },
+  { id: 5, floor: 'B5', name: '焦糖熔炉', wall: '#3a1a14', wall2: '#4d241b', trim: '#e07a34', floorCol: '#57281b', accent: '#ffaa5c' },
+  { id: 6, floor: 'B6', name: '抹茶温室', wall: '#163326', wall2: '#1f4534', trim: '#56c284', floorCol: '#254f3c', accent: '#8ef5b4' },
+  { id: 7, floor: 'B7', name: '量子品控室', wall: '#15223b', wall2: '#1d2f52', trim: '#54b8ff', floorCol: '#243a63', accent: '#7ce8ff' },
+  { id: 8, floor: 'B8', name: '黄金金库', wall: '#2e2412', wall2: '#403219', trim: '#e8b948', floorCol: '#52401e', accent: '#ffe27a' }
 ];
 
 function mapStartWalkPath(pts, durMs, onDone){
@@ -13266,7 +13412,7 @@ function drawWorkshopScenery(ci, x, y, w, h, unlocked, now){
         ctx.fillRect(fx, fy, 2, 2);
       }
     }
-  } else {
+  } else if (ci === 3){
     /* B4 总部流水线：钢板铆钉墙 + 2 个真像素旋转大齿轮 + 脉冲像素能量光束 */
     for (var qx = sx0 + 24; qx < sx0 + sw0 - 8; qx += 36){
       mpRect(qx, sy0 + 6, 2, sh0 - 38, '#1a0e21');
@@ -13283,6 +13429,117 @@ function drawWorkshopScenery(ci, x, y, w, h, unlocked, now){
       var eOff = mpSnap((now * 0.06) % Math.max(20, sw0 - 40));
       mpRect(sx0 + 12 + eOff, sy0 + 26, 12, 2, '#ffd166');
       mpRect(sx0 + 12 + ((eOff + 120) % Math.max(20, sw0 - 40)), sy0 + 26, 10, 2, '#ff9ebb');
+    }
+  } else if (ci === 4){
+    /* B5 焦糖熔炉：暗红砖窑墙 + 顶部焦糖熔管 + 中央沸腾焦糖熔锅 + 上升火星 */
+    for (var fbx = sx0 + 14; fbx < sx0 + sw0 - 12; fbx += 28){
+      mpRect(fbx, sy0 + 10, 2, sh0 - 42, 'rgba(18,8,6,0.45)');
+    }
+    /* 焦糖保温顶管 */
+    mpRect(sx0 + 8, sy0 + 22, sw0 - 16, 10, '#1a0a08');
+    mpRect(sx0 + 10, sy0 + 24, sw0 - 20, 6, unlocked ? '#9e411c' : '#362522');
+    mpRect(sx0 + 10, sy0 + 24, sw0 - 20, 2, unlocked ? '#ffaa5c' : '#4f3834');
+    /* 中央大焦糖熔炉 */
+    var fCx = mpSnap(sx0 + sw0 * 0.50), fTop = sy0 + 46;
+    mpBox(fCx - 38, fTop, 76, sh0 - 76, unlocked ? '#592316' : '#261d24', unlocked ? '#d96b2b' : '#4a3d47', unlocked ? '#ffbf69' : null);
+    mpRect(fCx - 26, fTop + 12, 52, 26, '#170806');
+    var glowOn = unlocked && ((Math.floor(now / 260) % 2) === 0);
+    mpRect(fCx - 22, fTop + 16, 44, 18, unlocked ? (glowOn ? '#ff9233' : '#e85d22') : '#38292b');
+    mpRect(fCx - 16, fTop + 20, 32, 8, unlocked ? '#ffe180' : '#4c383b');
+    /* 两侧焦糖浆槽 + 上升火星 */
+    mpBox(sx0 + 18, sy0 + 62, 30, sh0 - 92, unlocked ? '#4a1f16' : '#231b26', unlocked ? '#c75d24' : '#41354a', null);
+    mpBox(sx0 + sw0 - 48, sy0 + 62, 30, sh0 - 92, unlocked ? '#4a1f16' : '#231b26', unlocked ? '#c75d24' : '#41354a', null);
+    if (unlocked){
+      for (var sp = 0; sp < 8; sp++){
+        var spx = mpSnap(sx0 + 22 + ((sp * 43 + Math.floor(Math.sin(now * 0.003 + sp) * 8)) % Math.max(20, sw0 - 44)));
+        var spy = mpSnap(sy0 + sh0 - 36 - ((sp * 23 + Math.floor(now * 0.022)) % Math.max(20, sh0 - 62)));
+        ctx.fillStyle = (sp % 2 === 0) ? '#ffe07d' : '#ff7b38';
+        ctx.fillRect(spx, spy, 2, 2);
+      }
+    }
+  } else if (ci === 5){
+    /* B6 抹茶温室：玻璃温室立柱 + 植物补光灯 + 悬垂藤蔓与抹茶灌木 + 荧光花粉 */
+    for (var gx = sx0 + 28; gx < sx0 + sw0 - 16; gx += 46){
+      mpRect(gx, sy0 + 6, 4, sh0 - 36, '#0d1f18');
+      mpRect(gx + 2, sy0 + 6, 2, sh0 - 36, unlocked ? '#2b6149' : '#23332c');
+    }
+    /* 顶部植物补光灯条 */
+    for (var gl = 0; gl < 3; gl++){
+      var lx = mpSnap(sx0 + sw0 * (0.20 + gl * 0.30)) - 22;
+      mpRect(lx, sy0 + 22, 44, 8, '#0c1c15');
+      mpRect(lx + 2, sy0 + 24, 40, 4, unlocked ? '#8ef5b4' : '#354f42');
+    }
+    /* 温室抹茶种植箱 + 垂坠像素藤蔓 */
+    for (var gp = 0; gp < 3; gp++){
+      var px0 = mpSnap(sx0 + sw0 * (0.18 + gp * 0.32)) - 24;
+      mpBox(px0, sy0 + sh0 - 54, 48, 22, unlocked ? '#5c3c24' : '#2a2430', unlocked ? '#a87544' : '#4a4254', null);
+      mpRect(px0 + 4, sy0 + sh0 - 66, 40, 12, unlocked ? '#2f8a57' : '#263b32');
+      mpRect(px0 + 10, sy0 + sh0 - 72, 28, 8, unlocked ? '#56c284' : '#324d42');
+      mpRect(px0 + 16, sy0 + sh0 - 70, 12, 4, unlocked ? '#b8ffd0' : '#456357');
+    }
+    if (unlocked){
+      for (var pl = 0; pl < 8; pl++){
+        var plx = mpSnap(sx0 + 16 + ((pl * 51 + Math.floor(Math.sin(now * 0.002 + pl) * 10)) % Math.max(20, sw0 - 32)));
+        var ply = mpSnap(sy0 + 34 + ((pl * 27 + Math.floor(now * 0.012)) % Math.max(20, sh0 - 70)));
+        ctx.fillStyle = (pl % 2 === 0) ? '#c2ffd8' : '#73e8a4';
+        ctx.fillRect(plx, ply, 2, 2);
+      }
+    }
+  } else if (ci === 6){
+    /* B7 量子品控室：深蓝科技网格墙 + 双侧脉冲主机柜 + 水平激光扫描光束 */
+    for (var kx = sx0 + 20; kx < sx0 + sw0 - 12; kx += 32){
+      mpRect(kx, sy0 + 6, 2, sh0 - 36, 'rgba(84,184,255,0.12)');
+    }
+    /* 左右量子服务器机柜 */
+    var rks = [sx0 + 16, sx0 + sw0 - 54];
+    for (var ri = 0; ri < 2; ri++){
+      var rx0 = rks[ri];
+      mpBox(rx0, sy0 + 34, 38, sh0 - 66, unlocked ? '#1b2c4f' : '#1e2236', unlocked ? '#54b8ff' : '#3e4766', unlocked ? '#b5e8ff' : null);
+      for (var ly = 0; ly < 4; ly++){
+        var ledOn = unlocked && (((Math.floor(now / 240) + ly + ri) % 3) !== 0);
+        mpRect(rx0 + 8, sy0 + 44 + ly * 14, 10, 4, ledOn ? '#7ce8ff' : '#2b3e66');
+        mpRect(rx0 + 22, sy0 + 44 + ly * 14, 8, 4, ledOn ? '#ff88d1' : '#2b3e66');
+      }
+    }
+    /* 中央全息示波屏 + 水平扫描光束 */
+    var mCx = mpSnap(sx0 + sw0 * 0.50);
+    mpBox(mCx - 34, sy0 + 38, 68, 44, '#0c162b', unlocked ? '#54b8ff' : '#3e4766', null);
+    if (unlocked){
+      for (var wx = 0; wx < 52; wx += 4){
+        var wy = sy0 + 58 + Math.round(Math.sin(now * 0.008 + wx * 0.25) * 9);
+        mpRect(mCx - 26 + wx, wy, 4, 2, '#7ce8ff');
+      }
+      var scanX = mpSnap(sx0 + 14 + ((now * 0.065) % Math.max(20, sw0 - 28)));
+      ctx.fillStyle = 'rgba(124,232,255,0.28)';
+      ctx.fillRect(scanX, sy0 + 24, 4, sh0 - 56);
+    }
+  } else {
+    /* B8 黄金金库：黑曜金钢壁 + 中央巨型圆形金库门 + 两侧金砖堆 + 闪烁金光 */
+    for (var vx = sx0 + 22; vx < sx0 + sw0 - 12; vx += 34){
+      mpRect(vx, sy0 + 6, 2, sh0 - 36, '#1a1409');
+      mpRect(vx + 2, sy0 + 6, 2, sh0 - 36, unlocked ? '#4a3a1d' : '#262130');
+    }
+    /* 中央巨型圆形金库铁门（复用像素齿轮/圆盘风格） */
+    var vCx = mpSnap(sx0 + sw0 * 0.50), vCy = mpSnap(sy0 + 68);
+    mpGear(vCx, vCy, 26, (now * 0.0004) % (Math.PI * 2),
+      unlocked ? '#b88628' : '#362e3d', unlocked ? '#ffe27a' : '#4f4559', '#140f06');
+    mpBox(vCx - 12, vCy - 12, 24, 24, unlocked ? '#6b4d16' : '#241e2e', unlocked ? '#ffe27a' : '#4a4159', null);
+    /* 左右堆叠金砖塔 */
+    var stacks = [sx0 + 20, sx0 + sw0 - 56];
+    for (var si0 = 0; si0 < 2; si0++){
+      var stx = stacks[si0], sty = sy0 + sh0 - 40;
+      mpBox(stx, sty, 36, 10, unlocked ? '#d9a12b' : '#363042', '#171108', unlocked ? '#fff0a8' : null);
+      mpBox(stx + 6, sty - 10, 24, 10, unlocked ? '#e8b948' : '#3d364a', '#171108', unlocked ? '#fff4bd' : null);
+      mpBox(stx + 12, sty - 20, 12, 10, unlocked ? '#ffd866' : '#453d54', '#171108', unlocked ? '#ffffff' : null);
+    }
+    if (unlocked){
+      for (var gl0 = 0; gl0 < 7; gl0++){
+        if (((Math.floor(now / 260) + gl0) % 2) === 0) continue;
+        var glx = mpSnap(sx0 + 18 + ((gl0 * 53) % Math.max(20, sw0 - 36)));
+        var gly = mpSnap(sy0 + 30 + ((gl0 * 29) % Math.max(20, sh0 - 66)));
+        ctx.fillStyle = '#fff3b0';
+        ctx.fillRect(glx, gly, 2, 2);
+      }
     }
   }
 
@@ -13420,17 +13677,19 @@ function drawMapPage(){
   var innerX = pad + 4, innerW = W - (pad + 4) * 2;
 
   /* 纵深世界坐标（世界 Y=0 在大本营顶） */
+  var totalCh = MAP_CHAPTERS.length;
+  var totalLv = totalCh * 3;
   var campH = 114;
   var floorH = 156;
   var stairGap = 24;   /* 楼层之间留出楼梯过渡带 */
-  var worldH = campH + 4 * (floorH + stairGap) + 28;
+  var worldH = campH + totalCh * (floorH + stairGap) + 34;
   MAP.maxScroll = Math.max(0, worldH - vpH);
 
-  /* 计算 12 个关卡在世界坐标里的脚底位置 (wx, wy) + 楼梯两端点 */
+  /* 计算所有关卡在世界坐标里的脚底位置 (wx, wy) + 楼梯两端点 */
   var nodeWPos = {};
   var floorY = [];
   var stairInfo = []; /* stairInfo[ci] = 从第 ci 层下到第 ci+1 层的楼梯 */
-  for (var ci = 0; ci < 4; ci++){
+  for (var ci = 0; ci < totalCh; ci++){
     var fyTop = campH + stairGap + ci * (floorH + stairGap);
     var walkY = fyTop + floorH - 30;  /* 地面踩踏线 */
     floorY[ci] = { top: fyTop, walkY: walkY };
@@ -13444,7 +13703,7 @@ function drawMapPage(){
         floor: ci
       };
     }
-    if (ci < 3){
+    if (ci < totalCh - 1){
       var onRight = (ci % 2 === 0);
       var stX = Math.round(innerX + innerW * (onRight ? 0.86 : 0.14));
       var stBotX = Math.round(innerX + innerW * (onRight ? 0.78 : 0.22));
@@ -13498,8 +13757,8 @@ function drawMapPage(){
 
   /* 首次进入且有刚通关走路任务 → 启动小仓鼠沿走廊/下楼梯走到下一关 */
   if (!MAP.walk && MAP.walkFromLv && MAP.walkToLv && !SHOP.event){
-    var pFrom = nodeWPos[Math.min(12, MAP.walkFromLv)] || nodeWPos[1];
-    var pTo = nodeWPos[Math.min(12, MAP.walkToLv)] || nodeWPos[12];
+    var pFrom = nodeWPos[Math.min(totalLv, MAP.walkFromLv)] || nodeWPos[1];
+    var pTo = nodeWPos[Math.min(totalLv, MAP.walkToLv)] || nodeWPos[totalLv];
     MAP.walkFromLv = 0;
     MAP.walkToLv = 0;
     MAP.autoScroll = true;
@@ -13510,7 +13769,7 @@ function drawMapPage(){
   }
 
   /* 计算小仓鼠当前世界坐标 (hxW, hyW) */
-  var curAnchor = nodeWPos[Math.min(12, MAP.selLv)] || nodeWPos[1];
+  var curAnchor = nodeWPos[Math.min(totalLv, MAP.selLv)] || nodeWPos[1];
   var hxW = curAnchor.x, hyW = curAnchor.y, facingLeft = false, walking = false, onStair = false;
   if (MAP.walk){
     var sm = mapSampleWalk(MAP.walk, now);
@@ -13625,50 +13884,55 @@ function drawMapPage(){
     }
   }
 
-  /* --- B1 ~ B4：4 个独立主题车间剖面 --- */
-  for (var ci2 = 0; ci2 < 4; ci2++){
+  /* --- B1 ~ B8：独立主题车间剖面（纯像素程序化绘制，零新增贴图） --- */
+  for (var ci2 = 0; ci2 < totalCh; ci2++){
     var fy = floorY[ci2].top + syOff;
+    if (fy + floorH < vpTop - 30 || fy > vpBot + 30) continue;
     var chUnlocked = maxLv >= ci2 * 3 + 1;
     drawWorkshopScenery(ci2, innerX, fy, innerW, floorH, chUnlocked, now);
   }
 
-  /* --- 连接上下楼层的像素楼梯（B0→B1、B1→B2、B2→B3、B3→B4） --- */
+  /* --- 连接上下楼层的像素楼梯（B0→B1、B1→B2…B7→B8） --- */
   drawPixelStaircase(entryStair.topX, entryStair.topY + syOff, entryStair.botX, entryStair.botY + syOff, true);
-  for (var si2 = 0; si2 < 3; si2++){
+  for (var si2 = 0; si2 < totalCh - 1; si2++){
     var st = stairInfo[si2];
+    if (st.botY + syOff < vpTop - 40 || st.topY + syOff > vpBot + 40) continue;
     drawPixelStaircase(st.topX, st.topY + syOff, st.botX, st.botY + syOff, maxLv >= (si2 + 1) * 3 + 1);
   }
 
   /* --- 车间像素铭牌（绘制在楼梯上层且水平居中，绝不被左右楼梯遮挡） --- */
-  for (var ciLbl = 0; ciLbl < 4; ciLbl++){
+  for (var ciLbl = 0; ciLbl < totalCh; ciLbl++){
     var chL = MAP_CHAPTERS[ciLbl] || MAP_CHAPTERS[0];
     var fyL = floorY[ciLbl].top + syOff;
+    if (fyL + floorH < vpTop - 30 || fyL > vpBot + 30) continue;
     var unL = maxLv >= ciLbl * 3 + 1;
     var lblTxt = chL.floor + ' · ' + chL.name + (unL ? '' : '（未解锁）');
-    var signW = unL ? 112 : 152, signH = 20;
+    var signW = unL ? 118 : 156, signH = 20;
     var signX = mpSnap(innerX + innerW / 2 - signW / 2);
     var signY = mpSnap(fyL + 4);
     mpBox(signX, signY, signW, signH, '#161024', unL ? chL.accent : '#554d6e', unL ? '#fff3cc' : null);
     txt(lblTxt, signX + signW / 2, signY + 13.5, 9, unL ? chL.accent : '#8b82a6', 'center', true);
   }
 
-  /* --- 同层地板像素虚线 + 12 个纯像素立体站台节点 --- */
+  /* --- 同层地板像素虚线 + 24 个纯像素立体站台节点 --- */
   var lvTable = (RULES && RULES.rpg && RULES.rpg.levels) || [];
   var slotUnlockHint = { 2: '3人位', 4: '4人位', 6: '5人位' };
-  for (var ci3 = 0; ci3 < 4; ci3++){
+  for (var ci3 = 0; ci3 < totalCh; ci3++){
     var lvA = ci3 * 3 + 1, lvC = ci3 * 3 + 3;
     var pA = nodeWPos[lvA], pC = nodeWPos[lvC];
-    var minX = mpSnap(Math.min(pA.x, pC.x)), maxX = mpSnap(Math.max(pA.x, pC.x));
     var dashY = mpSnap(pA.y + syOff + 6);
+    if (dashY < vpTop - 20 || dashY > vpBot + 20) continue;
+    var minX = mpSnap(Math.min(pA.x, pC.x)), maxX = mpSnap(Math.max(pA.x, pC.x));
     var dashCol = (maxLv > lvA) ? '#ffd98a' : '#4a4361';
     for (var dxP = minX; dxP < maxX; dxP += 10){
       mpRect(dxP, dashY, 6, 2, dashCol);
     }
   }
 
-  for (var lv2 = 1; lv2 <= 12; lv2++){
+  for (var lv2 = 1; lv2 <= totalLv; lv2++){
     var np = nodeWPos[lv2];
     var sx = mpSnap(np.x), sy = mpSnap(np.y + syOff);
+    if (sy < vpTop - 50 || sy > vpBot + 50) continue;
     var cfg = lvTable[lv2 - 1] || {};
     var isBoss = (lv2 % 3 === 0);
     var isCleared = lv2 < maxLv;
@@ -13729,10 +13993,10 @@ function drawMapPage(){
     }
   }
 
-  /* 12 关全通后：B4 底部无尽夜班像素传送门 */
-  if (maxLv > 12){
-    var exY = mpSnap(floorY[3].top + floorH + 6 + syOff);
-    mpBox(innerX + 14, exY, innerW - 28, 24, MAP.selLv > 12 ? '#5c3816' : '#2a203e', '#ffd166', '#fff0b3');
+  /* 全通后：最底层 B8 底部无尽夜班像素传送门 */
+  if (maxLv > totalLv){
+    var exY = mpSnap(floorY[totalCh - 1].top + floorH + 6 + syOff);
+    mpBox(innerX + 14, exY, innerW - 28, 24, MAP.selLv > totalLv ? '#5c3816' : '#2a203e', '#ffd166', '#fff0b3');
     txt('★ 地下深层无尽夜班 · 第 ' + maxLv + ' 关（点此挑战）', W / 2, exY + 15.5, 9.5, '#ffd98a', 'center', true);
     if (exY > vpTop && exY < vpBot){
       shopHit(innerX + 14, exY, innerW - 28, 24, function(){ MAP.selLv = maxLv; sfx('tap'); });
@@ -13784,7 +14048,7 @@ function drawMapPage(){
   ctx.fillRect(0, vpTop - 1, W, 1);
 
   var hY = 34;
-  var curChIdx = Math.min(3, Math.max(0, Math.ceil(Math.min(12, MAP.selLv) / 3) - 1));
+  var curChIdx = Math.min(totalCh - 1, Math.max(0, Math.ceil(Math.min(totalLv, MAP.selLv) / 3) - 1));
   var curCh = MAP_CHAPTERS[curChIdx];
   txt('工厂地图', pad, hY, Math.round(W * 0.044), C.ink, 'left', true);
   txt(curCh.floor + '·' + curCh.name + '  上下滑动看全厂', pad + 82, hY - 1, 9, curCh.accent, 'left', true);
