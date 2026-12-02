@@ -13674,36 +13674,98 @@ function drawWorkshopScenery(ci, x, y, w, h, unlocked, now){
   ctx.restore();
 }
 
-/* 绘制连接上下两层的纯像素阶梯楼梯（暗外框 + 8级立体像素台阶 + 阶梯像素扶手 + 像素下箭头） */
+/* 绘制与 B0～B8 16-bit 暖木画风完全统一的像素木梯（栗棕柔描边 + 暖橡木双扶手 + 圆木榫头横档 + 墙面柔投影） */
 function drawPixelStaircase(xTop, yTop, xBot, yBot, unlocked){
-  var steps = 8;
-  ctx.save();
-  for (var i = 0; i <= steps; i++){
-    var t = i / steps;
-    var sx = mpSnap(xTop + (xBot - xTop) * t);
-    var sy = mpSnap(yTop + (yBot - yTop) * t);
-    mpRect(sx - 14, sy - 4, 28, 10, '#120c1c');
-    mpRect(sx - 12, sy, 24, 4, unlocked ? '#8c5c2b' : '#2e293d');
-    mpRect(sx - 12, sy - 2, 24, 4, unlocked ? '#d99e4e' : '#4a435e');
-    mpRect(sx - 12, sy - 2, 24, 2, unlocked ? '#fff0b3' : '#6b6282');
-  }
-  var railOut = '#120c1c';
-  var railCol = unlocked ? '#ffd166' : '#645c7a';
-  mpRect(xTop - 14, yTop - 12, 4, 12, railOut); mpRect(xTop - 12, yTop - 10, 2, 10, railCol);
-  mpRect(xTop + 10, yTop - 12, 4, 12, railOut); mpRect(xTop + 12, yTop - 10, 2, 10, railCol);
-  mpRect(xBot - 14, yBot - 12, 4, 12, railOut); mpRect(xBot - 12, yBot - 10, 2, 10, railCol);
-  mpRect(xBot + 10, yBot - 12, 4, 12, railOut); mpRect(xBot + 12, yBot - 10, 2, 10, railCol);
-  mpLine(xTop - 12, yTop - 12, xBot - 12, yBot - 12, railOut);
-  mpLine(xTop - 12, yTop - 10, xBot - 12, yBot - 10, railCol);
-  mpLine(xTop + 12, yTop - 12, xBot + 12, yBot - 12, railOut);
-  mpLine(xTop + 12, yTop - 10, xBot + 12, yBot - 10, railCol);
+  var outCol = unlocked ? '#472414' : '#251e33';
+  var shdCol = unlocked ? '#8c4a20' : '#3c344f';
+  var midCol = unlocked ? '#cc7e39' : '#564c6e';
+  var hiCol  = unlocked ? '#f7c572' : '#766a91';
+  var pegCol = unlocked ? '#ffe8ad' : '#968ab0';
 
-  /* 中央纯像素向下三角箭头 */
-  var mx = mpSnap((xTop + xBot) / 2), my = mpSnap((yTop + yBot) / 2);
-  mpRect(mx - 6, my - 4, 12, 4, '#120c1c');
-  mpRect(mx - 4, my, 8, 4, '#120c1c');
-  mpRect(mx - 4, my - 2, 8, 2, unlocked ? '#fff0b3' : '#645c7a');
-  mpRect(mx - 2, my, 4, 2, unlocked ? '#fff0b3' : '#645c7a');
+  var halfW = 11;
+  var railTopY = Math.round(yTop - 6);
+  var railBotY = Math.round(yBot + 2);
+  var totalDy = Math.max(16, railBotY - railTopY);
+  var dxTotal = xBot - xTop;
+  var steps = Math.max(6, Math.round(totalDy / 18));
+
+  function railXAt(y){
+    var u = Math.max(0, Math.min(1, (y - yTop) / Math.max(1, yBot - yTop)));
+    return Math.round(xTop + dxTotal * u);
+  }
+
+  ctx.save();
+  /* 1. 轻柔墙面投影（让木梯自然贴在 16-bit 房间墙面上） */
+  ctx.fillStyle = 'rgba(20,11,10,0.32)';
+  for (var py0 = railTopY; py0 <= railBotY; py0 += 2){
+    var rx0 = railXAt(py0);
+    ctx.fillRect(rx0 - halfW + 1, py0 + 2, 5, 2);
+    ctx.fillRect(rx0 + halfW - 1, py0 + 2, 5, 2);
+  }
+  for (var si0 = 1; si0 < steps; si0++){
+    var ry0 = Math.round(railTopY + (totalDy * si0) / steps);
+    var cx0 = railXAt(ry0);
+    ctx.fillRect(cx0 - halfW + 2, ry0 + 2, halfW * 2 - 2, 4);
+  }
+
+  /* 2. 暖木阶梯横档（先画横档再压双侧立柱，木榫衔接更自然） */
+  for (var si = 1; si < steps; si++){
+    var ry = Math.round(railTopY + (totalDy * si) / steps);
+    var cx = railXAt(ry);
+    var lx = cx - halfW + 1;
+    var rw = halfW * 2 - 2;
+    /* 栗棕暗描边 */
+    ctx.fillStyle = outCol;
+    ctx.fillRect(lx, ry - 2, rw, 7);
+    /* 暖橡木上高光 + 中间木色 + 底阴影 */
+    ctx.fillStyle = hiCol;
+    ctx.fillRect(lx, ry - 1, rw, 1);
+    ctx.fillStyle = midCol;
+    ctx.fillRect(lx, ry, rw, 3);
+    ctx.fillStyle = shdCol;
+    ctx.fillRect(lx, ry + 3, rw, 1);
+    /* 轻微木纹小高光点 */
+    ctx.fillStyle = hiCol;
+    ctx.fillRect(cx - 3 + ((si % 3) - 1) * 3, ry, 3, 1);
+  }
+
+  /* 3. 左右暖橡木立柱（1px 栗棕描边 + 高光 + 木色 + 暗面，按 2px 像素阶梯平滑衔接） */
+  for (var py = railTopY; py <= railBotY; py += 2){
+    var rx = railXAt(py);
+    for (var side = -1; side <= 1; side += 2){
+      var bx = rx + side * halfW - 2;
+      ctx.fillStyle = outCol;
+      ctx.fillRect(bx - 1, py, 6, 2);
+      ctx.fillStyle = hiCol;
+      ctx.fillRect(bx, py, 1, 2);
+      ctx.fillStyle = midCol;
+      ctx.fillRect(bx + 1, py, 2, 2);
+      ctx.fillStyle = shdCol;
+      ctx.fillRect(bx + 3, py, 1, 2);
+    }
+  }
+
+  /* 4. 顶部圆润木柱帽 + 底部收口 + 每个横档两端的圆木榫钉 */
+  for (var side2 = -1; side2 <= 1; side2 += 2){
+    var topCapX = railXAt(railTopY) + side2 * halfW - 3;
+    ctx.fillStyle = outCol;
+    ctx.fillRect(topCapX, railTopY - 3, 7, 4);
+    ctx.fillStyle = hiCol;
+    ctx.fillRect(topCapX + 1, railTopY - 2, 5, 1);
+    ctx.fillStyle = midCol;
+    ctx.fillRect(topCapX + 1, railTopY - 1, 5, 1);
+
+    var botCapX = railXAt(railBotY) + side2 * halfW - 3;
+    ctx.fillStyle = outCol;
+    ctx.fillRect(botCapX, railBotY, 7, 2);
+  }
+  ctx.fillStyle = pegCol;
+  for (var si2 = 1; si2 < steps; si2++){
+    var ry2 = Math.round(railTopY + (totalDy * si2) / steps);
+    var cx2 = railXAt(ry2);
+    ctx.fillRect(cx2 - halfW - 1, ry2, 2, 2);
+    ctx.fillRect(cx2 + halfW - 1, ry2, 2, 2);
+  }
   ctx.restore();
 }
 
