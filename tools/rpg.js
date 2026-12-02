@@ -5158,6 +5158,41 @@ function drawTutorialResourcePage(now){
       Math.max(16, Math.round(W * 0.044)), '#241d2e', 'center', true);
 }
 
+/* 经典像素风白色食指指向手套（食指尖精准落在 (x, y)） */
+var PIXEL_HAND_ROWS = [
+  '...OO........',
+  '..OHWO.......',
+  '..OHWO.......',
+  '..OHWO.......',
+  '..OHWOOO.....',
+  '..OHWOWWOO...',
+  '..OHWOWWOWOO.',
+  'OOOWWWWWWWWO.',
+  'OHWWWWWWWWWO.',
+  '.OWWWWWWWSSO.',
+  '..OWWWWWSSO..',
+  '...OYYYYYYO..',
+  '...OOOOOOOO..'
+];
+function drawPixelHand(x, y, u){
+  var s = u || 2;
+  var ox = Math.round(x - 3.5 * s);
+  var oy = Math.round(y);
+  for (var hr = 0; hr < PIXEL_HAND_ROWS.length; hr++){
+    var rowStr = PIXEL_HAND_ROWS[hr];
+    for (var hc = 0; hc < rowStr.length; hc++){
+      var ch = rowStr[hc];
+      if (ch === '.') continue;
+      ctx.fillStyle = ch === 'O' ? '#24150e'
+                    : ch === 'H' ? '#ffffff'
+                    : ch === 'W' ? '#fff4e0'
+                    : ch === 'S' ? '#dec9a4'
+                    : '#ffd166';
+      ctx.fillRect(ox + hc * s, oy + hr * s, s, s);
+    }
+  }
+}
+
 function drawFocusTutorial(now){
   var ft = R.focusTut;
   if (!ft || !ft.foe || !ft.foe.alive || !L) return;
@@ -5195,7 +5230,7 @@ function drawFocusTutorial(now){
   ctx.stroke();
   ctx.globalAlpha = 1;
 
-  /* 2px 像素小手点击动画（指向目标敌人） */
+  /* 2px 像素小手点击动画（食指尖指向目标敌人） */
   var tapCycle = ((now - ft.t0) % 950) / 950;
   var tapDown = tapCycle < 0.35 ? (tapCycle / 0.35)
               : tapCycle < 0.65 ? (1 - (tapCycle - 0.35) / 0.30) : 0;
@@ -5211,34 +5246,7 @@ function drawFocusTutorial(now){
     ctx.stroke();
     ctx.restore();
   }
-  var handRows = [
-    '....OO....',
-    '...OWWO...',
-    '...OWWO...',
-    '...OWWO...',
-    '...OWWOOO.',
-    '.O.OWWOWWO',
-    'OWOOWWOWWO',
-    'OWWWWWWWWO',
-    '.OWWWWWSSO',
-    '..OWWWWSSO',
-    '..OYYYYYYO',
-    '..OOOOOOOO'
-  ];
-  var u2 = 2;
-  var hyOff = Math.round((1 - tapDown) * 7);
-  for (var hr = 0; hr < handRows.length; hr++){
-    var rowStr = handRows[hr];
-    for (var hc = 0; hc < rowStr.length; hc++){
-      var ch = rowStr[hc];
-      if (ch === '.') continue;
-      ctx.fillStyle = ch === 'O' ? '#24150e'
-                    : ch === 'W' ? '#fff7e8'
-                    : ch === 'S' ? '#e2cfa8'
-                    : '#ffd166';
-      ctx.fillRect(hx + (hc - 4) * u2, hy + hyOff + hr * u2, u2, u2);
-    }
-  }
+  drawPixelHand(hx, hy + Math.round((1 - tapDown) * 7), 2);
 
   /* 棋盘上半部大字说明卡（不遮挡舞台上的敌人） */
   var x = L.pad + 6, w = W - (L.pad + 6) * 2;
@@ -6342,34 +6350,8 @@ function drawComboQte(now){
 
     /* 2px 像素风指向小手（食指尖精准落在 (hx, hy)） */
     var px0 = Math.round(hx), py0 = Math.round(hy + (1 - pressT) * 4);
-    var u2 = 2;
-    var handRows = [
-      '....OO....',
-      '...OWWO...',
-      '...OWWO...',
-      '...OWWO...',
-      '...OWWOOO.',
-      '.O.OWWOWWO',
-      'OWOOWWOWWO',
-      'OWWWWWWWWO',
-      '.OWWWWWSSO',
-      '..OWWWWSSO',
-      '..OYYYYYYO',
-      '..OOOOOOOO'
-    ];
     ctx.globalAlpha = handAlpha;
-    for (var hr = 0; hr < handRows.length; hr++){
-      var rowStr = handRows[hr];
-      for (var hc = 0; hc < rowStr.length; hc++){
-        var ch = rowStr[hc];
-        if (ch === '.') continue;
-        ctx.fillStyle = ch === 'O' ? '#24150e'
-                      : ch === 'W' ? '#fff7e8'
-                      : ch === 'S' ? '#e2cfa8'
-                      : '#ffd166';
-        ctx.fillRect(px0 + (hc - 4) * u2, py0 + hr * u2, u2, u2);
-      }
-    }
+    drawPixelHand(px0, py0, 2);
     ctx.restore();
   }
 
