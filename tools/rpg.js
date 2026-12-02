@@ -7038,11 +7038,14 @@ draw = function(){
   _rpgDrawOverlay();
   if (S.phase === 'play'){
     var nowO = performance.now();
+    var hasSafe = (typeof SAFE_TOP !== 'undefined' && SAFE_TOP) || (typeof SAFE_BOT !== 'undefined' && SAFE_BOT);
+    if (hasSafe){ ctx.save(); ctx.translate(0, SAFE_TOP || 0); }
     drawBoardLinkOverlay(nowO);
     drawFrenzyAndComboHud(nowO);
     drawStarGuides(nowO);
     drawIntroOverlay();
     if (R.paused && typeof drawPauseModal === 'function') drawPauseModal();
+    if (hasSafe) ctx.restore();
   }
 };
 
