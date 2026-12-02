@@ -2237,52 +2237,29 @@ function drawPixelStaircase(xTop, yTop, xBot, yBot, unlocked){
   ctx.restore();
 }
 
-/* 绘制顶层大本营的 3 个 16-bit 萌系像素房间内部剖面（休息室 / 组装车间 / 小卖部） */
+/* B0 顶部三连间（休息室 / 组装车间 / 小卖部）的无缝可点功能区与底部紧凑铭牌 */
 function drawMapBuilding(x, y, w, h, kind, title, sub, alertText, onTap){
   var sx = mpSnap(x), sy = mpSnap(y), sw = mpSnap(w), sh = mpSnap(h);
-  var imgKey = kind === 'team' ? 'bld-team' : (kind === 'fuse' ? 'bld-fuse' : 'bld-shop');
-  var bImg = (typeof artFromMap === 'function' && typeof unitArtMap === 'function')
-    ? artFromMap(unitArtMap(), [imgKey]) : null;
   var bdCol = kind === 'team' ? '#8ce0a8' : (kind === 'fuse' ? '#7ec8f5' : '#f2b84b');
 
   ctx.save();
-  if (bImg && bImg.width > 0 && bImg.height > 0){
-    /* 保持原图纵横比绘制 16-bit 房间内部剖面，最大化展示室内道具 */
-    ctx.imageSmoothingEnabled = false;
-    var tagH = 22, tagY = sy + sh - tagH + 2;
-    var availH = Math.max(24, tagY - sy - 2);
-    var availW = sw;
-    var sc = Math.min(availW / bImg.width, availH / bImg.height);
-    var dw = Math.round(bImg.width * sc), dh = Math.round(bImg.height * sc);
-    var dx = Math.round(sx + (sw - dw) / 2);
-    var dy = Math.round(tagY - 2 - dh);
-
-    /* 房间剖面投影框：让内部房间在 B0 暖木大厅背景上更立体突出 */
-    ctx.fillStyle = 'rgba(10,6,18,0.55)';
-    ctx.fillRect(dx + 2, dy + 4, dw, dh);
-    ctx.drawImage(bImg, dx, dy, dw, dh);
-
-    /* 底部紧凑深紫像素铭牌条：标题 + 副标题清晰不遮挡室内主景 */
-    rr(sx + 1, tagY, sw - 2, tagH, 5);
-    ctx.fillStyle = 'rgba(18,13,30,0.90)';
-    ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = bdCol;
-    ctx.stroke();
-    txt(title, sx + sw / 2, tagY + 10.5, 9.5, '#fff5e0', 'center', true);
-    txt(sub, sx + sw / 2, tagY + 19.5, 7.5, '#d5cbe8', 'center');
-  } else {
-    mpRect(sx + 4, sy + sh - 4, sw, 6, 'rgba(8,5,16,0.55)');
-    var wallCol = kind === 'team' ? '#3f3259' : (kind === 'fuse' ? '#273d52' : '#523426');
-    mpBox(sx, sy + 14, sw, sh - 14, wallCol, bdCol, null);
-    txt(title, sx + sw / 2, sy + 46, 10.5, '#fff5e0', 'center', true);
-    txt(sub, sx + sw / 2, sy + 59, 8.0, '#cfc5e8', 'center');
-  }
+  /* 底部紧凑深紫像素铭牌条：紧贴地板上方（高于 B0→B1 楼梯起点，绝不被楼梯遮挡） */
+  var tagH = 22, tagW = Math.max(54, sw - 12);
+  var tagX = Math.round(sx + (sw - tagW) / 2);
+  var tagY = sy + sh - tagH - 4;
+  rr(tagX, tagY, tagW, tagH, 5);
+  ctx.fillStyle = 'rgba(18,13,30,0.88)';
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = bdCol;
+  ctx.stroke();
+  txt(title, sx + sw / 2, tagY + 10.5, 9.5, '#fff5e0', 'center', true);
+  txt(sub, sx + sw / 2, tagY + 19.5, 7.5, '#d5cbe8', 'center');
 
   if (alertText){
     var ap = 0.55 + 0.45 * Math.sin(performance.now() * 0.011);
-    var aw = 50, ah = 16, ax = mpSnap(sx + (sw - aw) / 2), ay = sy - 6;
-    ctx.globalAlpha = 0.78 + 0.22 * ap;
+    var aw = 50, ah = 16, ax = mpSnap(sx + (sw - aw) / 2), ay = sy + 4;
+    ctx.globalAlpha = 0.80 + 0.20 * ap;
     mpBox(ax, ay, aw, ah, '#ffd166', '#331b12', '#fff7cc');
     txt(alertText, ax + aw / 2, ay + 11, 8, '#24150e', 'center', true);
   }
@@ -2310,7 +2287,7 @@ function drawMapPage(){
   /* 纵深世界坐标（世界 Y=0 在大本营顶） */
   var totalCh = MAP_CHAPTERS.length;
   var totalLv = totalCh * 3;
-  var campH = 152;
+  var campH = 186;
   var floorH = 156;
   var stairGap = 24;   /* 楼层之间留出楼梯过渡带 */
   var worldH = campH + totalCh * (floorH + stairGap) + 34;
@@ -2450,7 +2427,7 @@ function drawMapPage(){
     mpRect(W - pad - 4, rvY, 2, 2, '#5e527d');
   }
 
-  /* --- B0：顶部「仓鼠大本营」16-bit 像素大厅背景 --- */
+  /* --- B0：顶部「仓鼠大本营」一体化三连间 16-bit 像素横剖面 --- */
   var campY = mpSnap(syOff + 6);
   var campRoomH = Math.max(24, (syOff + campFloorY) - campY);
   var campBgImg = (typeof artFromMap === 'function' && typeof unitArtMap === 'function')
@@ -2461,24 +2438,16 @@ function drawMapPage(){
     ctx.rect(innerX, campY, innerW, campRoomH);
     ctx.clip();
     ctx.imageSmoothingEnabled = false;
-    var cSrcH = Math.round(campBgImg.height * 0.80);
-    var cSc = Math.max(innerW / campBgImg.width, campRoomH / cSrcH);
-    var cDw = Math.round(campBgImg.width * cSc), cDh = Math.round(cSrcH * cSc);
-    var cDx = Math.round(innerX + (innerW - cDw) / 2);
-    var cDy = Math.round(campY + Math.min(0, (campRoomH - cDh) * 0.16));
-    ctx.drawImage(campBgImg, 0, 0, campBgImg.width, cSrcH, cDx, cDy, cDw, cDh);
-    /* 轻压一层暖暗柔雾让 3 个房间与铭牌更清晰突出 */
-    ctx.fillStyle = 'rgba(18,12,26,0.22)';
-    ctx.fillRect(innerX, campY, innerW, campRoomH);
-    ctx.fillStyle = 'rgba(10,6,18,0.28)';
-    ctx.fillRect(innerX, campY, innerW, 6);
-    /* 轻盈暖黄串灯微粒 */
-    ctx.fillStyle = '#fff0b3';
-    for (var cp0 = 0; cp0 < 5; cp0++){
-      var cpx = mpSnap(innerX + 22 + ((cp0 * 67 + Math.floor(Math.sin(now * 0.002 + cp0) * 10)) % Math.max(20, innerW - 44)));
-      var cpy = mpSnap(campY + 14 + ((cp0 * 23 + Math.floor(now * -0.012 + 9999)) % Math.max(16, campRoomH - 22)));
-      ctx.fillRect(cpx, cpy, 2, 2);
-    }
+    /* 严格按宽度 100% 铺满（左右零裁切），保证 休息室 / 组装车间 / 小卖部 严格 1/3 对齐 */
+    var cSc = innerW / campBgImg.width;
+    var cDw = innerW;
+    var cDh = Math.round(campBgImg.height * cSc);
+    var cDx = innerX;
+    var cDy = Math.round(campY + Math.min(0, (campRoomH - cDh) * 0.32));
+    ctx.drawImage(campBgImg, 0, 0, campBgImg.width, campBgImg.height, cDx, cDy, cDw, cDh);
+    /* 极轻顶边投影，不盖灰雾，完整保留明亮温馨的 16-bit 三连间色彩 */
+    ctx.fillStyle = 'rgba(10,6,18,0.18)';
+    ctx.fillRect(innerX, campY, innerW, 4);
     ctx.restore();
   } else {
     mpRect(innerX, campY, innerW, campH - 8, '#281f3b');
@@ -2491,11 +2460,12 @@ function drawMapPage(){
   for (var ftx = innerX + 24; ftx < innerX + innerW; ftx += 32){
     mpRect(ftx, syOff + campFloorY + 4, 2, 14, 'rgba(12,8,20,0.42)');
   }
-  mpBox(innerX + 6, campY + 2, 172, 18, '#1b1329', '#e8b36b', '#fff0c4');
+  mpBox(innerX + 6, campY + 2, 172, 18, 'rgba(27,19,41,0.88)', '#e8b36b', '#fff0c4');
   txt('B0 · 仓鼠大本营（点房间进入）', innerX + 92, campY + 14, 8.5, '#fff3d6', 'center', true);
 
-  var bGap = 8, bW = Math.floor((innerW - 16 - bGap * 2) / 3), bH = 108, bY = campY + 20;
-  var bX0 = innerX + 8, bX1 = bX0 + bW + bGap, bX2 = bX1 + bW + bGap;
+  /* 三个无缝功能区严格 1:1 对齐三连间（左 1/3 休息室 · 中 1/3 组装车间 · 右 1/3 小卖部） */
+  var bW = Math.floor(innerW / 3), bH = campRoomH - 20, bY = campY + 20;
+  var bX0 = innerX, bX1 = innerX + bW, bX2 = innerX + bW * 2;
 
   var anyGearAlert = false;
   if (typeof ratHasUnseenGear === 'function'){
