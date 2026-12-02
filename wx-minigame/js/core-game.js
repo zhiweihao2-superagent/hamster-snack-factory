@@ -13707,7 +13707,7 @@ function drawPixelStaircase(xTop, yTop, xBot, yBot, unlocked){
   ctx.restore();
 }
 
-/* 绘制顶层大本营的 3 栋 16-bit 萌系像素建筑（休息室 / 组装车间 / 小卖部） */
+/* 绘制顶层大本营的 3 个 16-bit 萌系像素房间内部剖面（休息室 / 组装车间 / 小卖部） */
 function drawMapBuilding(x, y, w, h, kind, title, sub, alertText, onTap){
   var sx = mpSnap(x), sy = mpSnap(y), sw = mpSnap(w), sh = mpSnap(h);
   var imgKey = kind === 'team' ? 'bld-team' : (kind === 'fuse' ? 'bld-fuse' : 'bld-shop');
@@ -13717,26 +13717,24 @@ function drawMapBuilding(x, y, w, h, kind, title, sub, alertText, onTap){
 
   ctx.save();
   if (bImg && bImg.width > 0 && bImg.height > 0){
-    /* 轻地面投影 */
-    ctx.fillStyle = 'rgba(8,5,16,0.48)';
-    ctx.beginPath();
-    ctx.ellipse(sx + sw / 2, sy + sh - 10, sw * 0.44, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    /* 保持原图纵横比绘制 16-bit 像素建筑，完整展示萌系屋顶（仓鼠耳 / 金星 / 曲奇金币） */
+    /* 保持原图纵横比绘制 16-bit 房间内部剖面，最大化展示室内道具 */
     ctx.imageSmoothingEnabled = false;
-    var availH = sh - 18;
-    var availW = sw + 4;
+    var tagH = 22, tagY = sy + sh - tagH + 2;
+    var availH = Math.max(24, tagY - sy - 2);
+    var availW = sw;
     var sc = Math.min(availW / bImg.width, availH / bImg.height);
     var dw = Math.round(bImg.width * sc), dh = Math.round(bImg.height * sc);
     var dx = Math.round(sx + (sw - dw) / 2);
-    var dy = Math.round(sy + sh - 16 - dh);
+    var dy = Math.round(tagY - 2 - dh);
+
+    /* 房间剖面投影框：让内部房间在 B0 暖木大厅背景上更立体突出 */
+    ctx.fillStyle = 'rgba(10,6,18,0.55)';
+    ctx.fillRect(dx + 2, dy + 4, dw, dh);
     ctx.drawImage(bImg, dx, dy, dw, dh);
 
-    /* 底部紧凑深紫像素铭牌条：标题 + 副标题清晰不遮挡屋顶主景 */
-    var tagH = 22, tagY = sy + sh - tagH + 4;
+    /* 底部紧凑深紫像素铭牌条：标题 + 副标题清晰不遮挡室内主景 */
     rr(sx + 1, tagY, sw - 2, tagH, 5);
-    ctx.fillStyle = 'rgba(18,13,30,0.88)';
+    ctx.fillStyle = 'rgba(18,13,30,0.90)';
     ctx.fill();
     ctx.lineWidth = 1;
     ctx.strokeStyle = bdCol;
@@ -13782,7 +13780,7 @@ function drawMapPage(){
   /* 纵深世界坐标（世界 Y=0 在大本营顶） */
   var totalCh = MAP_CHAPTERS.length;
   var totalLv = totalCh * 3;
-  var campH = 132;
+  var campH = 152;
   var floorH = 156;
   var stairGap = 24;   /* 楼层之间留出楼梯过渡带 */
   var worldH = campH + totalCh * (floorH + stairGap) + 34;
@@ -13966,7 +13964,7 @@ function drawMapPage(){
   mpBox(innerX + 6, campY + 2, 172, 18, '#1b1329', '#e8b36b', '#fff0c4');
   txt('B0 · 仓鼠大本营（点房间进入）', innerX + 92, campY + 14, 8.5, '#fff3d6', 'center', true);
 
-  var bGap = 8, bW = Math.floor((innerW - 16 - bGap * 2) / 3), bH = 88, bY = campY + 20;
+  var bGap = 8, bW = Math.floor((innerW - 16 - bGap * 2) / 3), bH = 108, bY = campY + 20;
   var bX0 = innerX + 8, bX1 = bX0 + bW + bGap, bX2 = bX1 + bW + bGap;
 
   var anyGearAlert = false;
