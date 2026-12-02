@@ -10888,7 +10888,7 @@ drawHeader = function(){
   txt('消除 ' + (S.swapCount || 0) + ' 次', rx - 10, y, Math.round(W * 0.030), C.muted, 'right', true);
 };
 
-/* ---------- 17.5 战斗暂停弹窗（继续 / 声音开关 / 重开本关 / 返回首页） ---------- */
+/* ---------- 17.5 战斗暂停弹窗（继续 / 声音开关 / 重开本关 / 返回地图 / 返回首页） ---------- */
 var PAUSE_HITS = [];
 function drawPauseModal(){
   PAUSE_HITS = [];
@@ -10896,7 +10896,7 @@ function drawPauseModal(){
   ctx.fillStyle = 'rgba(8,5,16,0.74)';
   ctx.fillRect(0, 0, W, H);
 
-  var mw = Math.min(272, W - 44), mh = 276;
+  var mw = Math.min(272, W - 44), mh = 326;
   var mx = Math.round((W - mw) / 2), my = Math.round((H - mh) / 2);
   rr(mx, my, mw, mh, 14);
   ctx.fillStyle = '#221a34'; ctx.fill();
@@ -10914,6 +10914,17 @@ function drawPauseModal(){
     { label: '继续战斗', bg: C.amber, bd: '#ffe4a8', col: '#24150e', fn: function(){ R.paused = false; sfx('tap'); } },
     { label: mutedNow ? '声音：已关闭（点击开启）' : '声音：已开启（点击静音）', bg: '#34284e', bd: 'rgba(199,182,255,.55)', col: '#eee6ff', fn: function(){ if (typeof toggleAudioMute === 'function') toggleAudioMute(); } },
     { label: '重开本关', bg: '#442430', bd: 'rgba(255,146,126,.55)', col: '#ffd2c9', fn: function(){ R.paused = false; sfx('tap'); startLevel(S.level); } },
+    { label: '返回地图', bg: '#22344d', bd: 'rgba(125,212,255,.58)', col: '#d9f2ff', fn: function(){
+      R.paused = false; R.comboQte = null; R.focusTut = null;
+      if (typeof SHOP !== 'undefined' && SHOP){
+        SHOP.advance = false; SHOP.fromTitle = false; SHOP.page = 'map'; SHOP.event = null;
+      }
+      if (typeof MAP !== 'undefined' && MAP){
+        MAP.selLv = S.level || 1; MAP.walk = null; MAP.walkFromLv = 0; MAP.walkToLv = 0; MAP.autoScroll = true;
+      }
+      S.phase = 'shop';
+      sfx('tap');
+    } },
     { label: '返回首页', bg: '#2c2440', bd: 'rgba(180,170,206,.42)', col: '#cfc6e6', fn: function(){ R.paused = false; S.phase = 'title'; sfx('tap'); } }
   ];
   for (var i = 0; i < items.length; i++){
