@@ -5217,32 +5217,158 @@ function pxBtn(x, y, w, h, fill, depthCol, stroke, enabled){
   ctx.stroke();
 }
 
-/* 室内背景贴图（休息室 / 组装车间 / 小卖部 各自拥有与 B0 严格统一的 16-bit 竖屏室内背景；其他页回落 shop-bg） */
-function drawShopBg(forceRoom){
-  var roomKey = forceRoom || '';
-  if (!roomKey && typeof SHOP === 'object' && SHOP){
-    if (SHOP.page === 'fuse') roomKey = 'room-bg-fuse';
-    else if (SHOP.page === 'gacha' || (!SHOP.page && SHOP.mainTab === 'shop')) roomKey = 'room-bg-shop';
-    else if ((!SHOP.page && SHOP.mainTab !== 'shop') || SHOP.page === 'detail' || SHOP.page === 'squad' || SHOP.page === 'box') roomKey = 'room-bg-team';
+/* 绘制单枚极简轮廓贴纸暗纹（干净克制，绝不抢前景 UI 卡片与文字） */
+function drawRoomSticker(kind, idx, cx, cy, r, strokeCol, fillCol){
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(-0.24 + (idx % 2 === 0 ? 0 : 0.14));
+  ctx.strokeStyle = strokeCol;
+  ctx.fillStyle = fillCol;
+  ctx.lineWidth = 1.6;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  var t = idx % 4;
+
+  if (kind === 'team'){
+    if (t === 0){
+      /* 仓鼠耳头像轮廓 */
+      ctx.beginPath(); ctx.arc(-r * 0.56, -r * 0.54, r * 0.28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(r * 0.56, -r * 0.54, r * 0.28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, r * 0.06, r * 0.68, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(-r * 0.24, 0, 1.4, 0, Math.PI * 2); ctx.arc(r * 0.24, 0, 1.4, 0, Math.PI * 2); ctx.stroke();
+    } else if (t === 1){
+      /* 仓鼠跑轮轮廓 */
+      ctx.beginPath(); ctx.arc(0, -r * 0.06, r * 0.68, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, -r * 0.06, r * 0.22, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.74); ctx.lineTo(0, r * 0.62);
+      ctx.moveTo(-r * 0.68, -r * 0.06); ctx.lineTo(r * 0.68, -r * 0.06);
+      ctx.moveTo(-r * 0.56, r * 0.74); ctx.lineTo(r * 0.56, r * 0.74);
+      ctx.stroke();
+    } else if (t === 2){
+      /* 职业小盾牌轮廓 */
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.74);
+      ctx.lineTo(r * 0.64, -r * 0.44);
+      ctx.lineTo(r * 0.52, r * 0.24);
+      ctx.lineTo(0, r * 0.78);
+      ctx.lineTo(-r * 0.52, r * 0.24);
+      ctx.lineTo(-r * 0.64, -r * 0.44);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, -r * 0.02, r * 0.16, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      /* 瓜子 / 小爱心轮廓 */
+      ctx.beginPath();
+      ctx.moveTo(0, r * 0.66);
+      ctx.bezierCurveTo(-r * 0.86, r * 0.12, -r * 0.78, -r * 0.68, 0, -r * 0.24);
+      ctx.bezierCurveTo(r * 0.78, -r * 0.68, r * 0.86, r * 0.12, 0, r * 0.66);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+  } else if (kind === 'fuse'){
+    if (t === 0){
+      /* 升星五角星轮廓 */
+      ctx.beginPath();
+      for (var k = 0; k < 10; k++){
+        var ang = -Math.PI / 2 + k * Math.PI / 5;
+        var rad = (k % 2 === 0) ? r * 0.78 : r * 0.34;
+        if (k === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+        else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (t === 1){
+      /* 技能书轮廓 */
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(-r * 0.56, -r * 0.68, r * 1.12, r * 1.36, 3) : ctx.rect(-r * 0.56, -r * 0.68, r * 1.12, r * 1.36);
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.28, -r * 0.68); ctx.lineTo(-r * 0.28, r * 0.68);
+      ctx.moveTo(r * 0.14, -r * 0.18); ctx.lineTo(r * 0.14, r * 0.18);
+      ctx.moveTo(-r * 0.04, 0); ctx.lineTo(r * 0.32, 0);
+      ctx.stroke();
+    } else if (t === 2){
+      /* 合体双环轮廓 */
+      ctx.beginPath(); ctx.arc(-r * 0.36, r * 0.22, r * 0.34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(r * 0.36, r * 0.22, r * 0.34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.24, -r * 0.10); ctx.lineTo(0, -r * 0.54); ctx.lineTo(r * 0.24, -r * 0.10);
+      ctx.stroke();
+    } else {
+      /* 四角星碎棱晶轮廓 */
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.78); ctx.quadraticCurveTo(r * 0.14, -r * 0.14, r * 0.78, 0);
+      ctx.quadraticCurveTo(r * 0.14, r * 0.14, 0, r * 0.78);
+      ctx.quadraticCurveTo(-r * 0.14, r * 0.14, -r * 0.78, 0);
+      ctx.quadraticCurveTo(-r * 0.14, -r * 0.14, 0, -r * 0.78);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+  } else {
+    if (t === 0){
+      /* 扭蛋球轮廓 */
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-r * 0.68, 0); ctx.lineTo(r * 0.68, 0); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.18, 0, Math.PI * 2); ctx.stroke();
+    } else if (t === 1){
+      /* 曲奇饼干轮廓 */
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(-r * 0.24, -r * 0.22, 1.6, 0, Math.PI * 2);
+      ctx.arc(r * 0.26, -r * 0.10, 1.6, 0, Math.PI * 2);
+      ctx.arc(-r * 0.08, r * 0.26, 1.6, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (t === 2){
+      /* 礼盒轮廓 */
+      ctx.beginPath();
+      ctx.rect(-r * 0.58, -r * 0.34, r * 1.16, r * 0.96);
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.34); ctx.lineTo(0, r * 0.62);
+      ctx.moveTo(-r * 0.58, r * 0.08); ctx.lineTo(r * 0.58, r * 0.08);
+      ctx.arc(-r * 0.20, -r * 0.50, r * 0.18, 0, Math.PI * 2);
+      ctx.arc(r * 0.20, -r * 0.50, r * 0.18, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      /* 金币轮廓 */
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.66, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.44, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -r * 0.22); ctx.lineTo(0, r * 0.22); ctx.stroke();
+    }
   }
-  var roomImg = (roomKey && typeof artFromMap === "function") ? artFromMap(unitArtMap(), [roomKey]) : null;
-  if (roomImg && roomImg.width > 0 && roomImg.height > 0){
+  ctx.restore();
+}
+
+/* 房间纯色暗底 + 柔和专属轮廓贴纸暗纹（休息室 / 组装车间 / 小卖部 各自微区分，极简清爽不花哨） */
+function drawShopBg(forceRoom){
+  var roomKind = forceRoom || '';
+  if (!roomKind && typeof SHOP === 'object' && SHOP){
+    if (SHOP.page === 'fuse') roomKind = 'fuse';
+    else if (SHOP.page === 'gacha' || (!SHOP.page && SHOP.mainTab === 'shop')) roomKind = 'shop';
+    else if ((!SHOP.page && SHOP.mainTab !== 'shop') || SHOP.page === 'detail' || SHOP.page === 'squad' || SHOP.page === 'box') roomKind = 'team';
+  }
+  if (roomKind === 'team' || roomKind === 'fuse' || roomKind === 'shop'){
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    var sc = Math.max(W / roomImg.width, H / roomImg.height);
-    var dw = Math.round(roomImg.width * sc), dh = Math.round(roomImg.height * sc);
-    var dx = Math.round((W - dw) / 2);
-    var dy = Math.round((H - dh) / 2);
-    ctx.drawImage(roomImg, dx, dy, dw, dh);
-    /* 分层可读性暖暗遮罩：顶栏更稳重让标题/金币清晰，中段柔和透出房间主题色，底部轻透完整展示仓鼠跑轮/合体台/扭蛋机 */
-    var vg = ctx.createLinearGradient(0, 0, 0, H);
-    vg.addColorStop(0.00, 'rgba(18,12,28,0.68)');
-    vg.addColorStop(0.14, 'rgba(18,12,28,0.46)');
-    vg.addColorStop(0.55, 'rgba(16,12,26,0.42)');
-    vg.addColorStop(0.84, 'rgba(16,12,26,0.32)');
-    vg.addColorStop(1.00, 'rgba(16,12,26,0.38)');
-    ctx.fillStyle = vg;
+    /* 1. 干净克制的深色微渐变底色（与房间主题色轻呼应） */
+    var bgTop = roomKind === 'team' ? '#172026' : (roomKind === 'fuse' ? '#161c2b' : '#231826');
+    var bgBot = roomKind === 'team' ? '#121621' : (roomKind === 'fuse' ? '#111422' : '#17111e');
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, bgTop);
+    g.addColorStop(1, bgBot);
+    ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
+
+    /* 2. 错落平铺的极简轮廓贴纸暗纹（低对比度，不抢任何文字和卡片） */
+    var strokeCol = roomKind === 'team' ? 'rgba(140,224,168,0.085)' : (roomKind === 'fuse' ? 'rgba(126,200,245,0.085)' : 'rgba(242,184,75,0.085)');
+    var fillCol   = roomKind === 'team' ? 'rgba(140,224,168,0.025)' : (roomKind === 'fuse' ? 'rgba(126,200,245,0.025)' : 'rgba(242,184,75,0.025)');
+    var stepX = 82, stepY = 78, rad = 14;
+    var row = 0;
+    for (var sy = 28; sy < H + 40; sy += stepY){
+      var offX = (row % 2 === 0) ? 24 : 24 + stepX * 0.5;
+      var col = 0;
+      for (var sx = offX; sx < W + 40; sx += stepX){
+        drawRoomSticker(roomKind, row * 3 + col, sx, sy, rad, strokeCol, fillCol);
+        col++;
+      }
+      row++;
+    }
     ctx.restore();
     return;
   }
