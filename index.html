@@ -12495,6 +12495,16 @@ function shopSave(){
   } catch (e) {}
 }
 
+/* 微信小游戏切后台 / 网页切出时自动落盘存档，防系统回收丢进度 */
+try {
+  if (typeof wx !== 'undefined' && wx && typeof wx.onHide === 'function'){
+    wx.onHide(function(){ shopSave(); });
+  }
+  if (typeof window !== 'undefined' && window.addEventListener){
+    window.addEventListener('pagehide', function(){ shopSave(); });
+  }
+} catch (e) {}
+
 function sanitizeSavedRat(r){
   var line = r && r.line;
   if (LINE_MIGRATE[line]) line = LINE_MIGRATE[line];   /* 老五线 → 新五线 */

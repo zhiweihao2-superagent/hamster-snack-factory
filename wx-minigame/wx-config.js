@@ -20,7 +20,7 @@ module.exports = {
   },
   // 'free' = instant free reward when adUnitId is empty (recommended for WeChat review)
   noAdFallbackMode: 'free',
-  shareTitle: "仓鼠零食工厂 · 三消啃零食",
+  shareTitle: "仓鼠零食工厂 · 三消配鼠守工厂！",
   shareImageUrl: "images/share-cover.jpg",
   showBootSplash: true
 };
