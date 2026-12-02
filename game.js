@@ -3434,7 +3434,7 @@ function rpgResetBattle(){
   R.armor = 0; R.parts = 0; R.energy = 0;
   R.enemies = []; R.queue = []; R.wave = 0;
   R.shots = []; R.fx = [];
-  R.comboQte = null; R.comboScene = null; R.comboBanner = null;
+  R.comboQte = null; R.comboScene = null; R.comboBanner = null; R.comboCdUntil = 0;
   R.battleEvt = null; R.battleEvtDone = false;
   R.hitstopUntil = 0; R.shakeUntil = 0; R.shakeMag = 0;
   R.dmgDealt = 0; R.kills = 0; R.floats = []; R.pending = { energy: 0, armor: 0, parts: 0 };
@@ -3889,13 +3889,15 @@ var COMBO_GESTURES = {
    - 单鼠无法合击（需至少 2 只存活仓鼠参与）
    - 严格统计本次移动所有连消命中的列对应的存活仓鼠职业，按职业组合触发对应手势轨道与合击演出
    - 若单次移动触发 4 连消及以上，直接号召全队存活仓鼠共同参战（轻松触发五鼠合击） */
-function triggerBigClearCombo(cascadeRounds, colScores){
+function triggerBigClearCombo(cascadeRounds, colScores, totalCells){
   if ((cascadeRounds | 0) < 2) return;
   var foes = aliveEnemies();
   if (!foes.length) return;
   var aliveAll = aliveUnits();
   if (aliveAll.length < 2) return; /* 单鼠无法合击 */
   var now = performance.now();
+  /* 冷却保护：防止连续弹合击手忙脚乱；但 4 连消及以上超高连击可无视冷却直接引爆爽感 */
+  if (cascadeRounds < 4 && R.comboCdUntil && now < R.comboCdUntil) return;
   R.comboBeams = R.comboBeams || [];
 
   var strikers = [];
@@ -3920,6 +3922,8 @@ function triggerBigClearCombo(cascadeRounds, colScores){
   }
   var n = Math.min(5, strikers.length);
   if (n < 2) return; /* 参与仓鼠不足 2 只，不触发合击 */
+  /* 普通 2 连消需至少消 7 格或 3 只仓鼠参与才触发，避免最普通的 3+3 小连消频繁打断 */
+  if (cascadeRounds === 2 && (totalCells | 0) > 0 && (totalCells | 0) < 7 && n < 3) return;
 
   /* 汇总参与仓鼠的总攻击基数（连消段数越高威力越强） */
   var cascadeBonus = 1 + Math.min(0.60, Math.max(0, cascadeRounds - 2) * 0.15);
@@ -4022,7 +4026,7 @@ function triggerBigClearCombo(cascadeRounds, colScores){
     col: gDef.col,
     pts: gDef.pts,
     t0: now,
-    dur: gDef.dur + ((R.mod && R.mod.gimmick === 'blackout') ? 1500 : 0) + (firstGuide ? 1500 : 0),
+    dur: gDef.dur + 400 + ((R.mod && R.mod.gimmick === 'blackout') ? 1500 : 0) + (firstGuide ? 1500 : 0),
     step: 0,
     drawing: false,
     trail: [],
@@ -4041,12 +4045,14 @@ function executeComboRecipe(qte){
   var aliveAll = aliveUnits();
   if (aliveAll.length < 2) return;
   var now = performance.now();
+  /* 成功打出合击后留出 6.5s 节奏缓冲，同时提升单次合击威力 ×1.20 保证爽感 */
+  R.comboCdUntil = now + 6500;
   tryInterruptBossWeak(now);
   var recipe = qte.recipe;
   var castUnits = (qte.castUnits || []).filter(function(u){ return u && u.alive; });
   if (castUnits.length < 2) castUnits = aliveAll.slice(0, Math.min(5, qte.n || 2));
   for (var si = 0; si < castUnits.length; si++) castUnits[si].animStrike = now;
-  var teamPower = qte.teamPower || 24;
+  var teamPower = Math.round((qte.teamPower || 24) * 1.20);
   if (R.mod && R.mod.gimmick === 'blackout') teamPower = Math.round(teamPower * 1.35);
   var sortedFoes = foes.slice().sort(function(a, b){ return a.hp - b.hp; });
 
@@ -6755,7 +6761,7 @@ trySwap = function(a, b){
   R.moveCombo = null;
   if (ok && (S.swapCount || 0) > before) R.stepThisTurn = true;   // 有效交换（含连锁的那一手）
   if (ok && mc && mc.rounds >= 2){
-    triggerBigClearCombo(mc.rounds, mc.colScores);
+    triggerBigClearCombo(mc.rounds, mc.colScores, mc.cells);
   }
   if (R.tut && ok && !R.tutSwap) R.tutSwap = true;                 // 教学关：第一次成功消除就开打
   return ok;
@@ -9030,6 +9036,7 @@ function drawComboQte(now){
   var leftMs = q.t0 + q.dur - now;
   if (leftMs <= 0){
     R.comboQte = null;
+    R.comboCdUntil = now + 4500;
     floatText('合击超时', ux + uw * 0.5, uy + uh * 0.48, '#cfc2b4', false);
     return;
   }
