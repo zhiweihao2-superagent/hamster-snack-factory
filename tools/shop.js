@@ -2452,27 +2452,49 @@ function drawMapPage(){
     mpRect(W - pad - 4, rvY, 2, 2, '#5e527d');
   }
 
-  /* --- B0：顶部「仓鼠大本营」像素大厅 --- */
+  /* --- B0：顶部「仓鼠大本营」16-bit 像素大厅背景 --- */
   var campY = mpSnap(syOff + 6);
-  mpRect(innerX, campY, innerW, campH - 8, '#281f3b');
-  /* 大厅像素石砖背景纹理 */
-  for (var cby = campY + 18; cby < syOff + campFloorY - 4; cby += 12){
-    var cbo = (((cby - campY) / 12) % 2 === 0) ? 0 : 12;
-    for (var cbx = innerX + 4 + cbo; cbx < innerX + innerW - 20; cbx += 26){
-      mpRect(cbx, cby, 22, 8, '#32274a');
-      mpRect(cbx, cby, 22, 2, '#3d3059');
+  var campRoomH = Math.max(24, (syOff + campFloorY) - campY);
+  var campBgImg = (typeof artFromMap === 'function' && typeof unitArtMap === 'function')
+    ? artFromMap(unitArtMap(), ['stage-bg-0']) : null;
+  if (campBgImg && campBgImg.width > 0 && campBgImg.height > 0){
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(innerX, campY, innerW, campRoomH);
+    ctx.clip();
+    ctx.imageSmoothingEnabled = false;
+    var cSrcH = Math.round(campBgImg.height * 0.80);
+    var cSc = Math.max(innerW / campBgImg.width, campRoomH / cSrcH);
+    var cDw = Math.round(campBgImg.width * cSc), cDh = Math.round(cSrcH * cSc);
+    var cDx = Math.round(innerX + (innerW - cDw) / 2);
+    var cDy = Math.round(campY + Math.min(0, (campRoomH - cDh) * 0.16));
+    ctx.drawImage(campBgImg, 0, 0, campBgImg.width, cSrcH, cDx, cDy, cDw, cDh);
+    /* 轻压一层暖暗柔雾让 3 个房间与铭牌更清晰突出 */
+    ctx.fillStyle = 'rgba(18,12,26,0.22)';
+    ctx.fillRect(innerX, campY, innerW, campRoomH);
+    ctx.fillStyle = 'rgba(10,6,18,0.28)';
+    ctx.fillRect(innerX, campY, innerW, 6);
+    /* 轻盈暖黄串灯微粒 */
+    ctx.fillStyle = '#fff0b3';
+    for (var cp0 = 0; cp0 < 5; cp0++){
+      var cpx = mpSnap(innerX + 22 + ((cp0 * 67 + Math.floor(Math.sin(now * 0.002 + cp0) * 10)) % Math.max(20, innerW - 44)));
+      var cpy = mpSnap(campY + 14 + ((cp0 * 23 + Math.floor(now * -0.012 + 9999)) % Math.max(16, campRoomH - 22)));
+      ctx.fillRect(cpx, cpy, 2, 2);
     }
+    ctx.restore();
+  } else {
+    mpRect(innerX, campY, innerW, campH - 8, '#281f3b');
   }
-  /* 大厅像素地板（暗顶线 + 亮高光 + 地砖接缝） */
+  /* 大厅暖木像素地板（暗顶线 + 亮高光 + 地砖接缝） */
   mpRect(innerX, syOff + campFloorY - 2, innerW, 2, '#120c1c');
-  mpRect(innerX, syOff + campFloorY, innerW, 18, '#4c3a5e');
-  mpRect(innerX, syOff + campFloorY, innerW, 4, '#927bb5');
-  mpRect(innerX, syOff + campFloorY, innerW, 2, '#d5c6f0');
+  mpRect(innerX, syOff + campFloorY, innerW, 18, '#5a3a24');
+  mpRect(innerX, syOff + campFloorY, innerW, 4, '#c2854c');
+  mpRect(innerX, syOff + campFloorY, innerW, 2, '#ffe0a8');
   for (var ftx = innerX + 24; ftx < innerX + innerW; ftx += 32){
     mpRect(ftx, syOff + campFloorY + 4, 2, 14, 'rgba(12,8,20,0.42)');
   }
-  mpBox(innerX + 6, campY + 2, 172, 18, '#171126', '#927bb5', '#d5c6f0');
-  txt('B0 · 仓鼠大本营（点建筑进入）', innerX + 92, campY + 14, 8.5, '#f0e8ff', 'center', true);
+  mpBox(innerX + 6, campY + 2, 172, 18, '#1b1329', '#e8b36b', '#fff0c4');
+  txt('B0 · 仓鼠大本营（点房间进入）', innerX + 92, campY + 14, 8.5, '#fff3d6', 'center', true);
 
   var bGap = 8, bW = Math.floor((innerW - 16 - bGap * 2) / 3), bH = 88, bY = campY + 20;
   var bX0 = innerX + 8, bX1 = bX0 + bW + bGap, bX2 = bX1 + bW + bGap;

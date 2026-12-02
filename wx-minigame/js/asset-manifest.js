@@ -107,6 +107,7 @@ _w.UNIT_ART = {
   "skill-shandian": "assets/picks/skill-shandian.png",
   "skill-tangfen": "assets/picks/skill-tangfen.png",
   "skill-xingyun": "assets/picks/skill-xingyun.png",
+  "stage-bg-0": "assets/picks/stage-bg-0.png",
   "stage-bg-1": "assets/picks/stage-bg-1.png",
   "stage-bg-2": "assets/picks/stage-bg-2.png",
   "stage-bg-3": "assets/picks/stage-bg-3.png",
