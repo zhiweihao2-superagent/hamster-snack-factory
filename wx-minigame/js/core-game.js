@@ -14299,6 +14299,17 @@ function drawMapPage(){
   }
   mpBox(innerX + 6, campY + 2, 172, 18, 'rgba(27,19,41,0.88)', '#e8b36b', '#fff0c4');
   txt('B0 · 仓鼠大本营（点房间进入）', innerX + 92, campY + 14, 8.5, '#fff3d6', 'center', true);
+  if (typeof window !== 'undefined' && window.GAME && typeof window.GAME.openGameClub === 'function'){
+    var gcW0 = 58, gcH0 = 18, gcX0 = innerX + innerW - gcW0 - 6, gcY0 = campY + 2;
+    mpBox(gcX0, gcY0, gcW0, gcH0, 'rgba(54,32,78,0.92)', '#ffd166', '#fff2b8');
+    txt('★ 游戏圈', gcX0 + gcW0 / 2, gcY0 + 12.5, 8.5, '#ffe89c', 'center', true);
+    if (gcY0 + gcH0 >= vpTop && gcY0 <= vpBot){
+      shopHit(gcX0, gcY0, gcW0, gcH0, function(){
+        sfx('tap');
+        window.GAME.openGameClub();
+      });
+    }
+  }
 
   /* 三个无缝功能区严格 1:1 对齐三连间（左 1/3 休息室 · 中 1/3 组装车间 · 右 1/3 小卖部） */
   var bW = Math.floor(innerW / 3), bH = campRoomH - 20, bY = campY + 20;
@@ -18652,6 +18663,31 @@ drawTitle = function(){
     sfx('tap');
     toast('适龄提示 8+：本游戏为轻度益智策略小游戏，适合 8 岁及以上玩家');
   });
+
+  /* 微信游戏圈入口（仅微信小游戏环境显示，位于适龄提示右侧，16-bit 像素风格） */
+  if (typeof window !== 'undefined' && window.GAME && typeof window.GAME.openGameClub === 'function'){
+    var gcX = ageX + ageW + 8, gcY = ageY, gcW = 46, gcH = ageH;
+    ctx.save();
+    rr(gcX, gcY, gcW, gcH, 6);
+    ctx.fillStyle = '#33224d'; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = '#ffd166'; ctx.stroke();
+    rr(gcX + 2, gcY + 2, gcW - 4, 12, 4);
+    ctx.fillStyle = '#4c3270'; ctx.fill();
+    txt('社区', gcX + gcW / 2, gcY + 11, 7, '#ffe8a3', 'center', true);
+    /* 小像素气泡图标 */
+    rr(gcX + 14, gcY + 16, 18, 12, 3);
+    ctx.fillStyle = '#ffd166'; ctx.fill();
+    ctx.fillStyle = '#33224d';
+    ctx.fillRect(gcX + 18, gcY + 21, 2, 2);
+    ctx.fillRect(gcX + 22, gcY + 21, 2, 2);
+    ctx.fillRect(gcX + 26, gcY + 21, 2, 2);
+    txt('游戏圈', gcX + gcW / 2, gcY + 39, 7.5, '#fff3d6', 'center', true);
+    ctx.restore();
+    shopHit(gcX, gcY, gcW, gcH, function(){
+      sfx('tap');
+      window.GAME.openGameClub();
+    });
+  }
 
   if (HIT.mute){
     shopHit(HIT.mute[0], HIT.mute[1], HIT.mute[2], HIT.mute[3], function(){

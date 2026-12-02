@@ -22,5 +22,6 @@ module.exports = {
   noAdFallbackMode: 'free',
   shareTitle: "仓鼠零食工厂 · 三消配鼠守工厂！",
   shareImageUrl: "images/share-cover.jpg",
+  gameClubOpenLink: "-SSEykJvFV3pORt5kTNpS8__5KQtYpEvRv1iLkASObKaIEGWIoGj3t-OM-jypihGRTBK9gdHRNpd50Llfyp1YUN8iG1XnwCb2cbOmSmJ1tnd4X8nle5e4ufo5m0ZH4bJgqhbugmsnU8dODYlCfXfApupS6bHQ2EmChwV6v26JnTieb7hCPa5Qta_7RYQGWCZ4m4hzdo9CD1JzBf7JpV11Jy7AUvmzAgQJtXMnaecr5CbpjLTeRPqkbtKOzLDxzPhkAWoMJHfvR6Dv67tfEXD6lKIbTLUhT3c9TyVCCV7FLF69BNkzCAgEJ7WN9dWek-abW4oUPhCN7XktFbeGVEmVA",
   showBootSplash: true
 };

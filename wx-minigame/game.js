@@ -89,6 +89,35 @@ try {
       });
     });
   };
+
+  // Official WeChat Game Club launcher via wx.createPageManager + openlink
+  var __gameClubPM = null;
+  win.GAME.openGameClub = function (customOpenLink) {
+    var link = (typeof customOpenLink === 'string' && customOpenLink.trim())
+      ? customOpenLink.trim()
+      : ((wxConfig.gameClubOpenLink && String(wxConfig.gameClubOpenLink).trim()) || '');
+    if (!link || typeof wx === 'undefined' || typeof wx.createPageManager !== 'function') {
+      if (typeof wx !== 'undefined' && typeof wx.showToast === 'function') {
+        try { wx.showToast({ title: '请在微信最新版中打开游戏圈', icon: 'none', duration: 1600 }); } catch (_e) {}
+      }
+      return Promise.resolve(false);
+    }
+    try {
+      if (!__gameClubPM) __gameClubPM = wx.createPageManager();
+      return __gameClubPM.load({ openlink: link }).then(function () {
+        return __gameClubPM.show();
+      }).then(function () {
+        return true;
+      }).catch(function () {
+        if (typeof wx.showToast === 'function') {
+          try { wx.showToast({ title: '游戏圈暂未就绪，请稍后再试', icon: 'none', duration: 1500 }); } catch (_e) {}
+        }
+        return false;
+      });
+    } catch (_err) {
+      return Promise.resolve(false);
+    }
+  };
   root.GAME = win.GAME;
 
   if (typeof wx !== 'undefined' && wx) {
