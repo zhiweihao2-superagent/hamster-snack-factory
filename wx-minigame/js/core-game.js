@@ -16687,126 +16687,177 @@ function pxBtn(x, y, w, h, fill, depthCol, stroke, enabled){
   ctx.stroke();
 }
 
-/* 绘制单枚极简轮廓贴纸暗纹（干净克制，绝不抢前景 UI 卡片与文字） */
-function drawRoomSticker(kind, idx, cx, cy, r, strokeCol, fillCol){
+/* 绘制单枚与《仓鼠零食工厂》强关联的极简轮廓贴纸（三个房间各自不同色系、不同构图形式与不同主题元素） */
+function drawRoomSticker(kind, idx, cx, cy, r, strokeCol, fillCol, altStroke){
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.rotate(-0.24 + (idx % 2 === 0 ? 0 : 0.14));
-  ctx.strokeStyle = strokeCol;
-  ctx.fillStyle = fillCol;
-  ctx.lineWidth = 1.6;
+  var t = idx % 4;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  var t = idx % 4;
 
   if (kind === 'team'){
+    /* 休息室：圆润可爱的仓鼠伙伴轮廓贴纸（仓鼠头 / 跑轮 / 厨师帽 / 瓜子） */
+    ctx.rotate(-0.22 + (idx % 2 === 0 ? -0.06 : 0.16));
+    ctx.strokeStyle = strokeCol;
+    ctx.fillStyle = fillCol;
+    ctx.lineWidth = 1.6;
     if (t === 0){
-      /* 仓鼠耳头像轮廓 */
-      ctx.beginPath(); ctx.arc(-r * 0.56, -r * 0.54, r * 0.28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.arc(r * 0.56, -r * 0.54, r * 0.28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.arc(0, r * 0.06, r * 0.68, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.arc(-r * 0.24, 0, 1.4, 0, Math.PI * 2); ctx.arc(r * 0.24, 0, 1.4, 0, Math.PI * 2); ctx.stroke();
+      /* 鼓腮仓鼠头轮廓（圆耳 + 腮帮 + 小胡须） */
+      ctx.beginPath(); ctx.arc(-r * 0.54, -r * 0.50, r * 0.26, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(r * 0.54, -r * 0.50, r * 0.26, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, r * 0.08, r * 0.72, r * 0.60, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(-r * 0.24, -r * 0.02, 1.4, 0, Math.PI * 2); ctx.arc(r * 0.24, -r * 0.02, 1.4, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.88, r * 0.06); ctx.lineTo(-r * 0.60, r * 0.10);
+      ctx.moveTo(r * 0.88, r * 0.06); ctx.lineTo(r * 0.60, r * 0.10);
+      ctx.stroke();
     } else if (t === 1){
       /* 仓鼠跑轮轮廓 */
-      ctx.beginPath(); ctx.arc(0, -r * 0.06, r * 0.68, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.arc(0, -r * 0.06, r * 0.22, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, -r * 0.08, r * 0.66, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, -r * 0.08, r * 0.20, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(0, -r * 0.74); ctx.lineTo(0, r * 0.62);
-      ctx.moveTo(-r * 0.68, -r * 0.06); ctx.lineTo(r * 0.68, -r * 0.06);
-      ctx.moveTo(-r * 0.56, r * 0.74); ctx.lineTo(r * 0.56, r * 0.74);
+      ctx.moveTo(0, -r * 0.74); ctx.lineTo(0, r * 0.58);
+      ctx.moveTo(-r * 0.66, -r * 0.08); ctx.lineTo(r * 0.66, -r * 0.08);
+      ctx.moveTo(-r * 0.56, r * 0.72); ctx.lineTo(r * 0.56, r * 0.72);
       ctx.stroke();
     } else if (t === 2){
-      /* 职业小盾牌轮廓 */
+      /* 蓬松小厨师帽轮廓 */
       ctx.beginPath();
-      ctx.moveTo(0, -r * 0.74);
-      ctx.lineTo(r * 0.64, -r * 0.44);
-      ctx.lineTo(r * 0.52, r * 0.24);
-      ctx.lineTo(0, r * 0.78);
-      ctx.lineTo(-r * 0.52, r * 0.24);
-      ctx.lineTo(-r * 0.64, -r * 0.44);
+      ctx.arc(-r * 0.36, -r * 0.18, r * 0.32, Math.PI * 0.6, Math.PI * 1.9);
+      ctx.arc(0, -r * 0.36, r * 0.36, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.arc(r * 0.36, -r * 0.18, r * 0.32, Math.PI * 1.1, Math.PI * 0.4);
+      ctx.lineTo(r * 0.44, r * 0.56);
+      ctx.lineTo(-r * 0.44, r * 0.56);
       ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.arc(0, -r * 0.02, r * 0.16, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-r * 0.44, r * 0.30); ctx.lineTo(r * 0.44, r * 0.30); ctx.stroke();
     } else {
-      /* 瓜子 / 小爱心轮廓 */
+      /* 条纹瓜子轮廓 */
       ctx.beginPath();
-      ctx.moveTo(0, r * 0.66);
-      ctx.bezierCurveTo(-r * 0.86, r * 0.12, -r * 0.78, -r * 0.68, 0, -r * 0.24);
-      ctx.bezierCurveTo(r * 0.78, -r * 0.68, r * 0.86, r * 0.12, 0, r * 0.66);
+      ctx.moveTo(0, -r * 0.78);
+      ctx.bezierCurveTo(r * 0.56, -r * 0.22, r * 0.52, r * 0.58, 0, r * 0.74);
+      ctx.bezierCurveTo(-r * 0.52, r * 0.58, -r * 0.56, -r * 0.22, 0, -r * 0.78);
       ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.54); ctx.lineTo(0, r * 0.56);
+      ctx.moveTo(-r * 0.20, -r * 0.18); ctx.lineTo(-r * 0.14, r * 0.46);
+      ctx.moveTo(r * 0.20, -r * 0.18); ctx.lineTo(r * 0.14, r * 0.46);
+      ctx.stroke();
     }
   } else if (kind === 'fuse'){
+    /* 组装车间：蓝图徽章虚线风轮廓贴纸（双瓣花生 / 纸杯蛋糕 / 升星五角星 / 技能书） */
+    ctx.rotate(idx % 2 === 0 ? -0.14 : 0.14);
+    ctx.strokeStyle = (t === 2 && altStroke) ? altStroke : strokeCol;
+    ctx.fillStyle = fillCol;
+    ctx.lineWidth = 1.5;
+    /* 外圈轻虚线蓝图圆环（区分于休息室与小卖部的贴纸形式） */
+    if (idx % 2 === 0){
+      ctx.save();
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.02, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
     if (t === 0){
-      /* 升星五角星轮廓 */
+      /* 标志性双瓣花生轮廓 */
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.30, -r * 0.12);
+      ctx.bezierCurveTo(-r * 0.58, -r * 0.54, -r * 0.22, -r * 0.82, 0, -r * 0.78);
+      ctx.bezierCurveTo(r * 0.28, -r * 0.82, r * 0.58, -r * 0.50, r * 0.28, -r * 0.08);
+      ctx.bezierCurveTo(r * 0.62, r * 0.32, r * 0.34, r * 0.80, 0, r * 0.78);
+      ctx.bezierCurveTo(-r * 0.36, r * 0.80, -r * 0.62, r * 0.34, -r * 0.30, -r * 0.12);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.16, -r * 0.40); ctx.lineTo(r * 0.16, -r * 0.40);
+      ctx.moveTo(-r * 0.18, r * 0.34); ctx.lineTo(r * 0.18, r * 0.34);
+      ctx.stroke();
+    } else if (t === 1){
+      /* 纸杯蛋糕轮廓（褶皱纸杯 + 波浪奶油 + 顶部樱桃） */
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.52, r * 0.04); ctx.lineTo(r * 0.52, r * 0.04);
+      ctx.lineTo(r * 0.36, r * 0.70); ctx.lineTo(-r * 0.36, r * 0.70);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(-r * 0.28, -r * 0.12, r * 0.28, Math.PI * 0.6, Math.PI * 1.8);
+      ctx.arc(0, -r * 0.30, r * 0.30, Math.PI, Math.PI * 2);
+      ctx.arc(r * 0.28, -r * 0.12, r * 0.28, Math.PI * 1.2, Math.PI * 0.4);
+      ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, -r * 0.62, r * 0.14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (t === 2){
+      /* 升星五角星 + 闪星点 */
       ctx.beginPath();
       for (var k = 0; k < 10; k++){
         var ang = -Math.PI / 2 + k * Math.PI / 5;
-        var rad = (k % 2 === 0) ? r * 0.78 : r * 0.34;
+        var rad = (k % 2 === 0) ? r * 0.74 : r * 0.32;
         if (k === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
         else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
       }
       ctx.closePath(); ctx.fill(); ctx.stroke();
-    } else if (t === 1){
-      /* 技能书轮廓 */
+    } else {
+      /* 精装技能书轮廓 */
       ctx.beginPath();
-      ctx.roundRect ? ctx.roundRect(-r * 0.56, -r * 0.68, r * 1.12, r * 1.36, 3) : ctx.rect(-r * 0.56, -r * 0.68, r * 1.12, r * 1.36);
+      ctx.rect(-r * 0.52, -r * 0.66, r * 1.04, r * 1.32);
       ctx.fill(); ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(-r * 0.28, -r * 0.68); ctx.lineTo(-r * 0.28, r * 0.68);
-      ctx.moveTo(r * 0.14, -r * 0.18); ctx.lineTo(r * 0.14, r * 0.18);
-      ctx.moveTo(-r * 0.04, 0); ctx.lineTo(r * 0.32, 0);
+      ctx.moveTo(-r * 0.26, -r * 0.66); ctx.lineTo(-r * 0.26, r * 0.66);
+      ctx.moveTo(r * 0.12, -r * 0.18); ctx.lineTo(r * 0.12, r * 0.18);
+      ctx.moveTo(-r * 0.06, 0); ctx.lineTo(r * 0.30, 0);
       ctx.stroke();
-    } else if (t === 2){
-      /* 合体双环轮廓 */
-      ctx.beginPath(); ctx.arc(-r * 0.36, r * 0.22, r * 0.34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.arc(r * 0.36, r * 0.22, r * 0.34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(-r * 0.24, -r * 0.10); ctx.lineTo(0, -r * 0.54); ctx.lineTo(r * 0.24, -r * 0.10);
-      ctx.stroke();
-    } else {
-      /* 四角星碎棱晶轮廓 */
-      ctx.beginPath();
-      ctx.moveTo(0, -r * 0.78); ctx.quadraticCurveTo(r * 0.14, -r * 0.14, r * 0.78, 0);
-      ctx.quadraticCurveTo(r * 0.14, r * 0.14, 0, r * 0.78);
-      ctx.quadraticCurveTo(-r * 0.14, r * 0.14, -r * 0.78, 0);
-      ctx.quadraticCurveTo(-r * 0.14, -r * 0.14, 0, -r * 0.78);
-      ctx.closePath(); ctx.fill(); ctx.stroke();
     }
   } else {
+    /* 小卖部：暖粉与蜜金双色交替的甜品手账贴纸（草莓蛋糕块 / 咬一口曲奇 / 仓鼠耳扭蛋 / 蝴蝶结礼盒） */
+    ctx.rotate(-0.28 + (idx % 3) * 0.18);
+    ctx.strokeStyle = (idx % 2 === 0) ? strokeCol : (altStroke || strokeCol);
+    ctx.fillStyle = fillCol;
+    ctx.lineWidth = 1.65;
     if (t === 0){
-      /* 扭蛋球轮廓 */
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-r * 0.68, 0); ctx.lineTo(r * 0.68, 0); ctx.stroke();
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.18, 0, Math.PI * 2); ctx.stroke();
-    } else if (t === 1){
-      /* 曲奇饼干轮廓 */
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      /* 草莓奶油蛋糕块轮廓 */
       ctx.beginPath();
-      ctx.arc(-r * 0.24, -r * 0.22, 1.6, 0, Math.PI * 2);
-      ctx.arc(r * 0.26, -r * 0.10, 1.6, 0, Math.PI * 2);
-      ctx.arc(-r * 0.08, r * 0.26, 1.6, 0, Math.PI * 2);
+      ctx.moveTo(-r * 0.66, r * 0.56);
+      ctx.lineTo(r * 0.66, r * 0.56);
+      ctx.lineTo(r * 0.66, -r * 0.14);
+      ctx.lineTo(-r * 0.66, r * 0.08);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.66, r * 0.08);
+      ctx.lineTo(r * 0.18, -r * 0.56);
+      ctx.lineTo(r * 0.66, -r * 0.14);
       ctx.stroke();
-    } else if (t === 2){
-      /* 礼盒轮廓 */
+      ctx.beginPath(); ctx.moveTo(-r * 0.66, r * 0.32); ctx.lineTo(r * 0.66, r * 0.24); ctx.stroke();
+      ctx.beginPath(); ctx.arc(r * 0.14, -r * 0.54, r * 0.18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (t === 1){
+      /* 咬了一口的巧克力豆曲奇轮廓 */
       ctx.beginPath();
-      ctx.rect(-r * 0.58, -r * 0.34, r * 1.16, r * 0.96);
+      ctx.arc(0, 0, r * 0.68, 0.45, Math.PI * 2 - 0.55);
+      ctx.quadraticCurveTo(r * 0.24, -r * 0.08, Math.cos(0.45) * r * 0.68, Math.sin(0.45) * r * 0.68);
       ctx.fill(); ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(0, -r * 0.34); ctx.lineTo(0, r * 0.62);
-      ctx.moveTo(-r * 0.58, r * 0.08); ctx.lineTo(r * 0.58, r * 0.08);
-      ctx.arc(-r * 0.20, -r * 0.50, r * 0.18, 0, Math.PI * 2);
-      ctx.arc(r * 0.20, -r * 0.50, r * 0.18, 0, Math.PI * 2);
+      ctx.arc(-r * 0.26, -r * 0.22, 1.7, 0, Math.PI * 2);
+      ctx.arc(-r * 0.18, r * 0.28, 1.7, 0, Math.PI * 2);
+      ctx.arc(r * 0.18, r * 0.24, 1.7, 0, Math.PI * 2);
       ctx.stroke();
+    } else if (t === 2){
+      /* 仓鼠耳扭蛋球轮廓 */
+      ctx.beginPath(); ctx.arc(-r * 0.42, -r * 0.56, r * 0.18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(r * 0.42, -r * 0.56, r * 0.18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, r * 0.06, r * 0.64, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-r * 0.64, r * 0.06); ctx.lineTo(r * 0.64, r * 0.06); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, r * 0.06, r * 0.16, 0, Math.PI * 2); ctx.stroke();
     } else {
-      /* 金币轮廓 */
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.66, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.44, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, -r * 0.22); ctx.lineTo(0, r * 0.22); ctx.stroke();
+      /* 蝴蝶结零食礼盒轮廓 */
+      ctx.beginPath();
+      ctx.rect(-r * 0.56, -r * 0.30, r * 1.12, r * 0.92);
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.30); ctx.lineTo(0, r * 0.62);
+      ctx.moveTo(-r * 0.56, r * 0.10); ctx.lineTo(r * 0.56, r * 0.10);
+      ctx.arc(-r * 0.20, -r * 0.46, r * 0.18, 0, Math.PI * 2);
+      ctx.arc(r * 0.20, -r * 0.46, r * 0.18, 0, Math.PI * 2);
+      ctx.stroke();
     }
   }
   ctx.restore();
 }
 
-/* 房间纯色暗底 + 柔和专属轮廓贴纸暗纹（休息室 / 组装车间 / 小卖部 各自微区分，极简清爽不花哨） */
+/* 房间纯色暗底 + 柔和专属轮廓贴纸暗纹（休息室薄荷绿 / 组装车间靛天蓝 / 小卖部莓粉焦糖，极简清爽不花哨） */
 function drawShopBg(forceRoom){
   var roomKind = forceRoom || '';
   if (!roomKind && typeof SHOP === 'object' && SHOP){
@@ -16816,25 +16867,28 @@ function drawShopBg(forceRoom){
   }
   if (roomKind === 'team' || roomKind === 'fuse' || roomKind === 'shop'){
     ctx.save();
-    /* 1. 干净克制的深色微渐变底色（与房间主题色轻呼应） */
-    var bgTop = roomKind === 'team' ? '#172026' : (roomKind === 'fuse' ? '#161c2b' : '#231826');
-    var bgBot = roomKind === 'team' ? '#121621' : (roomKind === 'fuse' ? '#111422' : '#17111e');
+    /* 1. 三个房间一眼区分的深色纯色微渐变底色 */
+    var bgTop = roomKind === 'team' ? '#142520' : (roomKind === 'fuse' ? '#121d30' : '#291623');
+    var bgBot = roomKind === 'team' ? '#0e1a18' : (roomKind === 'fuse' ? '#0d1424' : '#1b1019');
     var g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, bgTop);
     g.addColorStop(1, bgBot);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
 
-    /* 2. 错落平铺的极简轮廓贴纸暗纹（低对比度，不抢任何文字和卡片） */
-    var strokeCol = roomKind === 'team' ? 'rgba(140,224,168,0.085)' : (roomKind === 'fuse' ? 'rgba(126,200,245,0.085)' : 'rgba(242,184,75,0.085)');
-    var fillCol   = roomKind === 'team' ? 'rgba(140,224,168,0.025)' : (roomKind === 'fuse' ? 'rgba(126,200,245,0.025)' : 'rgba(242,184,75,0.025)');
-    var stepX = 82, stepY = 78, rad = 14;
+    /* 2. 三个房间不同色系、不同排布节奏的轮廓贴纸暗纹（游戏专属元素：仓鼠/花生/蛋糕/曲奇/瓜子/扭蛋） */
+    var strokeCol = roomKind === 'team' ? 'rgba(130,235,175,0.115)' : (roomKind === 'fuse' ? 'rgba(120,205,255,0.115)' : 'rgba(255,158,194,0.115)');
+    var altStroke = roomKind === 'fuse' ? 'rgba(255,214,102,0.115)' : (roomKind === 'shop' ? 'rgba(255,210,102,0.115)' : strokeCol);
+    var fillCol   = roomKind === 'team' ? 'rgba(130,235,175,0.032)' : (roomKind === 'fuse' ? 'rgba(120,205,255,0.030)' : 'rgba(255,180,150,0.032)');
+    var stepX = roomKind === 'fuse' ? 88 : (roomKind === 'shop' ? 78 : 84);
+    var stepY = roomKind === 'fuse' ? 84 : (roomKind === 'shop' ? 74 : 80);
     var row = 0;
-    for (var sy = 28; sy < H + 40; sy += stepY){
-      var offX = (row % 2 === 0) ? 24 : 24 + stepX * 0.5;
+    for (var sy = 30; sy < H + 44; sy += stepY){
+      var offX = (row % 2 === 0) ? 26 : 26 + stepX * 0.5;
       var col = 0;
-      for (var sx = offX; sx < W + 40; sx += stepX){
-        drawRoomSticker(roomKind, row * 3 + col, sx, sy, rad, strokeCol, fillCol);
+      for (var sx = offX; sx < W + 44; sx += stepX){
+        var rad = (roomKind === 'shop' && (row + col) % 2 === 1) ? 16 : 14;
+        drawRoomSticker(roomKind, row * 3 + col, sx, sy, rad, strokeCol, fillCol, altStroke);
         col++;
       }
       row++;
