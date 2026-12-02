@@ -16687,8 +16687,35 @@ function pxBtn(x, y, w, h, fill, depthCol, stroke, enabled){
   ctx.stroke();
 }
 
-/* 商店/背包底纹（shop-bg）：低透明度铺在背景，统一全站像素工厂质感且不抢文字 */
-function drawShopBg(){
+/* 室内背景贴图（休息室 / 组装车间 / 小卖部 各自拥有与 B0 严格统一的 16-bit 竖屏室内背景；其他页回落 shop-bg） */
+function drawShopBg(forceRoom){
+  var roomKey = forceRoom || '';
+  if (!roomKey && typeof SHOP === 'object' && SHOP){
+    if (SHOP.page === 'fuse') roomKey = 'room-bg-fuse';
+    else if (SHOP.page === 'gacha' || (!SHOP.page && SHOP.mainTab === 'shop')) roomKey = 'room-bg-shop';
+    else if ((!SHOP.page && SHOP.mainTab !== 'shop') || SHOP.page === 'detail' || SHOP.page === 'squad' || SHOP.page === 'box') roomKey = 'room-bg-team';
+  }
+  var roomImg = (roomKey && typeof artFromMap === "function") ? artFromMap(unitArtMap(), [roomKey]) : null;
+  if (roomImg && roomImg.width > 0 && roomImg.height > 0){
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    var sc = Math.max(W / roomImg.width, H / roomImg.height);
+    var dw = Math.round(roomImg.width * sc), dh = Math.round(roomImg.height * sc);
+    var dx = Math.round((W - dw) / 2);
+    var dy = Math.round((H - dh) / 2);
+    ctx.drawImage(roomImg, dx, dy, dw, dh);
+    /* 分层可读性暖暗遮罩：顶栏更稳重让标题/金币清晰，中段柔和透出房间主题色，底部轻透完整展示仓鼠跑轮/合体台/扭蛋机 */
+    var vg = ctx.createLinearGradient(0, 0, 0, H);
+    vg.addColorStop(0.00, 'rgba(18,12,28,0.68)');
+    vg.addColorStop(0.14, 'rgba(18,12,28,0.46)');
+    vg.addColorStop(0.55, 'rgba(16,12,26,0.42)');
+    vg.addColorStop(0.84, 'rgba(16,12,26,0.32)');
+    vg.addColorStop(1.00, 'rgba(16,12,26,0.38)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+    return;
+  }
   var img = (typeof artFromMap === "function") ? artFromMap(unitArtMap(), ["shop-bg"]) : null;
   if (!img) return;
   ctx.save();
