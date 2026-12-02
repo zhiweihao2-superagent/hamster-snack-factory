@@ -4220,16 +4220,8 @@ function stageYOf(u, isFoe){ return u ? unitY(u) - STAGE2.sprite * 0.45 : floorY
    两侧摆机箱和管道当布景，让 x/y 两轴移动有空间感。 */
 /* 舞台背景图：构建时由 studio 注入成 window.GAME.assets.stage_bg（data URL） */
 var BG_IMG = null;
-/* 按章节映射专属舞台背景（每 3 关一章，零新增图片，复用 4 张底图 + 独立色温/氛围特效覆盖 B1~B8）：
-   第1章 B1 烘焙车间 → stage-bg-1（暖光吊灯 + 彩旗 + 零食传送带）
-   第2章 B2 物流仓库 → stage-bg-2（黄黑警示带 + 木箱货柜 + 蒸汽管）
-   第3章 B3 低温冷库 → stage-bg-5（冰蓝冷库钢板 + 冷气灯 + 飘雪）
-   第4章 B4 总部流水线 → stage-bg-4（红警高压总线 + 警报灯 + 暗红工业墙）
-   第5章 B5 焦糖熔炉 → stage-bg-1 + 熔岩橙红调色 + 火星上升
-   第6章 B6 抹茶温室 → stage-bg-2 + 翡翠绿调色 + 荧光花粉
-   第7章 B7 量子品控室 → stage-bg-5 + 赛博蓝紫调色 + 扫描光束
-   第8章 B8 黄金金库 → stage-bg-4 + 皇室鎏金调色 + 金粉闪光 */
-var CHAPTER_STAGE_BG = [1, 2, 5, 4, 1, 2, 5, 4];
+/* 八章专属可爱零食工厂 16-bit 像素画舞台（stage-bg-1 ~ stage-bg-8，与大地图楼层 1:1 共用） */
+var CHAPTER_STAGE_BG = [1, 2, 3, 4, 5, 6, 7, 8];
 function currentChapterIdx(){
   var lv = Math.max(1, (R && R.cfg && R.cfg.level) || (S && S.level) || 1);
   return Math.floor((lv - 1) / 3) % CHAPTER_STAGE_BG.length;
@@ -4578,12 +4570,30 @@ function drawFloorBg(now, bx, by, bw, bh){
   var pal = STAGE_FLOOR_PAL[chIdx] || STAGE_FLOOR_PAL[0];
   var boxW = Math.max(64, Math.round(bw - 2));
   var boxH = Math.max(64, Math.round(bh - 2));
-  var stageC = getChapterStageCanvas(chIdx, boxW, boxH);
+  var img = stageBgImg();
   var wallH = Math.round(boxH * 0.48);
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(stageC, bx + 1, by + 1, boxW, boxH);
+  if (img && img.width > 0 && img.height > 0){
+    /* 用 16-bit 可爱像素画舞台图按 cover 方式铺满，顶部略对齐，保证后墙萌系甜品主景与中下方宽敞战场完整呈现 */
+    ctx.beginPath();
+    ctx.rect(bx + 1, by + 1, boxW, boxH);
+    ctx.clip();
+    var iw = img.width, ih = img.height;
+    var scale = Math.max(boxW / iw, boxH / ih);
+    var dw = Math.round(iw * scale), dh = Math.round(ih * scale);
+    var dx = Math.round(bx + 1 + (boxW - dw) / 2);
+    var dy = Math.round(by + 1 + Math.min(0, (boxH - dh) * 0.18));
+    ctx.drawImage(img, dx, dy, dw, dh);
+    /* 轻度压暗层：让明亮甜品舞台上的仓鼠、敌人血条与飘字同样清晰利落 */
+    var dimA = (chIdx === 2) ? 0.24 : (chIdx === 7 || chIdx === 4 ? 0.18 : 0.14);
+    ctx.fillStyle = 'rgba(16,12,26,' + dimA + ')';
+    ctx.fillRect(bx + 1, by + 1, boxW, boxH);
+  } else {
+    var stageC = getChapterStageCanvas(chIdx, boxW, boxH);
+    ctx.drawImage(stageC, bx + 1, by + 1, boxW, boxH);
+  }
 
   /* 章节专属可爱动态点缀 */
   if (pal.atmos === 'bakery' || pal.atmos === 'pudding'){
@@ -4641,20 +4651,22 @@ function drawFloorBg(now, bx, by, bw, bh){
   }
   ctx.restore();
 
-  /* 地面区透视地砖格线（随章节色温着色） */
-  ctx.save();
-  ctx.strokeStyle = pal.grid;
-  ctx.lineWidth = 1;
-  var vx = (f.left + f.right) / 2, vy = by + 1 + wallH + 4;
-  for (var i = -5; i <= 5; i++){
-    var ex = vx + i * ((f.right - f.left) / 9);
-    ctx.beginPath(); ctx.moveTo(vx, vy); ctx.lineTo(ex, f.bottom); ctx.stroke();
+  /* 仅在底图未加载时画兜底透视格线（16-bit 像素画舞台自带手绘木板/棋盘/榻榻米地砖） */
+  if (!(img && img.width > 0)){
+    ctx.save();
+    ctx.strokeStyle = pal.grid;
+    ctx.lineWidth = 1;
+    var vx = (f.left + f.right) / 2, vy = by + 1 + wallH + 4;
+    for (var i = -5; i <= 5; i++){
+      var ex = vx + i * ((f.right - f.left) / 9);
+      ctx.beginPath(); ctx.moveTo(vx, vy); ctx.lineTo(ex, f.bottom); ctx.stroke();
+    }
+    for (var k = 1; k <= 4; k++){
+      var t = k / 4, yy2 = vy + (f.bottom - vy) * t * t;
+      ctx.beginPath(); ctx.moveTo(f.left, yy2); ctx.lineTo(f.right, yy2); ctx.stroke();
+    }
+    ctx.restore();
   }
-  for (var k = 1; k <= 4; k++){
-    var t = k / 4, yy2 = vy + (f.bottom - vy) * t * t;
-    ctx.beginPath(); ctx.moveTo(f.left, yy2); ctx.lineTo(f.right, yy2); ctx.stroke();
-  }
-  ctx.restore();
 
   /* 轻暗角：聚焦中间战场 */
   var vg = ctx.createRadialGradient((bx + bx + bw) / 2, by + bh * 0.54, bh * 0.34,

@@ -1790,11 +1790,58 @@ function mpGear(cx, cy, r, ang, col, hiCol, outCol){
   }
 }
 
-/* 绘制每个车间独一无二的像素背景装饰（烘焙炉 / 货架箱 / 冰柱冷管 / 旋转大齿轮） */
+/* 绘制每个车间独一无二的可爱 16-bit 像素画背景（与战斗舞台 stage-bg-1~8 1:1 视觉对齐） */
 function drawWorkshopScenery(ci, x, y, w, h, unlocked, now){
   var ch = MAP_CHAPTERS[ci];
   var sx0 = mpSnap(x), sy0 = mpSnap(y), sw0 = mpSnap(w), sh0 = mpSnap(h);
+  var flY = sy0 + sh0 - 30;
+  var roomH = Math.max(24, flY - sy0);
+  var bgImg = (typeof artFromMap === 'function' && typeof unitArtMap === 'function')
+    ? artFromMap(unitArtMap(), ['stage-bg-' + (ci + 1)]) : null;
+
   ctx.save();
+  if (bgImg && bgImg.width > 0 && bgImg.height > 0){
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(sx0, sy0, sw0, roomH);
+    ctx.clip();
+    ctx.imageSmoothingEnabled = false;
+    /* 取原图上部 74%（突出萌系后墙与甜品主景），按 cover 等比铺满本层房间 */
+    var srcH = Math.round(bgImg.height * 0.76);
+    var sc = Math.max(sw0 / bgImg.width, roomH / srcH);
+    var dw = Math.round(bgImg.width * sc), dh = Math.round(srcH * sc);
+    var dx = Math.round(sx0 + (sw0 - dw) / 2);
+    var dy = Math.round(sy0 + Math.min(0, (roomH - dh) * 0.20));
+    ctx.drawImage(bgImg, 0, 0, bgImg.width, srcH, dx, dy, dw, dh);
+    /* 未解锁压暗，已解锁轻压一层柔雾让关卡圆点与仓鼠小人更突出 */
+    ctx.fillStyle = unlocked ? (ci === 2 ? 'rgba(14,12,26,0.28)' : 'rgba(14,10,24,0.20)') : 'rgba(14,11,24,0.72)';
+    ctx.fillRect(sx0, sy0, sw0, roomH);
+    /* 顶部轻投影 */
+    ctx.fillStyle = 'rgba(10,6,18,0.34)';
+    ctx.fillRect(sx0, sy0, sw0, 6);
+    /* 轻盈章节动态像素微粒 */
+    if (unlocked){
+      var pCol = (ci === 2) ? '#e6f9ff' : (ci === 3 ? '#ffc2d9' : (ci === 5 ? '#c4ffd8' : (ci === 6 ? '#ffe88a' : '#fff0b3')));
+      ctx.fillStyle = pCol;
+      for (var pi0 = 0; pi0 < 6; pi0++){
+        var ppx = mpSnap(sx0 + 18 + ((pi0 * 53 + Math.floor(Math.sin(now * 0.002 + pi0) * 10)) % Math.max(20, sw0 - 36)));
+        var ppy = mpSnap(sy0 + 18 + ((pi0 * 29 + Math.floor(now * (ci === 2 || ci === 5 ? 0.014 : -0.014) + 9999)) % Math.max(18, roomH - 28)));
+        ctx.fillRect(ppx, ppy, 2, 2);
+      }
+    }
+    ctx.restore();
+    /* 车间地面厚像素楼板（带暗顶线、亮高光边、像素地砖缝） */
+    mpRect(sx0, flY - 2, sw0, 2, '#120c1c');
+    mpRect(sx0, flY, sw0, 30, unlocked ? ch.floorCol : '#231e33');
+    mpRect(sx0, flY, sw0, 4, unlocked ? ch.trim : '#3d3654');
+    mpRect(sx0, flY, sw0, 2, unlocked ? '#ffe8b8' : '#554d6e');
+    for (var tx0 = sx0 + 24; tx0 < sx0 + sw0; tx0 += 32){
+      mpRect(tx0, flY + 4, 2, 26, 'rgba(12,8,20,0.42)');
+      mpRect(tx0 + 2, flY + 4, 2, 26, 'rgba(255,255,255,0.06)');
+    }
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = unlocked ? ch.wall : '#1a1626';
   ctx.fillRect(sx0, sy0, sw0, sh0);
   ctx.fillStyle = 'rgba(10,6,18,0.42)';

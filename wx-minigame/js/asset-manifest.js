@@ -110,6 +110,8 @@ _w.UNIT_ART = {
   "stage-bg-4": "assets/picks/stage-bg-4.png",
   "stage-bg-5": "assets/picks/stage-bg-5.png",
   "stage-bg-6": "assets/picks/stage-bg-6.png",
+  "stage-bg-7": "assets/picks/stage-bg-7.png",
+  "stage-bg-8": "assets/picks/stage-bg-8.png",
   "stage-bg": "assets/picks/stage-bg.png",
   "talent-armourpierce": "assets/picks/talent-armourpierce.png",
   "talent-bloodthirst": "assets/picks/talent-bloodthirst.png",
