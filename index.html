@@ -11411,7 +11411,7 @@ function maxTierFor(lvl){ return lvl >= 6 ? 4 : (lvl >= 3 ? 3 : 2); }
 var MODS = {
   goggles: { name: '护目镜', price: 22, desc: '该鼠伤害 +15%', dmgMul: 1.15 },
   oilcan: { name: '油壶', price: 26, desc: '该鼠出手间隔 −10%', atkMul: 0.9 },
-  backpack: { name: '小背包', price: 28, desc: '该鼠强化阈值 −2', needMinus: 2 },
+  backpack: { name: '小背包', price: 28, desc: '该鼠强化需耗 −2', needMinus: 2 },
   irontooth: { name: '铁牙套', price: 30, desc: '该鼠基础伤害 +2', basePlus: 2 },
   padspring: { name: '垫片', price: 24, desc: '该鼠受伤 −15%', defMul: 0.85 }
 };
@@ -16725,7 +16725,7 @@ function drawRatStats(x, y, w){
     ['强化伤害', u.act ? String(u.act.dmg) + (u.act.kind === 'heal' ? '（修复）' : '') : '—']
   ];
   var right = [
-    ['强化阈值', c1 ? (u.need + ' ' + c1) : '不吃资源'],
+    ['强化需耗', c1 ? (u.need + ' ' + c1) : '不耗资源'],
     ['生命', String(u.hpMax)],
     ['天赋', (function(){
       var ts = rat.talents || [];
