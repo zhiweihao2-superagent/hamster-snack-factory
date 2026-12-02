@@ -91,9 +91,11 @@ var RAT_LINES = ['tank', 'blade', 'shot', 'hex', 'care'];
 
 function gachaCfg(){
   var cfg = (RULES && RULES.gacha) || {};
+  var ratBase = cfg.rat || {};
+  var itemBase = cfg.item || {};
   return {
-    rat: cfg.rat || { cost: 60, tenCost: 540, pityDouble: 20, shardCost: 12 },
-    item: cfg.item || { cost: 20, tenCost: 180, pityGear: 10, shardCost: 5 }
+    rat: Object.assign({}, ratBase, { cost: 180, tenCost: 1620, pityDouble: ratBase.pityDouble || 20, shardCost: ratBase.shardCost || 12 }),
+    item: Object.assign({}, itemBase, { cost: 60, tenCost: 540, pityGear: itemBase.pityGear || 10, shardCost: itemBase.shardCost || 5 })
   };
 }
 
@@ -536,6 +538,13 @@ var SHOP_KEY = 'hamsterSnackFactory.shop.v2';
 var SHOP_KEY_V1 = 'hamsterSnackFactory.shop.v1';
 var SQUAD_SLOTS = function(){ return Math.max(1, CFG.slots || 5); };
 
+var DAILY_COIN_CAP = 600;
+function todayKey(){
+  var d = new Date();
+  var m = d.getMonth() + 1, day = d.getDate();
+  return d.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day);
+}
+
 var SHOP = {
   coins: 0,
   level: 1,
@@ -550,9 +559,23 @@ var SHOP = {
   offers: [],
   refreshLeft: 3,
   earned: 0,
+  dailyDate: todayKey(),
+  dailyCoins: 0,
+  lastResult: null,
+  _settled: false,
   tutDone: { step1: false, step2: false, step3: false, combo: false, gacha: false },
   unlockMsg: null
 };
+
+function syncDailyCoins(){
+  var tk = todayKey();
+  if (SHOP.dailyDate !== tk){
+    SHOP.dailyDate = tk;
+    SHOP.dailyCoins = 0;
+  }
+  SHOP.dailyCoins = Math.max(0, SHOP.dailyCoins | 0);
+  return SHOP.dailyCoins;
+}
 
 /* 编队工具：-1 = 空位；同一条线最多 compose.maxSameLine 只 */
 function squadSlots(){ return SQUAD_SLOTS(); }
@@ -693,9 +716,11 @@ function markRatGearSeen(idx){
 
 function shopSave(){
   try {
+    syncDailyCoins();
     localStorage.setItem(SHOP_KEY, JSON.stringify({
       version: 3,
       coins: SHOP.coins, level: SHOP.level, best: SHOP.best,
+      dailyDate: SHOP.dailyDate, dailyCoins: SHOP.dailyCoins | 0,
       rats: SHOP.rats, squad: SHOP.squad, box: SHOP.box || [], gears: SHOP.gears || {},
       shard: SHOP.shard | 0, gachaPity: SHOP.gachaPity | 0, tier2Pity: SHOP.tier2Pity | 0,
       nextBuff: SHOP.nextBuff || null,
@@ -734,6 +759,8 @@ function shopLoad(){
     if (typeof o.coins === 'number') SHOP.coins = Math.max(0, o.coins);
     if (typeof o.level === 'number') SHOP.level = Math.max(1, o.level);
     if (typeof o.best === 'number') SHOP.best = Math.max(1, o.best);
+    if (typeof o.dailyDate === 'string' && o.dailyDate) SHOP.dailyDate = o.dailyDate;
+    if (typeof o.dailyCoins === 'number') SHOP.dailyCoins = Math.max(0, o.dailyCoins | 0);
     if (Array.isArray(o.rats) && o.rats.length){
       SHOP.rats = o.rats.map(sanitizeSavedRat);
     }
@@ -929,7 +956,104 @@ function offerDesc(o){
   return '基础工鼠，可再用转职证转职';
 }
 
-/* ---------- 7. 结算与进店 ---------- */
+/* ---------- 7. 结算与进店（关卡递增 + BOSS 赏金 + 每日上限 + 完整结算界面） ---------- */
+function levelRewardPreview(lv){
+  lv = Math.max(1, lv | 0);
+  var isBoss = (lv % 3 === 0);
+  var base = 16;
+  var lvBonus = (lv - 1) * 4;
+  var bossBonus = isBoss ? (20 + Math.floor((lv - 1) / 3) * 8) : 0;
+  var squadCnt = Math.max(1, (typeof squadOnCount === 'function' ? squadOnCount() : 2));
+  var minWin = base + lvBonus + bossBonus + 5;
+  var maxWin = base + lvBonus + bossBonus + squadCnt * 5 + 8;
+  return { isBoss: isBoss, base: base, lvBonus: lvBonus, bossBonus: bossBonus, minWin: minWin, maxWin: maxWin };
+}
+
+function applyDailyCoinCap(rawCoins){
+  syncDailyCoins();
+  rawCoins = Math.max(0, rawCoins | 0);
+  var left = Math.max(0, DAILY_COIN_CAP - SHOP.dailyCoins);
+  var actual = Math.min(rawCoins, left);
+  var capped = Math.max(0, rawCoins - actual);
+  SHOP.dailyCoins += actual;
+  SHOP.earned = actual;
+  SHOP.coins += actual;
+  return { raw: rawCoins, actual: actual, capped: capped, dailyCoins: SHOP.dailyCoins, dailyCap: DAILY_COIN_CAP };
+}
+
+function settleBattleResult(win){
+  if (SHOP._settled && SHOP.lastResult) return SHOP.lastResult;
+  SHOP._settled = true;
+  var lv = Math.max(1, (SHOP.level || (typeof S !== 'undefined' && S.level) || 1) | 0);
+  var prev = levelRewardPreview(lv);
+  var lvTable = (RULES && RULES.rpg && RULES.rpg.levels) || [];
+  var cfg = lvTable[(lv - 1) % Math.max(1, lvTable.length)] || {};
+  var stageName = cfg.name || (typeof CHAPTER !== 'undefined' && CHAPTER && CHAPTER.name) || ('第' + lv + '关');
+  var code = (typeof stageCodeOf === 'function') ? stageCodeOf(lv) : ('第' + lv + '关');
+  var aliveCnt = (typeof aliveUnits === 'function') ? aliveUnits().length : 0;
+  var totalUnits = (typeof R !== 'undefined' && R && Array.isArray(R.units)) ? R.units.filter(Boolean).length : Math.max(1, aliveCnt);
+  var waveTotal = (typeof R !== 'undefined' && R && R.waveTotal) ? R.waveTotal : 1;
+  var waveDone = Math.min(waveTotal, ((typeof R !== 'undefined' && R ? (R.wave | 0) : 0) + (win ? 1 : 0)));
+  var kills = (typeof R !== 'undefined' && R) ? (R.kills | 0) : 0;
+  var dmgDealt = (typeof R !== 'undefined' && R) ? Math.round(R.dmgDealt || 0) : 0;
+
+  var items = [];
+  var raw = 0;
+  var unlockMsg = null;
+
+  if (win){
+    var ocBonus = (typeof R !== 'undefined' && R && R.overclockBonus) ? (R.overclockBonus | 0) : 0;
+    if (typeof R !== 'undefined' && R) R.overclockBonus = 0;
+    var survBonus = aliveCnt * 5;
+    var armorBonus = (typeof R !== 'undefined' && R && R.armorMax > 0 && R.armor >= R.armorMax * 0.8) ? 8 : 0;
+    items.push({ label: '基础通关奖励', val: prev.base });
+    if (prev.lvBonus > 0) items.push({ label: '关卡难度加成 (第' + lv + '关)', val: prev.lvBonus });
+    if (prev.bossBonus > 0) items.push({ label: 'BOSS 额外赏金', val: prev.bossBonus, gold: true });
+    if (survBonus > 0) items.push({ label: '存活仓鼠 (' + aliveCnt + '只×5)', val: survBonus });
+    if (armorBonus > 0) items.push({ label: '高护甲评价 (≥80%)', val: armorBonus });
+    if (ocBonus > 0) items.push({ label: '超频 / 押注加成', val: ocBonus, gold: true });
+    for (var i = 0; i < items.length; i++) raw += items[i].val;
+    if (lv === 1 && (SHOP.best || 1) <= 1) unlockMsg = '解锁第 3 个上场位！（上限 3 只）';
+    else if (lv === 3 && (SHOP.best || 1) <= 3) unlockMsg = '解锁第 4 个上场位！（上限 4 只）';
+    else if (lv === 5 && (SHOP.best || 1) <= 5) unlockMsg = '解锁第 5 个满编上场位！（全员出击）';
+    SHOP.best = Math.max(SHOP.best || 1, lv + 1);
+  } else {
+    var baseLose = 6;
+    var lvLose = Math.min(24, (lv - 1) * 2);
+    var killLose = kills * 2;
+    var waveLose = Math.max(1, waveDone) * 3;
+    items.push({ label: '战败保底补贴', val: baseLose });
+    if (lvLose > 0) items.push({ label: '关卡难度补贴', val: lvLose });
+    if (killLose > 0) items.push({ label: '击退敌鼠 (' + kills + '只×2)', val: killLose });
+    if (waveLose > 0) items.push({ label: '坚持波次 (' + Math.max(1, waveDone) + '波×3)', val: waveLose });
+    for (var j = 0; j < items.length; j++) raw += items[j].val;
+  }
+
+  var cap = applyDailyCoinCap(raw);
+  SHOP.lastResult = {
+    win: !!win,
+    level: lv,
+    stageCode: code,
+    stageName: stageName,
+    isBoss: prev.isBoss,
+    waveDone: waveDone,
+    waveTotal: waveTotal,
+    kills: kills,
+    dmgDealt: dmgDealt,
+    alive: aliveCnt,
+    totalUnits: totalUnits,
+    items: items,
+    rawCoins: cap.raw,
+    earnedCoins: cap.actual,
+    cappedCoins: cap.capped,
+    dailyCoins: cap.dailyCoins,
+    dailyCap: cap.dailyCap,
+    unlockMsg: unlockMsg
+  };
+  shopSave();
+  return SHOP.lastResult;
+}
+
 var _shopCheckEnd = checkBattleEnd;
 checkBattleEnd = function(){
   var was = S.phase;
@@ -937,24 +1061,180 @@ checkBattleEnd = function(){
   if (S.phase === 'win' && was !== 'win') onLevelWin();
 };
 
+if (typeof loseTeam === 'function'){
+  var _shopLoseTeam = loseTeam;
+  loseTeam = function(){
+    var was = S.phase;
+    _shopLoseTeam.apply(null, arguments);
+    if (S.phase === 'lose' && was !== 'lose') onLevelLose();
+  };
+}
+
 function onLevelWin(){
-  // 无限步之后，"剩余步数"不再存在：改用存活仓鼠数 + 护甲余量结算
-  var bonus = (R && R.overclockBonus) ? (R.overclockBonus | 0) : 0;
-  if (R) R.overclockBonus = 0;
-  var coins = 12 + aliveUnits().length * 6 + (R.armor >= R.armorMax * 0.8 ? 8 : 0) + bonus;
-  SHOP.earned = coins;
-  SHOP.coins += coins;
-  SHOP.best = Math.max(SHOP.best, SHOP.level);
-  shopSave();
+  return settleBattleResult(true);
 }
 
 /* 失败也进补给站，而且给保底收入——否则卡关 = 没钱 = 永远打不过的死循环 */
 function onLevelLose(){
-  var coins = 8 + R.kills * 3 + (R.wave + 1) * 4;
-  SHOP.earned = coins;
-  SHOP.coins += coins;
-  shopSave();
+  return settleBattleResult(false);
 }
+
+/* ---------- 7b. 战后结算界面（覆盖原版极简 drawEnd，每关必展示详细战绩与金币明细） ---------- */
+drawEnd = function(){
+  var win = S.phase === 'win';
+  var res = SHOP.lastResult;
+  if (!res || res.win !== win){
+    res = settleBattleResult(win);
+  }
+  syncDailyCoins();
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(10,7,20,0.78)';
+  ctx.fillRect(0, 0, W, H);
+
+  var w = Math.min(344, W - 26);
+  var items = res.items || [];
+  var rowH = 19;
+  var headH = 60;
+  var statsH = 44;
+  var listH = items.length * rowH + 42; /* 明细 + 合计行 */
+  var capH = 34;
+  var unlockH = res.unlockMsg ? 28 : 0;
+  var btnH = 42;
+  var h = headH + 10 + statsH + 10 + listH + 10 + capH + (unlockH ? unlockH + 8 : 0) + 14 + btnH + 18;
+  h = Math.min(h, Math.round(H * 0.92));
+
+  var x = Math.round((W - w) / 2);
+  var y = Math.round((H - h) / 2);
+  var accent = win ? '#ffd166' : '#f27979';
+
+  /* 结算主卡片 */
+  rr(x, y, w, h, 14);
+  ctx.fillStyle = '#1b1429';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = win ? 'rgba(255,209,102,0.85)' : 'rgba(242,121,121,0.78)';
+  ctx.stroke();
+
+  /* 顶部横幅背景 */
+  rr(x + 2, y + 2, w - 4, headH - 2, 12);
+  ctx.fillStyle = win ? 'rgba(255,209,102,0.14)' : 'rgba(242,121,121,0.14)';
+  ctx.fill();
+
+  txt(win ? '★ 关卡通过！' : '防线失守', W / 2, y + 28, Math.round(Math.min(22, W * 0.056)), accent, 'center', true);
+  var subStr = res.stageCode + ' · ' + res.stageName;
+  txt(subStr, W / 2 - (res.isBoss ? 22 : 0), y + 48, 11.5, '#dcd3f0', 'center', true);
+  if (res.isBoss){
+    var btx = Math.round(W / 2 + Math.min(w * 0.34, subStr.length * 5.2 + 8));
+    rr(btx, y + 36, 40, 16, 4);
+    ctx.fillStyle = '#d94854';
+    ctx.fill();
+    txt('BOSS', btx + 20, y + 47.5, 9, '#fff5e0', 'center', true);
+  }
+
+  /* 4 格紧凑战绩条 */
+  var sy = y + headH + 10;
+  var padIn = 14;
+  var iw = w - padIn * 2;
+  var stats = [
+    ['波次', res.waveDone + '/' + res.waveTotal],
+    ['击退', res.kills + '只'],
+    ['伤害', String(res.dmgDealt)],
+    ['存活', res.alive + '/' + res.totalUnits]
+  ];
+  var cw = Math.floor((iw - 12) / 4);
+  for (var si = 0; si < 4; si++){
+    var cx = x + padIn + si * (cw + 4);
+    rr(cx, sy, cw, statsH, 7);
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.stroke();
+    txt(stats[si][0], cx + cw / 2, sy + 16, 9, '#9f94ba', 'center');
+    txt(stats[si][1], cx + cw / 2, sy + 34, 11.5, '#f5effd', 'center', true);
+  }
+
+  /* 金币结算明细面板 */
+  var ly = sy + statsH + 10;
+  rr(x + padIn, ly, iw, listH, 9);
+  ctx.fillStyle = 'rgba(12,8,22,0.72)';
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(232,172,80,0.28)';
+  ctx.stroke();
+
+  var ry = ly + 18;
+  for (var ri = 0; ri < items.length; ri++){
+    var it = items[ri];
+    txt(it.label, x + padIn + 10, ry, 10.5, it.gold ? '#ffd98a' : '#cfc5e8', 'left', !!it.gold);
+    txt('+' + it.val, x + padIn + iw - 10, ry, 11, it.gold ? '#ffd166' : '#f2e8ff', 'right', true);
+    ry += rowH;
+  }
+
+  /* 分隔线 + 合计入账 */
+  var divY = ly + items.length * rowH + 6;
+  ctx.fillStyle = 'rgba(255,255,255,0.10)';
+  ctx.fillRect(x + padIn + 10, divY, iw - 20, 1);
+
+  var totY = divY + 23;
+  txt(win ? '本关入账' : '保底入账', x + padIn + 10, totY, 12, '#fff3d6', 'left', true);
+  var earnStr = '+' + res.earnedCoins + ' 金币';
+  txt(earnStr, x + padIn + iw - 10, totY, 14, res.earnedCoins > 0 ? '#ffd166' : '#f29979', 'right', true);
+  if (res.cappedCoins > 0){
+    txt('已达今日上限（溢出 -' + res.cappedCoins + '）', x + padIn + iw - 10, totY + 12, 8.5, '#f29979', 'right');
+  }
+
+  /* 今日关卡金币上限进度条 */
+  var cy = ly + listH + 10;
+  var curDaily = SHOP.dailyCoins | 0;
+  var dailyCap = res.dailyCap || DAILY_COIN_CAP;
+  var pct = Math.max(0, Math.min(1, curDaily / Math.max(1, dailyCap)));
+  var isFull = curDaily >= dailyCap;
+
+  rr(x + padIn, cy, iw, capH, 7);
+  ctx.fillStyle = 'rgba(255,255,255,0.04)';
+  ctx.fill();
+  txt('今日关卡金币  ' + curDaily + ' / ' + dailyCap, x + padIn + 10, cy + 14, 9.5, isFull ? '#f29979' : '#d6cceb', 'left', true);
+  txt(isFull ? '今日已满 · 明日重置' : ('还可获 ' + (dailyCap - curDaily)), x + padIn + iw - 10, cy + 14, 9, isFull ? '#f29979' : '#8be0a8', 'right', true);
+
+  var barX = x + padIn + 10, barY = cy + 21, barW = iw - 20, barH = 6;
+  rr(barX, barY, barW, barH, 3);
+  ctx.fillStyle = 'rgba(255,255,255,0.10)';
+  ctx.fill();
+  if (pct > 0){
+    rr(barX, barY, Math.max(6, Math.round(barW * pct)), barH, 3);
+    ctx.fillStyle = isFull ? '#e87d5b' : '#ffd166';
+    ctx.fill();
+  }
+
+  /* 里程碑解锁提示 */
+  if (res.unlockMsg){
+    var uy = cy + capH + 8;
+    rr(x + padIn, uy, iw, unlockH, 7);
+    ctx.fillStyle = 'rgba(139,224,168,0.16)';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(139,224,168,0.65)';
+    ctx.stroke();
+    txt('★ ' + res.unlockMsg, W / 2, uy + 18, 10.5, '#a8f0c2', 'center', true);
+  }
+
+  /* 底部主按钮（复用 HIT.again，无缝衔接地图与走路动画） */
+  var bw = Math.round(w * 0.68), bh = btnH;
+  var bx = Math.round(W / 2 - bw / 2), byy = y + h - bh - 16;
+  rr(bx, byy, bw, bh, 10);
+  ctx.fillStyle = win ? '#ffd166' : '#32264a';
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = win ? '#fff2b8' : '#e8ac50';
+  ctx.stroke();
+  txt(win ? '领取并返回地图 ▶' : '返回地图整备 ▶', bx + bw / 2, byy + bh * 0.63,
+      13, win ? '#241d2e' : '#ffd98a', 'center', true);
+  HIT.again = [bx, byy, bw, bh];
+
+  ctx.restore();
+};
 
 /* ---------- 战前「工厂奇遇」二选一事件（每过 2 关触发一次，像素风弹窗） ---------- */
 var FACTORY_EVENTS = [
@@ -2772,16 +3052,23 @@ function drawMapPage(){
   var isReplay = MAP.selLv < maxLv;
 
   pxPanel(pad, footY, infoW, footH, 'rgba(30,23,46,.95)', 'rgba(232,172,80,.42)', 1.2);
+  var rwPrev = levelRewardPreview(MAP.selLv);
+  syncDailyCoins();
   txt(stageCodeOf(MAP.selLv) + ' · ' + (selCfg.name || ('第' + MAP.selLv + '关')),
-      pad + 10, footY + 22, 11.5, '#ffd98a', 'left', true);
+      pad + 10, footY + 21, 11, '#ffd98a', 'left', true);
+  txt((rwPrev.isBoss ? 'BOSS +' : '预计 +') + rwPrev.maxWin + '金',
+      pad + infoW - 8, footY + 21, 9, rwPrev.isBoss ? '#ff8b8b' : '#ffd166', 'right', true);
   var briefStr = selCfg.brief || (selCfg.mod && selCfg.mod.note) || '击败来袭鼠群，守护零食工厂！';
-  if (briefStr.length > 18) briefStr = briefStr.slice(0, 18) + '…';
-  txt(briefStr, pad + 10, footY + 41, 9, '#cfc5e8', 'left');
+  if (briefStr.length > 16) briefStr = briefStr.slice(0, 16) + '…';
+  txt(briefStr, pad + 10, footY + 39, 9, '#cfc5e8', 'left');
   if (isReplay){
-    txt('已通关 · 可重刷金币', pad + 10, footY + 55, 8, '#8be0a8', 'left', true);
+    txt('已通关 · 可重刷', pad + 10, footY + 54, 8, '#8be0a8', 'left', true);
   } else if (SHOP.nextBuff && SHOP.nextBuff.label){
-    txt('奇遇祝福：' + SHOP.nextBuff.label, pad + 10, footY + 55, 8, '#ffd166', 'left', true);
+    txt('祝福：' + SHOP.nextBuff.label, pad + 10, footY + 54, 8, '#ffd166', 'left', true);
   }
+  var dFull = (SHOP.dailyCoins | 0) >= DAILY_COIN_CAP;
+  txt('今日 ' + (SHOP.dailyCoins | 0) + '/' + DAILY_COIN_CAP,
+      pad + infoW - 8, footY + 54, 8, dFull ? '#f29979' : '#a89fc4', 'right', true);
 
   var goX = pad + infoW + 10;
   pxBtn(goX, footY, goW, footH, C.amber, '#9c5f18', '#ffe4a8', true);
@@ -6334,7 +6621,7 @@ function buyOffer(idx){
 }
 
 /* ---------- 摇奖机：花 20 金币摇一次，出货率明示 + 五连保底 ---------- */
-var SLOT = { price: 20, rolling: false, t0: 0, count: 0, last: '', flash: 0 };
+var SLOT = { price: 60, rolling: false, t0: 0, count: 0, last: '', flash: 0 };
 var SLOT_ODDS = '金币 40% · 碎片×1 30% · 转职证 25%（详情页使用） · 大奖 5% · 十连保底出证';
 
 function slotReady(rat){
@@ -6499,6 +6786,8 @@ startLevel = function(lv){
   // 从失败结算卡上点「重新开工」→ 先带去补给站（花掉攒的钱再打）
   if (S.phase === 'lose'){ openShop(false); return; }
   window.__counters.startLevel++;
+  SHOP._settled = false;
+  SHOP.lastResult = null;
   SHOP.level = Math.max(1, lv || SHOP.level || 1);
   var res = _shopStartLevel.apply(null, arguments);
   shopSave();
@@ -6689,6 +6978,7 @@ function enterPrepFromTitle(){
 function resetSaveAndStart(){
   try { localStorage.removeItem(SHOP_KEY); localStorage.removeItem(SHOP_KEY_V1); } catch (e) {}
   SHOP.coins = 0; SHOP.level = 1; SHOP.best = 1;
+  SHOP.dailyDate = todayKey(); SHOP.dailyCoins = 0; SHOP.lastResult = null; SHOP._settled = false;
   SHOP.shard = 0; SHOP.gachaPity = 0; SHOP.tier2Pity = 0;
   SHOP.rats = [
     { line: 'tank', tier: 2, mod: '', talents: [{ id: 'tank', lv: 1 }], skills: [] },
