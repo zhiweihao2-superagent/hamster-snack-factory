@@ -2211,11 +2211,11 @@ var PIXEL_FONT_OK = false;
 
 function loadPixelFont(done){
   try {
-    /* 微信小游戏：用 wx.loadFont 加载包内独立 TTF 文件 */
+    /* 微信小游戏：用 wx.loadFont 加载包内独立 TTF 文件（加双引号防止字体名含空格/数字导致 ctx.font 解析失效退回宋体） */
     if (typeof wx !== 'undefined' && wx && typeof wx.loadFont === 'function' && window.PIXEL_FONT_PATH){
       var wxFam = wx.loadFont(window.PIXEL_FONT_PATH);
       if (wxFam){
-        PIXEL_FAMILY = wxFam;
+        PIXEL_FAMILY = '"' + String(wxFam).replace(/"/g, '') + '"';
         PIXEL_FONT_OK = true;
         if (done) done(true);
         return;
