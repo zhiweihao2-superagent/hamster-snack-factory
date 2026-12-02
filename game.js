@@ -3776,6 +3776,31 @@ function comboClsOf(u){
   return u.range === 'melee' ? 'blade' : 'shot';
 }
 
+var COMBO_SEEN_KEY = 'hamsterSnackFactory.comboSeen.v1';
+var COMBO_SEEN_MAP = null;
+function loadComboSeen(){
+  if (COMBO_SEEN_MAP) return COMBO_SEEN_MAP;
+  COMBO_SEEN_MAP = {};
+  try {
+    var raw = localStorage.getItem(COMBO_SEEN_KEY);
+    if (raw){
+      var obj = JSON.parse(raw);
+      if (obj && typeof obj === 'object') COMBO_SEEN_MAP = obj;
+    }
+  } catch (e) {}
+  return COMBO_SEEN_MAP;
+}
+function isComboSeen(recipe){
+  return !!loadComboSeen()[recipe];
+}
+function markComboSeen(recipe){
+  if (!recipe) return;
+  var m = loadComboSeen();
+  if (m[recipe]) return;
+  m[recipe] = 1;
+  try { localStorage.setItem(COMBO_SEEN_KEY, JSON.stringify(m)); } catch (e) {}
+}
+
 /* 11 套职业合击对应的手势轨道（归一化舞台坐标 [0..1, 0..1]，单笔连划即可触发） */
 var COMBO_GESTURES = {
   cross:         { title: '近战合击 · 十字裂空斩', hint: '划出「×」交叉斩',     col: '#ffbe55', dur: 3200, pts: [[0.20,0.28],[0.80,0.78],[0.80,0.28],[0.20,0.78]] },
@@ -3917,6 +3942,7 @@ function triggerBigClearCombo(cascadeRounds, colScores){
   if (R.comboQte && now < R.comboQte.t0 + R.comboQte.dur && R.comboQte.n >= n) return;
 
   var gDef = COMBO_GESTURES[recipe] || COMBO_GESTURES.cross;
+  var firstGuide = !isComboSeen(recipe);
   R.comboQte = {
     recipe: recipe,
     n: n,
@@ -3927,10 +3953,11 @@ function triggerBigClearCombo(cascadeRounds, colScores){
     col: gDef.col,
     pts: gDef.pts,
     t0: now,
-    dur: gDef.dur + ((R.mod && R.mod.gimmick === 'blackout') ? 1500 : 0),
+    dur: gDef.dur + ((R.mod && R.mod.gimmick === 'blackout') ? 1500 : 0) + (firstGuide ? 1500 : 0),
     step: 0,
     drawing: false,
-    trail: []
+    trail: [],
+    firstGuide: firstGuide
   };
   sfx('tap');
   pushLog('合击就绪！限时划出「' + gDef.hint + '」触发 ' + gDef.title);
@@ -3939,6 +3966,7 @@ function triggerBigClearCombo(cascadeRounds, colScores){
 /* 玩家在限时内划完对应轨道后，真正执行合击演出与实战伤害 */
 function executeComboRecipe(qte){
   if (!qte) return;
+  markComboSeen(qte.recipe);
   var foes = aliveEnemies();
   if (!foes.length) return;
   var aliveAll = aliveUnits();
@@ -8895,6 +8923,104 @@ function drawComboQte(now){
     ctx.lineWidth = 3.5;
     ctx.globalAlpha = 0.96;
     ctx.stroke();
+    ctx.restore();
+  }
+
+  /* 首次触发该种合击时：像素小手沿完整轨迹示范滑动（玩家按下手势时自动让位，松手未完成则重新示范） */
+  if (q.firstGuide && !q.drawing && pts.length >= 2){
+    var segLens = [];
+    var totalLen = 0;
+    for (var sl = 0; sl < pts.length - 1; sl++){
+      var ddx = pts[sl + 1][0] - pts[sl][0];
+      var ddy = pts[sl + 1][1] - pts[sl][1];
+      var dLen = Math.max(1, Math.sqrt(ddx * ddx + ddy * ddy));
+      segLens.push(dLen);
+      totalLen += dLen;
+    }
+    var period = Math.max(1250, Math.min(2000, Math.round(totalLen * 3.8 + 450)));
+    var cycH = ((now - q.t0) % period) / period;
+    var pressT = 0, moveT = 0, handAlpha = 1;
+    if (cycH < 0.14){
+      pressT = cycH / 0.14;
+      moveT = 0;
+      handAlpha = 0.55 + 0.45 * pressT;
+    } else if (cycH < 0.86){
+      pressT = 1;
+      moveT = (cycH - 0.14) / 0.72;
+      handAlpha = 1;
+    } else {
+      pressT = Math.max(0, 1 - (cycH - 0.86) / 0.14);
+      moveT = 1;
+      handAlpha = pressT;
+    }
+    /* 按真实弧长采样当前小手位置 (hx, hy) 与示范尾迹 */
+    var targetDist = moveT * totalLen;
+    var acc = 0, hx = pts[0][0], hy = pts[0][1];
+    var guideTrail = [[pts[0][0], pts[0][1]]];
+    for (var si2 = 0; si2 < segLens.length; si2++){
+      if (acc + segLens[si2] >= targetDist){
+        var lf = (targetDist - acc) / segLens[si2];
+        hx = pts[si2][0] + (pts[si2 + 1][0] - pts[si2][0]) * lf;
+        hy = pts[si2][1] + (pts[si2 + 1][1] - pts[si2][1]) * lf;
+        guideTrail.push([hx, hy]);
+        break;
+      }
+      acc += segLens[si2];
+      guideTrail.push([pts[si2 + 1][0], pts[si2 + 1][1]]);
+    }
+
+    ctx.save();
+    /* 小手划过的半透明金色光带 */
+    if (guideTrail.length >= 2 && moveT > 0.01){
+      ctx.globalAlpha = 0.48 * handAlpha;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = q.col || '#ffd466';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(guideTrail[0][0], guideTrail[0][1]);
+      for (var gi2 = 1; gi2 < guideTrail.length; gi2++) ctx.lineTo(guideTrail[gi2][0], guideTrail[gi2][1]);
+      ctx.stroke();
+    }
+
+    /* 指尖按压波纹 */
+    ctx.globalAlpha = (0.45 + 0.35 * pressT) * handAlpha;
+    ctx.strokeStyle = '#fff5cc';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(hx, hy, 7 + (1 - pressT) * 9, 0, Math.PI * 2);
+    ctx.stroke();
+
+    /* 2px 像素风指向小手（食指尖精准落在 (hx, hy)） */
+    var px0 = Math.round(hx), py0 = Math.round(hy + (1 - pressT) * 4);
+    var u2 = 2;
+    var handRows = [
+      '....OO....',
+      '...OWWO...',
+      '...OWWO...',
+      '...OWWO...',
+      '...OWWOOO.',
+      '.O.OWWOWWO',
+      'OWOOWWOWWO',
+      'OWWWWWWWWO',
+      '.OWWWWWSSO',
+      '..OWWWWSSO',
+      '..OYYYYYYO',
+      '..OOOOOOOO'
+    ];
+    ctx.globalAlpha = handAlpha;
+    for (var hr = 0; hr < handRows.length; hr++){
+      var rowStr = handRows[hr];
+      for (var hc = 0; hc < rowStr.length; hc++){
+        var ch = rowStr[hc];
+        if (ch === '.') continue;
+        ctx.fillStyle = ch === 'O' ? '#24150e'
+                      : ch === 'W' ? '#fff7e8'
+                      : ch === 'S' ? '#e2cfa8'
+                      : '#ffd166';
+        ctx.fillRect(px0 + (hc - 4) * u2, py0 + hr * u2, u2, u2);
+      }
+    }
     ctx.restore();
   }
 
