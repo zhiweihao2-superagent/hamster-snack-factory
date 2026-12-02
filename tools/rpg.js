@@ -1063,7 +1063,7 @@ function executeComboRecipe(qte){
       spawnFx('crit', stageXOf(ftC, true), stageYOf(ftC, true) - 12, { delay: 210 + jc * 60, scale: 0.56 });
       hurtFoe(ftC, dmgC, true, castUnits[0], 'phys');
     }
-    R.comboBanner = { text: '近战合击 · 十字裂空斩!', sub: '对角破甲斩 · 双鼠+14盾', color: '#ffbe55', t0: now, dur: 1080 };
+    R.comboBanner = { text: '十字裂空斩', sub: '破甲 · +14盾', color: '#ffbe55', t0: now, dur: 1080 };
     juice('crit'); sfx('combo', { round: 2 });
     pushLog('近战合击·十字裂空斩！破甲重创 ' + tgtsC.length + ' 敌');
 
@@ -1079,7 +1079,7 @@ function executeComboRecipe(qte){
       spawnFx('crit', stageXOf(ftS, true), stageYOf(ftS, true) - 8, { delay: 220 + js * 45, scale: 0.62 });
       hurtFoe(ftS, dmgSS, true, castUnits[1] || castUnits[0], 'phys');
     }
-    R.comboBanner = { text: '盾射合击 · 盾墙狙击!', sub: '全队+16厚盾 · 贯穿破甲激光', color: '#7de0ff', t0: now, dur: 1100 };
+    R.comboBanner = { text: '盾墙狙击', sub: '全队+16盾 · 贯穿', color: '#7de0ff', t0: now, dur: 1100 };
     juice('crit'); sfx('combo', { round: 2 });
     pushLog('盾射合击·盾墙狙击！全队加盾并穿透狙杀');
 
@@ -1096,7 +1096,7 @@ function executeComboRecipe(qte){
       spawnFx('boom', stageXOf(ftL, true), stageYOf(ftL, true) - 8, { delay: 250 + jl * 50, scale: 0.62 });
       hurtFoe(ftL, dmgLS, false, castUnits[0], 'mag');
     }
-    R.comboBanner = { text: '盾法合击 · 熔岩震地!', sub: '全屏灼烧 · 震退减速', color: '#ff8a4c', t0: now, dur: 1100 };
+    R.comboBanner = { text: '熔岩震地', sub: '灼烧 · 震退减速', color: '#ff8a4c', t0: now, dur: 1100 };
     juice('hitBig'); sfx('combo', { round: 2 });
     pushLog('盾法合击·熔岩震地！全屏灼烧震退');
 
@@ -1110,7 +1110,7 @@ function executeComboRecipe(qte){
       spawnFx('crit', stageXOf(ftB, true), stageYOf(ftB, true) - 14, { delay: 220 + jb * 65, scale: 0.56 });
       hurtFoe(ftB, dmgB, false, castUnits[0], 'phys');
     }
-    R.comboBanner = { text: '刃射合击 · 弹幕追击斩!', sub: '弹雨压制 · Z字疾风连斩', color: '#6ef2d6', t0: now, dur: 1080 };
+    R.comboBanner = { text: '弹幕追击斩', sub: '弹雨 · 疾风连斩', color: '#6ef2d6', t0: now, dur: 1080 };
     juice('crit'); sfx('combo', { round: 2 });
     pushLog('刃射合击·弹幕追击斩！疾风连斩 ' + tgtsB.length + ' 敌');
 
@@ -1127,7 +1127,7 @@ function executeComboRecipe(qte){
       spawnFx('cleave', stageXOf(ftF, true), stageYOf(ftF, true) - 6, { delay: 150 + jf * 55, scale: 0.68 });
       hurtFoe(ftF, dmgFV, false, castUnits[0], 'mag');
     }
-    R.comboBanner = { text: '刃法合击 · 炎刃龙卷!', sub: '烈焰横扫灼烧 · 全队攻+30%', color: '#ff7043', t0: now, dur: 1100 };
+    R.comboBanner = { text: '炎刃龙卷', sub: '灼烧 · 全队攻+30%', color: '#ff7043', t0: now, dur: 1100 };
     juice('crit'); sfx('combo', { round: 2 });
     pushLog('刃法合击·炎刃龙卷！烈焰横扫全队攻+30%');
 
@@ -1140,7 +1140,7 @@ function executeComboRecipe(qte){
       spawnFx('zap', stageXOf(ftSB, true), stageYOf(ftSB, true) - 10, { delay: 230 + jsb * 55, scale: 0.58 });
       hurtFoe(ftSB, dmgSB, false, castUnits[1] || castUnits[0], 'mag');
     }
-    R.comboBanner = { text: '射法合击 · 星火陨弹!', sub: '裂隙星弹轰炸全屏', color: '#c48aff', t0: now, dur: 1100 };
+    R.comboBanner = { text: '星火陨弹', sub: '全屏星弹轰炸', color: '#c48aff', t0: now, dur: 1100 };
     juice('crit'); sfx('combo', { round: 2 });
     pushLog('射法合击·星火陨弹！裂隙流星弹轰炸全场');
 
@@ -1159,7 +1159,7 @@ function executeComboRecipe(qte){
       spawnFx('crit', stageXOf(ftH, true), stageYOf(ftH, true) - 8, { delay: 200 + jh * 50, scale: 0.56 });
       hurtFoe(ftH, dmgHB, true, castUnits[1] || castUnits[0], 'mag');
     }
-    R.comboBanner = { text: '圣光合击 · 圣光加护!', sub: '全队回血+12盾 · 净化冲击', color: '#74f2a8', t0: now, dur: 1120 };
+    R.comboBanner = { text: '圣光加护', sub: '回血+12盾 · 净化', color: '#74f2a8', t0: now, dur: 1120 };
     juice('hitBig'); sfx('combo', { round: 2 });
     pushLog('圣光合击·圣光加护！全队回复并净化敌阵');
 
@@ -1178,7 +1178,7 @@ function executeComboRecipe(qte){
       spawnFx('zap', stageXOf(ftT, true), stageYOf(ftT, true) - 8, { delay: 160 + jt * 55, scale: 0.66 });
       hurtFoe(ftT, dmgTH, false, castUnits[1] || castUnits[0], 'mag');
     }
-    R.comboBanner = { text: '铁三角合击 · 圣盾三角阵!', sub: '攻防奶全能 · 回血+15盾+18技', color: '#ffd466', t0: now, dur: 1150 };
+    R.comboBanner = { text: '圣盾三角阵', sub: '回血 +15盾 +18技', color: '#ffd466', t0: now, dur: 1150 };
     juice('crit'); sfx('combo', { round: 3 });
     pushLog('铁三角合击·圣盾三角阵！攻防奶全能爆发');
 
@@ -1199,7 +1199,7 @@ function executeComboRecipe(qte){
       hurtFoe(ftM, dmgM, false, castUnits[0], 'phys');
     }
     R.ultAnim = { t0: now, dur: 480, col: '#ff944d', soft: true };
-    R.comboBanner = { text: '输出团合击 · 乱舞火雨阵!', sub: '天降流星清场 · 全队攻+25%', color: '#ffae5c', t0: now, dur: 1150 };
+    R.comboBanner = { text: '乱舞火雨阵', sub: '流星清场 · 攻+25%', color: '#ffae5c', t0: now, dur: 1150 };
     juice('crit'); sfx('combo', { round: 3 });
     pushLog('输出团合击·乱舞火雨阵！天降流星轰炸全场');
 
@@ -1219,7 +1219,7 @@ function executeComboRecipe(qte){
     }
     R.ultAnim = { t0: now, dur: 600, col: '#ffbe55', soft: true };
     R.frenzyUntil = Math.max(R.frenzyUntil || 0, now + 4000);
-    R.comboBanner = { text: '满编合击 · 全军总攻!', sub: '五鼠楔阵齐射 · 全队狂热加速', color: '#ffd466', t0: now, dur: 1200 };
+    R.comboBanner = { text: '全军总攻', sub: '五鼠齐射 · 全队狂热', color: '#ffd466', t0: now, dur: 1200 };
     juice('crit'); sfx('combo', { round: 3 });
     pushLog('满编合击·全军总攻！五鼠齐射全队狂热');
 
@@ -1244,7 +1244,7 @@ function executeComboRecipe(qte){
     }
     R.ultAnim = { t0: now, dur: 720, col: '#ffd466', soft: false };
     R.frenzyUntil = Math.max(R.frenzyUntil || 0, now + 4800);
-    R.comboBanner = { text: '五职齐聚 · 五色五芒星!', sub: '全屏穿透毁灭 · 全队回血满盾充能', color: '#ffe680', t0: now, dur: 1280 };
+    R.comboBanner = { text: '五色五芒星', sub: '全屏破甲 · 回血满盾', color: '#ffe680', t0: now, dur: 1280 };
     juice('crit'); sfx('combo', { round: 3 });
     pushLog('五职齐聚·五色五芒星！终极奥义全屏毁灭');
   }
@@ -6255,13 +6255,22 @@ function drawFrenzyAndComboHud(now){
     ctx.save();
     ctx.globalAlpha = alpha;
     var lineTxt = cb.sub ? (cb.text + ' · ' + cb.sub) : cb.text;
-    ctx.font = '700 10.5px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
-    var bw = Math.min(W - L.pad * 2 - 16, Math.max(176, Math.round(ctx.measureText(lineTxt).width + 26)));
-    var bh = 26;
-    rr(cx - bw / 2, cy - bh / 2, bw, bh, 13);
+    var maxW = W - L.pad * 2 - 16;
+    var fs = 10;
+    var fam = (typeof PIXEL_FONT_FAMILY !== 'undefined' && PIXEL_FONT_FAMILY) ? PIXEL_FONT_FAMILY : '-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.font = '700 ' + fs + 'px ' + fam;
+    var tw = ctx.measureText(lineTxt).width;
+    while (tw + 24 > maxW && fs > 8){
+      fs -= 0.5;
+      ctx.font = '700 ' + fs + 'px ' + fam;
+      tw = ctx.measureText(lineTxt).width;
+    }
+    var bw = Math.min(maxW, Math.max(150, Math.round(tw + 26)));
+    var bh = 24;
+    rr(cx - bw / 2, cy - bh / 2, bw, bh, 12);
     ctx.fillStyle = 'rgba(28,19,38,0.92)'; ctx.fill();
     ctx.lineWidth = 1.6; ctx.strokeStyle = cb.color || '#ffd466'; ctx.stroke();
-    txt(lineTxt, cx, cy + 4, 10.5, cb.color || '#ffd466', 'center', true);
+    txt(lineTxt, cx, cy + Math.round(fs * 0.38), fs, cb.color || '#ffd466', 'center', true);
     ctx.restore();
   }
 }
