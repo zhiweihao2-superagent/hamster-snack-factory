@@ -9742,36 +9742,7 @@ function drawBattleEventHud(now){
     ctx.restore();
   }
 
-  /* 舞台左上角常驻「关卡机制」像素小胶囊，让玩家一眼知道本关特色 */
-  if (R.mod && !R.comboQte && !R.comboScene){
-    var gLabel = '', gCol = '#ffd466';
-    if (gim === 'conveyor'){
-      var cLeftS = Math.max(0, (((R.mod.conveyorMs || 7000) - (now - (R.conveyorT0 || now))) / 1000)).toFixed(1);
-      gLabel = '⚙ 传送带 ' + cLeftS + 's'; gCol = '#ffd466';
-    } else if (gim === 'gold_cookie'){
-      gLabel = '🍪 金饼干 +技盾'; gCol = '#ffcf66';
-    } else if (gim === 'swarm'){
-      gLabel = '💥 鼠海 溅射+2金'; gCol = '#ff946b';
-    } else if (gim === 'spotlight'){
-      gLabel = '🔦 聚光列 ×2产出'; gCol = '#7de0ff';
-    } else if (gim === 'blackout'){
-      gLabel = '⚡ 断电 合击×1.35'; gCol = '#c7b6ff';
-    } else if (R.mod.cold){
-      gLabel = '🍦 冰淇淋冷柜'; gCol = '#8ee0ff';
-    } else if (R.mod.hq){
-      gLabel = '🍰 甜品高压'; gCol = '#ffba66';
-    }
-    if (gLabel){
-      var pw = Math.max(92, gLabel.length * 9 + 14), ph = 20;
-      var px = sx + 10, py = sy + sh - 28;
-      ctx.save();
-      rr(px, py, pw, ph, 6);
-      ctx.fillStyle = 'rgba(26,19,40,0.90)'; ctx.fill();
-      ctx.lineWidth = 1.2; ctx.strokeStyle = gCol; ctx.stroke();
-      txt(gLabel, px + pw / 2, py + 13.5, 9, gCol, 'center', true);
-      ctx.restore();
-    }
-  }
+  /* 关卡机制已在地图选关栏、整备预告、开局入场卡及棋盘视觉中完整呈现，不再在舞台左下角重复堆叠胶囊 */
 
   var ev = R.battleEvt;
   if (!ev) return;
