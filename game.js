@@ -4433,7 +4433,17 @@ function aliveEnemies(){
   return out;
 }
 
+function focusedEnemy(){
+  if (!R.focusFoe || !R.focusFoe.alive || !R.enemies || R.enemies.indexOf(R.focusFoe) < 0){
+    R.focusFoe = null;
+    return null;
+  }
+  return R.focusFoe;
+}
+
 function weakestEnemy(){
+  var ff = focusedEnemy();
+  if (ff) return ff;
   var list = aliveEnemies(), best = null;
   for (var i = 0; i < list.length; i++) if (!best || list[i].hp < best.hp) best = list[i];
   return best;
@@ -4820,7 +4830,16 @@ function pickSkillTargets(u, sk, n){
   } else {
     scored.sort(function(a, b){ return a.d - b.d; });          /* 最近的 */
   }
-  return scored.slice(0, Math.max(1, n)).map(function(o){ return o.f; });
+  var want = Math.max(1, n);
+  var ff = focusedEnemy();
+  if (ff){
+    var out = [ff];
+    for (var fi = 0; fi < scored.length && out.length < want; fi++){
+      if (scored[fi].f !== ff) out.push(scored[fi].f);
+    }
+    return out;
+  }
+  return scored.slice(0, want).map(function(o){ return o.f; });
 }
 
 /* 放技能 */
@@ -5424,6 +5443,10 @@ function weakestAlly(){
 }
 function targetOf(o, isFoe){
   var list = isFoe ? R.units : R.enemies;
+  if (!isFoe){
+    var ff = focusedEnemy();
+    if (ff) return ff;
+  }
   /* 敌人：先找血最少的我方；够不到（太远）就退回最近目标 */
   if (isFoe){
     var weak = weakestAlly();
@@ -5578,6 +5601,19 @@ function walkTick(dtMs){
     return 0;
   }
 
+  function hasAliveMelee(list){
+    if (!list) return false;
+    for (var hm = 0; hm < list.length; hm++){
+      var hu = list[hm];
+      if (hu && hu.alive && rangeBandOf(hu) === 'melee') return true;
+    }
+    return false;
+  }
+
+  var allyFrontAlive = hasAliveMelee(R.units);
+  var foeFrontAlive = hasAliveMelee(R.enemies);
+  var ff = focusedEnemy();
+
   function move(o, isFoe, idx, total){
     if (!o || !o.alive) return;
     ensurePos(o, idx, isFoe, total);
@@ -5585,11 +5621,12 @@ function walkTick(dtMs){
     snapBefore.push({ o: o, x: o.x, y: o.y });
 
     /* 清晰三排阵型：
-       - 前排（肉盾/近战）：在中线两侧错落交锋（避免同排多只近战抢同一个点位抖动）
-       - 中排（法术/BOSS）：明显退居半场中段，不和近战挤一起
+       - 前排（肉盾/近战）：中线两侧交锋；若对方近战/肉盾全灭（或玩家指定了集火目标），近战直接压上近身攻击
+       - 中排（法术/BOSS）：退居半场中段，不和近战挤一起
        - 后排（远程/辅助/拾荒/喷胶）：稳守己方底线，清晰拉开纵深 */
     var band = rangeBandOf(o);
     var targetX;
+    var targetY = bandYOf(o, isFoe, f);
     if (band === 'far'){
       targetX = isFoe ? (f.right - Math.max(30, guard + 4))
                       : (f.left + Math.max(30, guard + 4));
@@ -5600,10 +5637,28 @@ function walkTick(dtMs){
       var isTank = !!(o.tank || o.cls === 'tank' || o.type === 'crate');
       var mIdx = meleePeerIndex(o, isFoe);
       var frontOffset = (isTank ? 16 : 24) + (mIdx % 2) * 10;
-      targetX = isFoe ? (midX + frontOffset) : (midX - frontOffset);
+      if (isFoe && !allyFrontAlive){
+        /* 我方近战/肉盾全灭：敌方近战老鼠直接压上前，近身贴脸攻击我方中/后排远程仓鼠 */
+        var victim = targetOf(o, true);
+        if (victim){
+          targetX = clamp(unitX(victim) + 28 + (mIdx % 2) * 10, minX + 18, maxX);
+          targetY = clamp(unitY(victim) + ((mIdx % 3) - 1) * 14, f.top + 6, f.bottom - 4);
+        } else {
+          targetX = midX + frontOffset;
+        }
+      } else if (!isFoe && (ff || !foeFrontAlive)){
+        /* 我方近战：有玩家集火目标或敌方前排全灭时，压上去近身集火 */
+        var engage = ff || targetOf(o, false);
+        if (engage){
+          targetX = clamp(unitX(engage) - 28 - (mIdx % 2) * 10, minX, maxX - 18);
+          targetY = clamp(unitY(engage) + ((mIdx % 3) - 1) * 14, f.top + 6, f.bottom - 4);
+        } else {
+          targetX = midX - frontOffset;
+        }
+      } else {
+        targetX = isFoe ? (midX + frontOffset) : (midX - frontOffset);
+      }
     }
-
-    var targetY = bandYOf(o, isFoe, f);
 
     var dx = targetX - o.x;
     var dy = targetY - o.y;
@@ -6461,6 +6516,46 @@ canvas.addEventListener('pointerdown', function(e){
     R.tutRes = (R.tutRes | 0) + 1;
     if (R.tutRes >= TUT_RES.length){ R.tutRes = TUT_RES.length; R.tutUlt = true; }
     sfx('tap');
+    if (e.preventDefault) e.preventDefault();
+    e.stopImmediatePropagation();
+  } catch (err) {}
+}, true);
+
+/* 点击舞台上的敌方老鼠：选中/取消全队集火目标（不拦截下方三消棋盘与暂停按钮） */
+canvas.addEventListener('pointerdown', function(e){
+  try {
+    if (S.phase !== 'play' || !L || R.paused) return;
+    if (R.comboQte && performance.now() < R.comboQte.t0 + R.comboQte.dur) return;
+    if (R.tut && R.tutSwap && !R.tutUlt) return;
+    var rect = canvas.getBoundingClientRect();
+    var px = (e.clientX - rect.left) * (W / Math.max(1, rect.width));
+    var py = (e.clientY - rect.top) * (H / Math.max(1, rect.height)) - SAFE_TOP;
+    var f = floorRect();
+    if (py < f.top - 52 || py > f.bottom + 18) return;
+    var best = null, bestD = 1e9;
+    var foes = aliveEnemies();
+    for (var i = 0; i < foes.length; i++){
+      var fo = foes[i];
+      var fx = unitX(fo);
+      var fy = unitY(fo) - Math.round(STAGE2.sprite * 0.42);
+      var dx = px - fx, dy = py - fy;
+      if (Math.abs(dx) <= 36 && Math.abs(dy) <= 42){
+        var d2 = dx * dx + dy * dy;
+        if (d2 < bestD){ bestD = d2; best = fo; }
+      }
+    }
+    if (!best) return;
+    if (R.focusFoe === best){
+      R.focusFoe = null;
+      floatText('取消集火', unitX(best), unitY(best) - 34, '#c6bcd8', false);
+      sfx('tap');
+    } else {
+      R.focusFoe = best;
+      R.focusAt = performance.now();
+      floatText('全队集火!', unitX(best), unitY(best) - 34, '#ff6b57', true);
+      pushLog('全队集火：' + best.name);
+      sfx('pick');
+    }
     if (e.preventDefault) e.preventDefault();
     e.stopImmediatePropagation();
   } catch (err) {}
@@ -9836,6 +9931,38 @@ function drawUnitSprite(o, isFoe, now){
   else drawTalentBadges(o, x, by - 18);
   drawBuffIcons(o, x, gy + 10, now);
   if (isFoe && !dead && o.type === 'blast' && o.fuseLeftMs > 0) drawBlastFuse(x, gy, s, o.fuseLeftMs, o.fuseTotal, now);
+  if (isFoe && !dead && focusedEnemy() === o){
+    var pulse = 0.5 + 0.5 * Math.sin(now / 150);
+    var rx = Math.round(x), rgy = Math.round(gy);
+    var halfW = Math.round(s * 0.42), boxH = Math.round(s * 0.84);
+    var topY = rgy - boxH;
+    var brk = 6;
+    ctx.save();
+    /* 脚下红色脉冲像素目标圈 */
+    ctx.strokeStyle = pulse > 0.5 ? '#ff4d4d' : '#ffd166';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(rx, rgy + 1, Math.round(s * 0.36), Math.round(s * 0.12), 0, 0, Math.PI * 2);
+    ctx.stroke();
+    /* 像素四角瞄准框 */
+    var x0 = rx - halfW, x1 = rx + halfW, y0 = topY, y1 = rgy;
+    ctx.fillStyle = pulse > 0.5 ? '#ff4d4d' : '#ffb84d';
+    ctx.fillRect(x0, y0, brk, 2); ctx.fillRect(x0, y0, 2, brk);
+    ctx.fillRect(x1 - brk, y0, brk, 2); ctx.fillRect(x1 - 2, y0, 2, brk);
+    ctx.fillRect(x0, y1 - 2, brk, 2); ctx.fillRect(x0, y1 - brk, 2, brk);
+    ctx.fillRect(x1 - brk, y1 - 2, brk, 2); ctx.fillRect(x1 - 2, y1 - brk, 2, brk);
+    /* 头顶「◎ 集火」像素标牌（避开引信鼠倒计时条） */
+    var tagW = 36, tagH = 13;
+    var tagY = Math.round(by - (o.type === 'blast' && o.fuseLeftMs > 0 ? 34 : 18));
+    var tagX = Math.round(rx - tagW / 2);
+    ctx.fillStyle = '#3b0e14';
+    ctx.fillRect(tagX, tagY, tagW, tagH);
+    ctx.strokeStyle = pulse > 0.5 ? '#ff5757' : '#ffd166';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(tagX + 0.5, tagY + 0.5, tagW - 1, tagH - 1);
+    txt('集火', rx, tagY + 9.5, 8.5, '#ffe680', 'center', true);
+    ctx.restore();
+  }
 
   /* 名字：只在"需要辨认"的时候才占地方 —— 32px 精灵挤在一起时，标签比角色还宽。
      做法：名字只写名字（职业已经由配色和武器区分），并按站位交错高度，
