@@ -12835,7 +12835,7 @@ window.__openFactoryEvent = function(idx){
   return SHOP.event && SHOP.event.def ? SHOP.event.def.title : null;
 };
 
-var MAP = { selLv: 1, walkFromLv: 0, walkToLv: 0, walk: null, dust: [], scrollY: 0, maxScroll: 0, autoScroll: true, drag: null };
+var MAP = { selLv: 1, atRoom: '', walkFromLv: 0, walkToLv: 0, walk: null, dust: [], scrollY: 0, maxScroll: 0, autoScroll: true, drag: null };
 
 function stageCodeOf(lv){
   lv = Math.max(1, lv | 0);
@@ -12857,6 +12857,7 @@ function startMapLevel(lv){
   SHOP.advance = false;
   SHOP.page = '';
   MAP.selLv = lv;
+  MAP.atRoom = '';
   MAP.walk = null;
   MAP.walkFromLv = 0;
   MAP.walkToLv = 0;
@@ -12886,6 +12887,7 @@ function openShop(afterWin){
     /* 过关后进入地图页，播放小仓鼠从刚通关节点走到下一关节点的动画 */
     SHOP.page = 'map';
     MAP.selLv = nextLv;
+    MAP.atRoom = '';
     MAP.walkFromLv = prevLv;
     MAP.walkToLv = nextLv;
     MAP.walk = null;
@@ -12893,6 +12895,7 @@ function openShop(afterWin){
   } else {
     SHOP.page = 'map';
     MAP.selLv = prevLv;
+    MAP.atRoom = '';
     MAP.walkFromLv = 0;
     MAP.walkToLv = 0;
     MAP.walk = null;
@@ -14203,8 +14206,16 @@ function drawMapPage(){
     });
   }
 
-  /* 计算小仓鼠当前世界坐标 (hxW, hyW) */
-  var curAnchor = nodeWPos[Math.min(totalLv, MAP.selLv)] || nodeWPos[1];
+  /* 计算小仓鼠当前世界坐标 (hxW, hyW)：从 B0 房间出来时停在对应房间门口，否则停在所选关卡 */
+  var _bW0 = Math.floor(innerW / 3);
+  var roomAnchorPos = {
+    team: { x: Math.round(innerX + _bW0 * 0.5), y: campFloorY, floor: -1 },
+    fuse: { x: Math.round(innerX + _bW0 * 1.5), y: campFloorY, floor: -1 },
+    shop: { x: Math.round(innerX + _bW0 * 2.5), y: campFloorY, floor: -1 }
+  };
+  var curAnchor = (MAP.atRoom && roomAnchorPos[MAP.atRoom])
+    ? roomAnchorPos[MAP.atRoom]
+    : (nodeWPos[Math.min(totalLv, MAP.selLv)] || nodeWPos[1]);
   var hxW = curAnchor.x, hyW = curAnchor.y, facingLeft = false, walking = false, onStair = false;
   if (MAP.walk){
     var sm = mapSampleWalk(MAP.walk, now);
@@ -14310,9 +14321,16 @@ function drawMapPage(){
       sfx('tap');
       MAP.autoScroll = true;
       var targetWX = bx + bW / 2, targetWY = campFloorY;
+      var enterRoom = function(){ MAP.atRoom = kind; onArrive(); };
+      if (curFloorNow === -1 && Math.abs(targetWX - curAnchor.x) < 12){
+        enterRoom();
+        return;
+      }
       var ptsB = buildWalkWaypoints(curAnchor.x, curAnchor.y, curFloorNow, targetWX, targetWY, -1);
-      var durB = Math.min(1450, 420 + (curFloorNow + 1) * 260);
-      mapStartWalkPath(ptsB, durB, onArrive);
+      var durB = curFloorNow === -1
+        ? Math.max(160, Math.min(480, Math.abs(targetWX - curAnchor.x) * 2.2))
+        : Math.min(1450, 420 + (curFloorNow + 1) * 260);
+      mapStartWalkPath(ptsB, durB, enterRoom);
     });
   }
   registerBuilding(bX0, bY, 'team', '休息室', '队伍 · 战' + squadOnCount() + '/' + fieldCap(), anyGearAlert ? '可转职!' : '', function(){
@@ -14430,10 +14448,11 @@ function drawMapPage(){
       (function(targetLv, tNode){
         shopHit(sx - 44, sy - 38, 88, 66, function(){
           if (MAP.walk) return;
-          if (MAP.selLv === targetLv){ sfx('tap'); return; }
+          if (!MAP.atRoom && MAP.selLv === targetLv){ sfx('tap'); return; }
           sfx('tap');
           var fromF = curAnchor.floor;
           MAP.selLv = targetLv;
+          MAP.atRoom = '';
           MAP.autoScroll = true;
           var ptsN = buildWalkWaypoints(curAnchor.x, curAnchor.y, fromF, tNode.x, tNode.y, tNode.floor);
           var fDiff = Math.abs(fromF - tNode.floor);
@@ -14449,7 +14468,7 @@ function drawMapPage(){
     mpBox(innerX + 14, exY, innerW - 28, 24, MAP.selLv > totalLv ? '#5c3816' : '#2a203e', '#ffd166', '#fff0b3');
     txt('★ 地下深层无尽夜班 · 第 ' + maxLv + ' 关（点此挑战）', W / 2, exY + 15.5, 9.5, '#ffd98a', 'center', true);
     if (exY > vpTop && exY < vpBot){
-      shopHit(innerX + 14, exY, innerW - 28, 24, function(){ MAP.selLv = maxLv; sfx('tap'); });
+      shopHit(innerX + 14, exY, innerW - 28, 24, function(){ MAP.selLv = maxLv; MAP.atRoom = ''; sfx('tap'); });
     }
   }
 
@@ -17260,11 +17279,12 @@ function drawShop(){
     (function(item){
       shopHit(bxx, barY, barW, barH2, function(){
         if (item.kind === 'tab'){
-          if (SHOP.mainTab !== item.key){ SHOP.mainTab = item.key; sfx('tap'); }
+          if (SHOP.mainTab !== item.key){ SHOP.mainTab = item.key; MAP.atRoom = item.key; sfx('tap'); }
         } else if (item.page === 'fuse'){
-          SHOP.page = 'fuse'; FUSE.result = null; FUSE.main = -1; FUSE.sub = -1; sfx('tap');
+          SHOP.page = 'fuse'; MAP.atRoom = 'fuse'; FUSE.result = null; FUSE.main = -1; FUSE.sub = -1; sfx('tap');
         } else if (item.page === 'map'){
-          SHOP.page = 'map'; MAP.walk = null; sfx('tap');
+          MAP.atRoom = SHOP.mainTab === 'shop' ? 'shop' : 'team';
+          SHOP.page = 'map'; MAP.walk = null; MAP.autoScroll = true; sfx('tap');
         }
       });
     })(it);
