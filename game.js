@@ -14146,6 +14146,7 @@ function drawMapPage(){
   }
   /* B0 大本营 → B1 入口楼梯（左侧） */
   var campFloorY = campH - 18;
+  var campWalkY = campFloorY - 16;
   var entryStair = {
     topX: Math.round(innerX + innerW * 0.16), topY: campFloorY,
     botX: Math.round(innerX + innerW * 0.20), botY: floorY[0].walkY
@@ -14202,9 +14203,9 @@ function drawMapPage(){
   /* 计算小仓鼠当前世界坐标 (hxW, hyW)：从 B0 房间出来时停在对应房间门口，否则停在所选关卡 */
   var _bW0 = Math.floor(innerW / 3);
   var roomAnchorPos = {
-    team: { x: Math.round(innerX + _bW0 * 0.5), y: campFloorY, floor: -1 },
-    fuse: { x: Math.round(innerX + _bW0 * 1.5), y: campFloorY, floor: -1 },
-    shop: { x: Math.round(innerX + _bW0 * 2.5), y: campFloorY, floor: -1 }
+    team: { x: Math.round(innerX + _bW0 * 0.5), y: campWalkY, floor: -1 },
+    fuse: { x: Math.round(innerX + _bW0 * 1.5), y: campWalkY, floor: -1 },
+    shop: { x: Math.round(innerX + _bW0 * 2.5), y: campWalkY, floor: -1 }
   };
   var curAnchor = (MAP.atRoom && roomAnchorPos[MAP.atRoom])
     ? roomAnchorPos[MAP.atRoom]
@@ -14313,7 +14314,7 @@ function drawMapPage(){
       if (MAP.walk) return;
       sfx('tap');
       MAP.autoScroll = true;
-      var targetWX = bx + bW / 2, targetWY = campFloorY;
+      var targetWX = bx + bW / 2, targetWY = campWalkY;
       var enterRoom = function(){ MAP.atRoom = kind; onArrive(); };
       if (curFloorNow === -1 && Math.abs(targetWX - curAnchor.x) < 12){
         enterRoom();
