@@ -18954,24 +18954,30 @@ drawTitle = function(){
     });
   }
 
-  /* 微信合规：左上角标准「CADPA 8+ 适龄提示」图标（标准绿 #00a650 + 底部白底绿字 + 点击弹完整说明页） */
+  /* 微信合规：标准「CADPA 8+ 适龄提示」官方样式绘制（封面左上角与详情弹窗共用，保证 100% 一致规范） */
+  function drawCadpa8Badge(bx0, by0, bw0, bh0){
+    var rad = Math.max(5, Math.round(bw0 * 0.15));
+    var footH = Math.round(bh0 * 0.285);
+    ctx.save();
+    rr(bx0, by0, bw0, bh0, rad);
+    ctx.fillStyle = '#00a650'; ctx.fill();
+    ctx.save();
+    rr(bx0, by0, bw0, bh0, rad);
+    ctx.clip();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(bx0, by0 + bh0 - footH, bw0, footH);
+    ctx.restore();
+    rr(bx0, by0, bw0, bh0, rad);
+    ctx.lineWidth = Math.max(1.5, bw0 * 0.043);
+    ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    sysTxt('CADPA', bx0 + bw0 / 2, by0 + bh0 * 0.23, bw0 * 0.185, '#eafff0', 'center', true);
+    sysTxt('8+', bx0 + bw0 / 2, by0 + bh0 * 0.61, bw0 * 0.455, '#ffffff', 'center', true);
+    sysTxt('适龄提示', bx0 + bw0 / 2, by0 + bh0 - footH * 0.28, bw0 * 0.195, '#00a650', 'center', true);
+    ctx.restore();
+  }
+
   var ageX = 14, ageY = 14, ageW = 46, ageH = 56;
-  ctx.save();
-  rr(ageX, ageY, ageW, ageH, 7);
-  ctx.fillStyle = '#00a650'; ctx.fill();
-  ctx.save();
-  rr(ageX, ageY, ageW, ageH, 7);
-  ctx.clip();
-  /* 底部白底「适龄提示」条（官方 CADPA 8+ 标准样式） */
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(ageX, ageY + ageH - 16, ageW, 16);
-  ctx.restore();
-  rr(ageX, ageY, ageW, ageH, 7);
-  ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff'; ctx.stroke();
-  sysTxt('CADPA', ageX + ageW / 2, ageY + 13, 8.5, '#eafff0', 'center', true);
-  sysTxt('8+', ageX + ageW / 2, ageY + 34, 21, '#ffffff', 'center', true);
-  sysTxt('适龄提示', ageX + ageW / 2, ageY + ageH - 4.5, 9, '#00a650', 'center', true);
-  ctx.restore();
+  drawCadpa8Badge(ageX, ageY, ageW, ageH);
   shopHit(ageX, ageY, ageW, ageH, function(){
     sfx('tap');
     SHOP.ageModal = true;
@@ -19039,17 +19045,23 @@ drawTitle = function(){
     ctx.save();
     ctx.fillStyle = 'rgba(10,7,18,0.82)';
     ctx.fillRect(0, 0, W, H);
-    var mw = Math.min(332, W - 28), mh = 342;
+    var mw = Math.min(332, W - 28), mh = 376;
     var mx = Math.round((W - mw) / 2), my = Math.round((H - mh) / 2);
     rr(mx, my, mw, mh, 12);
     ctx.fillStyle = '#1d162c'; ctx.fill();
     ctx.lineWidth = 2; ctx.strokeStyle = '#00a650'; ctx.stroke();
 
-    /* 顶部绿色标题条 */
-    rr(mx + 14, my + 16, 40, 22, 5);
-    ctx.fillStyle = '#00a650'; ctx.fill();
-    sysTxt('8+', mx + 34, my + 31.5, 13, '#ffffff', 'center', true);
-    sysTxt('适龄提示说明（CADPA 8+）', mx + 62, my + 32, 14, '#ffffff', 'left', true);
+    /* 顶部使用官方标准 CADPA 8+ 徽标 + 标题 */
+    drawCadpa8Badge(mx + 16, my + 16, 42, 51);
+    sysTxt('适龄提示说明', mx + 70, my + 38, 16, '#ffffff', 'left', true);
+    sysTxt('CADPA 网络游戏适龄提示 · 8+', mx + 70, my + 58, 11.5, '#7de0a8', 'left', false);
+
+    ctx.beginPath();
+    ctx.moveTo(mx + 16, my + 76);
+    ctx.lineTo(mx + mw - 16, my + 76);
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
 
     var lines = [
       '1. 本游戏《仓鼠零食工厂》是一款三消策略守卫类',
@@ -19064,7 +19076,7 @@ drawTitle = function(){
       '4. 游戏有助于锻炼观察力与策略规划能力，请注意',
       '   合理安排时间，适度游戏，避免沉迷。'
     ];
-    var ly = my + 60;
+    var ly = my + 98;
     for (var li = 0; li < lines.length; li++){
       sysTxt(lines[li], mx + 16, ly, 11.5, '#e8e1f5', 'left', false);
       ly += 19.5;
