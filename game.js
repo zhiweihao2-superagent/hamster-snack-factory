@@ -13775,7 +13775,7 @@ function mapSampleWalk(wObj, now){
 }
 
 /* ---------- 像素网格原语（2px 像素块对齐，零抗锯齿矢量平滑） ---------- */
-function mpSnap(v){ return Math.floor(v / 2) * 2; }
+function mpSnap(v){ return Math.round(v); }
 function mpRect(x, y, w, h, col){
   if (col) ctx.fillStyle = col;
   ctx.fillRect(mpSnap(x), mpSnap(y), Math.max(2, mpSnap(w)), Math.max(2, mpSnap(h)));
@@ -14574,13 +14574,17 @@ function drawMapPage(){
     }
   }
   MAP.scrollY = Math.max(0, Math.min(MAP.maxScroll, MAP.scrollY));
-  var syOff = Math.round(vpTop - MAP.scrollY);
+  var _syFloat = vpTop - MAP.scrollY;
+  var syOff = Math.round(_syFloat);
+  var _syFrac = _syFloat - syOff;
 
   /* ================= 裁剪视口：绘制整栋纵深地下工厂地图 ================= */
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, vpTop, W, vpH);
   ctx.clip();
+  /* 亚像素平移补偿：保持内部网格严格对齐的同时，消除滚动时的 1px 阶梯抖动 */
+  ctx.translate(0, _syFrac);
 
   /* 工厂左右承重像素混凝土墙体（带铆钉与暗描边） */
   mpRect(pad, syOff, W - pad * 2, worldH, '#120c1c');
