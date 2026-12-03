@@ -7803,8 +7803,8 @@ function drawStage(){
   }
   list.sort(function(a, b){ return unitY(a.o) - unitY(b.o); });
   for (var k = 0; k < list.length; k++){
-    /* 释放合击动画期间仅在画面上隐藏场上我方仓鼠（不影响受击/扣血/护盾），避免与合击演出里的仓鼠重影割裂 */
-    if (!list[k].foe && R.comboScene) continue;
+    /* 释放合击动画期间仅隐藏参与本次合击的仓鼠（纯视觉隐藏，受击逻辑照常），未参与合击的队友保持可见 */
+    if (!list[k].foe && R.comboScene && R.comboScene.units && R.comboScene.units.indexOf(list[k].o) >= 0) continue;
     drawUnitSprite(list[k].o, list[k].foe, now);
   }
 
@@ -9218,12 +9218,14 @@ function drawComboScene(now){
     if (!u || typeof unitArtImg !== 'function') return;
     var art = unitArtImg(unitArtKey(u), false, u, now);
     if (!art || !(art.naturalWidth > 0 || art.width > 0)) return;
+    /* 保持与场上正常体型一致（不缩小） */
+    var drawSz = Math.max(sz || 0, Math.round((typeof STAGE2 !== 'undefined' && STAGE2.sprite) ? STAGE2.sprite : 64));
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.globalAlpha = alpha * fade;
     ctx.translate(Math.round(px), Math.round(py));
     if (flipX) ctx.scale(-1, 1);
-    ctx.drawImage(art, -sz / 2, -sz / 2, sz, sz);
+    ctx.drawImage(art, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
     ctx.restore();
   };
   /* 飞散像素火星粒子（2~3px 细腻碎星，衬托手绘特效） */
