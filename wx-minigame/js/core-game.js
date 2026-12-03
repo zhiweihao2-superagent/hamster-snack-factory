@@ -5417,33 +5417,43 @@ function separateUnits(f){
   var guard = Math.round(STAGE2.sprite * 0.45);
   var minX = f.left + guard, maxX = f.right - guard;
 
+  var nowSep = performance.now();
+  function isAttacking(u){
+    return !!(u && ((u.windup && u.windup > 0) || (u.animStrike && nowSep - u.animStrike < 200)));
+  }
+
   var i, j;
   for (var gi = 0; gi < groups.length; gi++){
   var all = groups[gi];
   if (all.length < 2) continue;
   /* 防止同侧人数多时最小间距大于地面高度，导致与边界反复互推抖动 */
   var minSep = Math.min(baseSep, Math.max(26, floorH / Math.max(1.4, all.length * 0.65)));
-  for (var iter = 0; iter < 3; iter++){
+  for (var iter = 0; iter < 2; iter++){
     var moved = false;
     for (i = 0; i < all.length; i++){
       for (j = i + 1; j < all.length; j++){
         var a = all[i], b = all[j];
         var dx = (b.x - a.x), dy = (b.y - a.y);
         var d = Math.sqrt(dx * dx + dy * dy);
-        /* 留出 1.5px 死区滞回，避免与 walkTick 贴近目标时每帧来回震荡 */
-        if (d >= minSep - 1.5) continue;
+        /* 留出 4px 死区滞回，避免与 walkTick 贴近目标时每帧来回震荡 */
+        if (d >= minSep - 4) continue;
         if (d < 0.001){
           dx = ((a.slot || i) < (b.slot || j)) ? -0.4 : 0.4;
           dy = ((a.slot || i) < (b.slot || j)) ? -1 : 1;
           d = Math.sqrt(dx * dx + dy * dy) || 1;
         }
-        var push = (minSep - d) * 0.35;
+        var push = Math.min(3.5, (minSep - d) * 0.18);
         var ux = dx / d, uy = dy / d;
-        a.x = clamp(a.x - ux * push, minX, maxX);
-        a.y = clamp(a.y - uy * push, f.top + 6, f.bottom - 4);
-        b.x = clamp(b.x + ux * push, minX, maxX);
-        b.y = clamp(b.y + uy * push, f.top + 6, f.bottom - 4);
-        moved = true;
+        var aLock = isAttacking(a), bLock = isAttacking(b);
+        if (!aLock){
+          a.x = clamp(a.x - ux * push, minX, maxX);
+          a.y = clamp(a.y - uy * push, f.top + 6, f.bottom - 4);
+        }
+        if (!bLock){
+          b.x = clamp(b.x + ux * push, minX, maxX);
+          b.y = clamp(b.y + uy * push, f.top + 6, f.bottom - 4);
+        }
+        if (!aLock || !bLock) moved = true;
       }
     }
     if (!moved) break;
@@ -5527,6 +5537,7 @@ function walkTick(dtMs){
   var midX = (f.left + f.right) / 2;
   var halfW = Math.max(70, (f.right - f.left) * 0.5);
   var snapBefore = [];
+  var nowMove = performance.now();
 
   function meleePeerIndex(o, isFoe){
     var list = isFoe ? R.enemies : R.units;
@@ -5557,7 +5568,10 @@ function walkTick(dtMs){
     if (!o || !o.alive) return;
     ensurePos(o, idx, isFoe, total);
     ensurePosClamped(o, f);
-    snapBefore.push({ o: o, x: o.x, y: o.y });
+    /* 蓄力抬手与出手瞬间稳住脚步，禁止位移抖动 */
+    if ((o.windup && o.windup > 0) || (o.animStrike && nowMove - o.animStrike < 200)){
+      return;
+    }
 
     /* 清晰三排阵型：
        - 前排（肉盾/近战）：中线两侧交锋；若对方近战/肉盾全灭（或玩家指定了集火目标），近战直接压上近身攻击
@@ -5575,13 +5589,12 @@ function walkTick(dtMs){
     } else {
       var isTank = !!(o.tank || o.cls === 'tank' || o.type === 'crate');
       var mIdx = meleePeerIndex(o, isFoe);
-      var frontOffset = (isTank ? 16 : 24) + (mIdx % 2) * 10;
+      var frontOffset = (isTank ? 18 : 26) + (mIdx % 2) * 14;
       if (isFoe && !allyFrontAlive){
-        /* 我方近战/肉盾全灭：敌方近战老鼠直接压上前，近身贴脸攻击我方中/后排远程仓鼠 */
+        /* 我方近战/肉盾全灭：敌方近战老鼠压上前，纵向保持 bandYOf 分散，避免多只挤成一团与 separateUnits 互推抖动 */
         var victim = targetOf(o, true);
         if (victim){
-          targetX = clamp(unitX(victim) + 28 + (mIdx % 2) * 10, minX + 18, maxX);
-          targetY = clamp(unitY(victim) + ((mIdx % 3) - 1) * 14, f.top + 6, f.bottom - 4);
+          targetX = clamp(unitX(victim) + 32 + (mIdx % 2) * 14, minX + 20, maxX);
         } else {
           targetX = midX + frontOffset;
         }
@@ -5589,8 +5602,7 @@ function walkTick(dtMs){
         /* 我方近战：有玩家集火目标或敌方前排全灭时，压上去近身集火 */
         var engage = ff || targetOf(o, false);
         if (engage){
-          targetX = clamp(unitX(engage) - 28 - (mIdx % 2) * 10, minX, maxX - 18);
-          targetY = clamp(unitY(engage) + ((mIdx % 3) - 1) * 14, f.top + 6, f.bottom - 4);
+          targetX = clamp(unitX(engage) - 32 - (mIdx % 2) * 14, minX, maxX - 20);
         } else {
           targetX = midX - frontOffset;
         }
@@ -5601,8 +5613,10 @@ function walkTick(dtMs){
 
     var dx = targetX - o.x;
     var dy = targetY - o.y;
-    var movedX = Math.abs(dx) > 2.5 ? clamp(dx, -step, step) : 0;
-    var movedY = Math.abs(dy) > 2.5 ? clamp(dy, -step * 0.65, step * 0.65) : 0;
+    /* 扩大到位死区至 5px，避免与分离力来回拉扯震荡 */
+    var movedX = Math.abs(dx) > 5 ? clamp(dx, -step, step) : 0;
+    var movedY = Math.abs(dy) > 5 ? clamp(dy, -step * 0.65, step * 0.65) : 0;
+    snapBefore.push({ o: o, x: o.x, y: o.y, want: Math.abs(movedX) + Math.abs(movedY) });
     o.x = clamp(o.x + movedX, minX, maxX);
     o.y = clamp(o.y + movedY, f.top + 6, f.bottom - 4);
   }
@@ -5611,11 +5625,10 @@ function walkTick(dtMs){
   for (var j = 0; j < R.enemies.length; j++) move(R.enemies[j], true, j, R.enemies.length);
   separateUnits(f);
 
-  /* 只按「分离后的净位移」判定是否在走动，彻底消除原地抖动触发跳帧 */
-  var nowMove = performance.now();
+  /* 只按「主动走位且分离后仍有明显净位移」判定是否在走动，彻底消除原地抖动触发跳帧 */
   for (var si = 0; si < snapBefore.length; si++){
     var sb = snapBefore[si];
-    if (Math.abs(sb.o.x - sb.x) + Math.abs(sb.o.y - sb.y) > 0.9){
+    if (sb.want > 1.2 && (Math.abs(sb.o.x - sb.x) + Math.abs(sb.o.y - sb.y) > 1.2)){
       sb.o.movedAt = nowMove;
     }
   }
@@ -9678,24 +9691,24 @@ draw = function(){
   }
 };
 
-/* 抬手/出手时朝对面猛探身（近战大幅前冲做出贴身厮杀感） */
+/* 抬手蓄力轻后撤 → 出手瞬间单次顺滑前探（消除原先蓄力+出手双波峰来回抽搐） */
 function lungeDX(o, isFoe){
   if (!o) return 0;
   var dir = isFoe ? -1 : 1;
   var isMelee = (typeof rangeBandOf === 'function') ? (rangeBandOf(o) === 'melee') : (o.range !== 'far');
-  var amp = isMelee ? 14 : 5;
-  var dx = 0;
-  if (o.windup > 0){
-    var p = 1 - o.windup / STAGE.windupMs;
-    dx = Math.sin(clamp(p, 0, 1) * Math.PI) * amp * dir;
-  }
   if (o.animStrike){
     var sa = performance.now() - o.animStrike;
-    if (sa >= 0 && sa < 160){
-      dx += Math.sin((1 - sa / 160) * Math.PI) * (isMelee ? 12 : 4) * dir;
+    if (sa >= 0 && sa < 180){
+      var t = sa / 180;
+      var amp = isMelee ? 11 : 4;
+      return Math.sin((1 - t) * Math.PI) * amp * dir;
     }
   }
-  return dx;
+  if (o.windup > 0){
+    var wp = clamp(1 - o.windup / Math.max(1, STAGE.windupMs), 0, 1);
+    return -Math.sin(wp * Math.PI * 0.5) * (isMelee ? 3.5 : 1.5) * dir;
+  }
+  return 0;
 }
 
 /* ---------- 像素贴图（Tessera 出的 16×16，注入成 64×64 data URL） ----------
@@ -10308,6 +10321,12 @@ function drawUnitSprite(o, isFoe, now){
   if (art) ART_DIAG.draws++; else ART_DIAG.misses++;
   if (art){
     var hasFrames = !!(window.UNIT_FRAMES && window.UNIT_FRAMES[artKey]);
+    if (!hasFrames && isFoe && window.UNIT_FRAMES){
+      var fks = foeArtKeys(o);
+      for (var fki = 0; fki < fks.length; fki++){
+        if (window.UNIT_FRAMES[fks[fki]]){ hasFrames = true; break; }
+      }
+    }
     if (!hasFrames && !dead){
       /* 无多帧动画的单位（如工鼠 none-1）：补全待机呼吸 + 蓄力后仰 + 出手猛撞扑击与像素拳风 */
       var dirA = isFoe ? -1 : 1;
