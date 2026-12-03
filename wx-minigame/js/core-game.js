@@ -18629,9 +18629,9 @@ drawTitle = function(){
 
   var saved = hasSavedRun();
   var bw = Math.min(268, Math.round(W * 0.69));
-  var bh = 54;
+  var bh = H < 700 ? 48 : 52;
   var bx = Math.round((W - bw) / 2);
-  var by = Math.round(H * 0.65);
+  var by = Math.round(H * (H < 700 ? 0.62 : 0.635));
 
   /* 主按钮：有存档 → 「继续闯关 · 第X关」（先进入备战页）；无存档 → 「开始游戏」（直接进第1关） */
   drawCoverBtn(bx, by, bw, bh, 'primary');
@@ -18643,8 +18643,8 @@ drawTitle = function(){
     shopHit(bx, by, bw, bh, function(){ sfx('pick'); newRun(Date.now() & 0x7fffffff); });
   }
 
-  /* 次级功能按钮行（与主按钮等宽对齐，视觉稳重统一） */
-  var sy = by + bh + 12, sh = 42;
+  /* 次级功能按钮行（与主按钮等宽齐边） */
+  var sy = by + bh + 10, sh = H < 700 ? 38 : 40;
   if (saved){
     var gap = 10, sw = Math.floor((bw - gap) / 2);
     /* 左：仓鼠图鉴 */
@@ -18667,6 +18667,87 @@ drawTitle = function(){
       SHOP.codex = true; SHOP.codexPage = 0; SHOP.codexFromTitle = true;
       S.phase = 'shop'; sfx('tap');
     });
+  }
+
+  /* 第三行：三等分齐边功能栏（游戏圈 / 分享好友 / 玩法说明），与主按钮完全左右对齐 */
+  var uy = sy + sh + 10, uh = H < 700 ? 34 : 36, uGap = 8;
+  var uw = Math.floor((bw - uGap * 2) / 3);
+  var uItems = [
+    {
+      key: 'club', label: '游戏圈', accent: '#ffd166',
+      onClick: function(){
+        sfx('tap');
+        if (typeof window !== 'undefined' && window.GAME && typeof window.GAME.openGameClub === 'function'){
+          window.GAME.openGameClub();
+        } else {
+          floatText('请在微信小游戏内打开游戏圈', W / 2, Math.round(H * 0.52), '#ffe699', true);
+        }
+      }
+    },
+    {
+      key: 'share', label: '分享好友', accent: '#7ce6a5',
+      onClick: function(){
+        sfx('tap');
+        if (typeof window !== 'undefined' && window.GAME && typeof window.GAME.shareGame === 'function'){
+          window.GAME.shareGame();
+        } else {
+          floatText('请在微信内点击转发给好友', W / 2, Math.round(H * 0.52), '#9bf0ba', true);
+        }
+      }
+    },
+    {
+      key: 'help', label: '玩法说明', accent: '#9cc7ff',
+      onClick: function(){
+        sfx('tap');
+        SHOP.helpModal = true;
+      }
+    }
+  ];
+  for (var ui = 0; ui < uItems.length; ui++){
+    var item = uItems[ui];
+    var ux = bx + ui * (uw + uGap);
+    var curW = (ui === 2) ? (bx + bw - ux) : uw;
+    ctx.save();
+    /* 16-bit 精致暗紫卡片底 + 底部立体阴影 + 顶边柔光 */
+    rr(ux, uy + 2, curW, uh, 8);
+    ctx.fillStyle = 'rgba(10,7,18,0.65)'; ctx.fill();
+    rr(ux, uy, curW, uh, 8);
+    var ug = ctx.createLinearGradient(0, uy, 0, uy + uh);
+    ug.addColorStop(0, '#362952');
+    ug.addColorStop(1, '#251c3a');
+    ctx.fillStyle = ug; ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(235,224,255,0.22)';
+    ctx.stroke();
+    /* 左侧精致像素小图标 */
+    var ix = ux + 10, iy = uy + Math.round(uh / 2);
+    ctx.fillStyle = item.accent;
+    if (item.key === 'club'){
+      /* 聊天气泡 */
+      rr(ix, iy - 6, 12, 9, 2.5); ctx.fill();
+      ctx.fillRect(ix + 2, iy + 3, 3, 2);
+      ctx.fillStyle = '#251c3a';
+      ctx.fillRect(ix + 2.5, iy - 2.5, 2, 2);
+      ctx.fillRect(ix + 5.5, iy - 2.5, 2, 2);
+      ctx.fillRect(ix + 8.5, iy - 2.5, 2, 2);
+    } else if (item.key === 'share'){
+      /* 转发箭头 */
+      ctx.fillRect(ix + 1, iy + 1, 9, 2);
+      ctx.fillRect(ix + 1, iy - 1, 2, 4);
+      ctx.fillRect(ix + 8, iy - 1, 2, 4);
+      ctx.fillRect(ix + 5, iy - 6, 2, 7);
+      ctx.fillRect(ix + 3, iy - 4, 6, 2);
+    } else {
+      /* 玩法书本 */
+      rr(ix + 1, iy - 6, 10, 12, 2); ctx.fill();
+      ctx.fillStyle = '#251c3a';
+      ctx.fillRect(ix + 3, iy - 3, 6, 1.5);
+      ctx.fillRect(ix + 3, iy, 6, 1.5);
+      ctx.fillRect(ix + 3, iy + 3, 4, 1.5);
+    }
+    sysTxt(item.label, ux + Math.round(curW / 2) + 8, uy + Math.round(uh / 2) + 4, 11, '#f3ecff', 'center', true);
+    ctx.restore();
+    shopHit(ux, uy, curW, uh, item.onClick);
   }
 
   /* 微信合规：1:1 复刻国家音数协官方《网络游戏适龄提示》8+ 标准标识
@@ -18722,37 +18803,13 @@ drawTitle = function(){
     ctx.restore();
   }
 
+  /* 左上角保持纯净：只放官方 CADPA 8+ 适龄提示标识（避免旁侧拥挤影响备案美观） */
   var ageX = 14, ageY = 14, ageW = 48, ageH = 61;
   drawCadpa8Badge(ageX, ageY, ageW, ageH);
   shopHit(ageX, ageY, ageW, ageH, function(){
     sfx('tap');
     SHOP.ageModal = true;
   });
-
-  /* 微信游戏圈入口（仅微信小游戏环境显示，位于适龄提示右侧，16-bit 像素风格） */
-  if (typeof window !== 'undefined' && window.GAME && typeof window.GAME.openGameClub === 'function'){
-    var gcX = ageX + ageW + 8, gcY = ageY, gcW = 46, gcH = 44;
-    ctx.save();
-    rr(gcX, gcY, gcW, gcH, 6);
-    ctx.fillStyle = '#33224d'; ctx.fill();
-    ctx.lineWidth = 1.5; ctx.strokeStyle = '#ffd166'; ctx.stroke();
-    rr(gcX + 2, gcY + 2, gcW - 4, 12, 4);
-    ctx.fillStyle = '#4c3270'; ctx.fill();
-    txt('社区', gcX + gcW / 2, gcY + 11, 7, '#ffe8a3', 'center', true);
-    /* 小像素气泡图标 */
-    rr(gcX + 14, gcY + 16, 18, 12, 3);
-    ctx.fillStyle = '#ffd166'; ctx.fill();
-    ctx.fillStyle = '#33224d';
-    ctx.fillRect(gcX + 18, gcY + 21, 2, 2);
-    ctx.fillRect(gcX + 22, gcY + 21, 2, 2);
-    ctx.fillRect(gcX + 26, gcY + 21, 2, 2);
-    txt('游戏圈', gcX + gcW / 2, gcY + 40, 7.5, '#fff3d6', 'center', true);
-    ctx.restore();
-    shopHit(gcX, gcY, gcW, gcH, function(){
-      sfx('tap');
-      window.GAME.openGameClub();
-    });
-  }
 
   if (HIT.mute){
     shopHit(HIT.mute[0], HIT.mute[1], HIT.mute[2], HIT.mute[3], function(){
@@ -18762,7 +18819,7 @@ drawTitle = function(){
 
   /* 底部简洁存档提示（有存档时展示最高关与金币） */
   if (saved){
-    txt('最高第 ' + SHOP.best + ' 关  ·  金币 ' + SHOP.coins, W / 2, sy + sh + 20, 11, '#bfb5d6', 'center', true);
+    txt('最高第 ' + SHOP.best + ' 关  ·  金币 ' + SHOP.coins, W / 2, uy + uh + 18, 11, '#bfb5d6', 'center', true);
   }
 
   /* 微信提审必备：《健康游戏忠告》（高清无衬线字体 + 暗底衬托，确保标题与全部 32 字清晰完整） */
@@ -18835,6 +18892,49 @@ drawTitle = function(){
     sysTxt('我知道了', cbx + cbw / 2, cby + 24, 13.5, '#ffffff', 'center', true);
     ctx.restore();
     shopHit(cbx, cby, cbw, cbh, function(){ SHOP.ageModal = false; sfx('tap'); });
+  } else if (SHOP.helpModal){
+    /* 首页「玩法说明」简洁指南弹窗 */
+    HITS = [];
+    ctx.save();
+    ctx.fillStyle = 'rgba(10,7,18,0.82)';
+    ctx.fillRect(0, 0, W, H);
+    var hmw = Math.min(332, W - 28), hmh = 352;
+    var hmx = Math.round((W - hmw) / 2), hmy = Math.round((H - hmh) / 2);
+    rr(hmx, hmy, hmw, hmh, 12);
+    ctx.fillStyle = '#1d162c'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#ffd166'; ctx.stroke();
+
+    sysTxt('玩法说明 · 仓鼠零食工厂', W / 2, hmy + 34, 15.5, '#ffe599', 'center', true);
+    ctx.beginPath();
+    ctx.moveTo(hmx + 18, hmy + 48);
+    ctx.lineTo(hmx + hmw - 18, hmy + 48);
+    ctx.strokeStyle = 'rgba(255,209,102,0.22)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    var hLines = [
+      { t: '1. 列位直连供能', c: '#ffd166', b: true },
+      { t: '   滑动相邻零食凑齐三消，消哪一列就优先喂给正上方的仓鼠。', c: '#e8e1f5', b: false },
+      { t: '2. 三种零食各显神通', c: '#7ce6a5', b: true },
+      { t: '   花生 → 技能充能 ｜ 饼干 → 个人护盾 ｜ 瓜子 → 攻击 +25%', c: '#e8e1f5', b: false },
+      { t: '3. 连消合击 & 爆产大招', c: '#9cc7ff', b: true },
+      { t: '   连续消除拉高倍率，多只仓鼠满能可触发炫酷合击必杀！', c: '#e8e1f5', b: false },
+      { t: '4. 战后养成 · 零氪全收集', c: '#ffb3c6', b: true },
+      { t: '   闯关赚金币，在工厂大本营抽卡、转职、组装继承技能。', c: '#e8e1f5', b: false }
+    ];
+    var hly = hmy + 74;
+    for (var hi = 0; hi < hLines.length; hi++){
+      sysTxt(hLines[hi].t, hmx + 16, hly, hLines[hi].b ? 12.5 : 11, hLines[hi].c, 'left', hLines[hi].b);
+      hly += hLines[hi].b ? 20 : 28;
+    }
+
+    var hbw = 136, hbh = 38;
+    var hbx = Math.round(W / 2 - hbw / 2), hby = hmy + hmh - hbh - 16;
+    rr(hbx, hby, hbw, hbh, 9);
+    ctx.fillStyle = '#f2b144'; ctx.fill();
+    sysTxt('开始守卫！', hbx + hbw / 2, hby + 24, 13.5, '#2b1508', 'center', true);
+    ctx.restore();
+    shopHit(hbx, hby, hbw, hbh, function(){ SHOP.helpModal = false; sfx('tap'); });
   } else if (SHOP.resetConfirm){
     drawTitleResetModal();
   }

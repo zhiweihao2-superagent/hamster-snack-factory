@@ -143,6 +143,15 @@ try {
       };
       if (typeof wx.onShareAppMessage === 'function') wx.onShareAppMessage(buildSharePayload);
       if (typeof wx.onShareTimeline === 'function') wx.onShareTimeline(buildSharePayload);
+      win.GAME.shareGame = function () {
+        if (typeof wx.shareAppMessage === 'function') {
+          try {
+            wx.shareAppMessage(buildSharePayload());
+            return true;
+          } catch (_se) {}
+        }
+        return false;
+      };
     } catch (_e2) {}
   }
 
