@@ -7132,11 +7132,22 @@ drawTitle = function(){
     ctx.restore();
   }
 
+  /* 合规文本专用清晰无衬线字体（避免像素字集缺字导致《健康游戏忠告》或「适龄提示」混排模糊） */
+  function sysTxt(str, x, y, size, color, align, bold){
+    ctx.save();
+    ctx.font = (bold ? '700 ' : '500 ') + size + 'px -apple-system,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif';
+    ctx.fillStyle = color;
+    ctx.textAlign = align || 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(str, Math.round(x), Math.round(y));
+    ctx.restore();
+  }
+
   var saved = hasSavedRun();
   var bw = Math.min(268, Math.round(W * 0.69));
-  var bh = 56;
+  var bh = 54;
   var bx = Math.round((W - bw) / 2);
-  var by = Math.round(H * 0.685);
+  var by = Math.round(H * 0.65);
 
   /* 主按钮：有存档 → 「继续闯关 · 第X关」（先进入备战页）；无存档 → 「开始游戏」（直接进第1关） */
   drawCoverBtn(bx, by, bw, bh, 'primary');
@@ -7149,7 +7160,7 @@ drawTitle = function(){
   }
 
   /* 次级功能按钮行（与主按钮等宽对齐，视觉稳重统一） */
-  var sy = by + bh + 14, sh = 44;
+  var sy = by + bh + 12, sh = 42;
   if (saved){
     var gap = 10, sw = Math.floor((bw - gap) / 2);
     /* 左：仓鼠图鉴 */
@@ -7174,26 +7185,32 @@ drawTitle = function(){
     });
   }
 
-  /* 微信合规：左上角「适龄提示 8+」像素徽标 + 右上角音乐/音效开关 */
-  var ageX = 14, ageY = 14, ageW = 36, ageH = 42;
+  /* 微信合规：左上角标准「CADPA 8+ 适龄提示」图标（标准绿 #00a650 + 底部白底绿字 + 点击弹完整说明页） */
+  var ageX = 14, ageY = 14, ageW = 46, ageH = 56;
   ctx.save();
-  rr(ageX, ageY, ageW, ageH, 6);
-  ctx.fillStyle = '#1f9e55'; ctx.fill();
-  ctx.lineWidth = 1.5; ctx.strokeStyle = '#eafff0'; ctx.stroke();
-  rr(ageX + 2, ageY + 2, ageW - 4, 12, 4);
-  ctx.fillStyle = '#136b38'; ctx.fill();
-  txt('CADPA', ageX + ageW / 2, ageY + 11, 7, '#d8ffe8', 'center', true);
-  txt('8+', ageX + ageW / 2, ageY + 29, 14, '#ffffff', 'center', true);
-  txt('适龄提示', ageX + ageW / 2, ageY + 39, 7, '#eafff0', 'center', true);
+  rr(ageX, ageY, ageW, ageH, 7);
+  ctx.fillStyle = '#00a650'; ctx.fill();
+  ctx.save();
+  rr(ageX, ageY, ageW, ageH, 7);
+  ctx.clip();
+  /* 底部白底「适龄提示」条（官方 CADPA 8+ 标准样式） */
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(ageX, ageY + ageH - 16, ageW, 16);
+  ctx.restore();
+  rr(ageX, ageY, ageW, ageH, 7);
+  ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+  sysTxt('CADPA', ageX + ageW / 2, ageY + 13, 8.5, '#eafff0', 'center', true);
+  sysTxt('8+', ageX + ageW / 2, ageY + 34, 21, '#ffffff', 'center', true);
+  sysTxt('适龄提示', ageX + ageW / 2, ageY + ageH - 4.5, 9, '#00a650', 'center', true);
   ctx.restore();
   shopHit(ageX, ageY, ageW, ageH, function(){
     sfx('tap');
-    toast('适龄提示 8+：本游戏为轻度益智策略小游戏，适合 8 岁及以上玩家');
+    SHOP.ageModal = true;
   });
 
   /* 微信游戏圈入口（仅微信小游戏环境显示，位于适龄提示右侧，16-bit 像素风格） */
   if (typeof window !== 'undefined' && window.GAME && typeof window.GAME.openGameClub === 'function'){
-    var gcX = ageX + ageW + 8, gcY = ageY, gcW = 46, gcH = ageH;
+    var gcX = ageX + ageW + 8, gcY = ageY, gcW = 46, gcH = 44;
     ctx.save();
     rr(gcX, gcY, gcW, gcH, 6);
     ctx.fillStyle = '#33224d'; ctx.fill();
@@ -7208,7 +7225,7 @@ drawTitle = function(){
     ctx.fillRect(gcX + 18, gcY + 21, 2, 2);
     ctx.fillRect(gcX + 22, gcY + 21, 2, 2);
     ctx.fillRect(gcX + 26, gcY + 21, 2, 2);
-    txt('游戏圈', gcX + gcW / 2, gcY + 39, 7.5, '#fff3d6', 'center', true);
+    txt('游戏圈', gcX + gcW / 2, gcY + 40, 7.5, '#fff3d6', 'center', true);
     ctx.restore();
     shopHit(gcX, gcY, gcW, gcH, function(){
       sfx('tap');
@@ -7224,17 +7241,76 @@ drawTitle = function(){
 
   /* 底部简洁存档提示（有存档时展示最高关与金币） */
   if (saved){
-    txt('最高第 ' + SHOP.best + ' 关  ·  金币 ' + SHOP.coins, W / 2, sy + sh + 22, 11, '#bfb5d6', 'center', true);
+    txt('最高第 ' + SHOP.best + ' 关  ·  金币 ' + SHOP.coins, W / 2, sy + sh + 20, 11, '#bfb5d6', 'center', true);
   }
-  /* 微信提审必备：《健康游戏忠告》 */
-  var advY = H - 24;
-  txt('抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。', W / 2, advY, 8, 'rgba(182,172,208,0.68)', 'center');
-  txt('适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。', W / 2, advY + 12, 8, 'rgba(182,172,208,0.68)', 'center');
+
+  /* 微信提审必备：《健康游戏忠告》（高清无衬线字体 + 暗底衬托，确保标题与全部 32 字清晰完整） */
+  var advBoxW = Math.min(356, W - 20), advBoxH = 46;
+  var advBoxX = Math.round((W - advBoxW) / 2), advBoxY = H - advBoxH - 8;
+  ctx.save();
+  rr(advBoxX, advBoxY, advBoxW, advBoxH, 7);
+  ctx.fillStyle = 'rgba(12,8,22,0.72)';
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(216,204,242,0.16)';
+  ctx.stroke();
+  var advFs = Math.max(9.5, Math.min(10.5, Math.floor(advBoxW / 32)));
+  sysTxt('健康游戏忠告', W / 2, advBoxY + 13.5, advFs, '#ffd98a', 'center', true);
+  sysTxt('抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。', W / 2, advBoxY + 27, advFs, 'rgba(240,234,252,0.92)', 'center', false);
+  sysTxt('适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。', W / 2, advBoxY + 40, advFs, 'rgba(240,234,252,0.92)', 'center', false);
+  ctx.restore();
+
   if (window.BUILD_TAG){
     var tagY = HIT.mute ? (HIT.mute[1] + HIT.mute[3] + 14) : 58;
     txt(window.BUILD_TAG, W - 14, tagY, Math.max(8.5, Math.round(W * 0.022)), '#7d7396', 'right');
   }
-  if (SHOP.resetConfirm) drawTitleResetModal();
+  if (SHOP.ageModal){
+    /* 完整《CADPA 8+ 适龄提示说明》弹窗（点击左上角 8+ 图标弹出，方便备案截图与玩家查阅） */
+    HITS = [];
+    ctx.save();
+    ctx.fillStyle = 'rgba(10,7,18,0.82)';
+    ctx.fillRect(0, 0, W, H);
+    var mw = Math.min(332, W - 28), mh = 342;
+    var mx = Math.round((W - mw) / 2), my = Math.round((H - mh) / 2);
+    rr(mx, my, mw, mh, 12);
+    ctx.fillStyle = '#1d162c'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#00a650'; ctx.stroke();
+
+    /* 顶部绿色标题条 */
+    rr(mx + 14, my + 16, 40, 22, 5);
+    ctx.fillStyle = '#00a650'; ctx.fill();
+    sysTxt('8+', mx + 34, my + 31.5, 13, '#ffffff', 'center', true);
+    sysTxt('适龄提示说明（CADPA 8+）', mx + 62, my + 32, 14, '#ffffff', 'left', true);
+
+    var lines = [
+      '1. 本游戏《仓鼠零食工厂》是一款三消策略守卫类',
+      '   休闲单机小游戏，适用于年满 8 周岁及以上的用户，',
+      '   建议未成年人在家长监护下使用游戏产品。',
+      '2. 本游戏采用卡通像素美术风格，以仓鼠小队守护',
+      '   零食工厂为主题，不含暴力、恐怖、低俗及不良',
+      '   引导内容。',
+      '3. 本游戏为纯单机本地存档玩法，无联网社交、无',
+      '   公屏聊天、无任何现金充值与付费抽奖功能，并',
+      '   内置每日关卡金币获取上限。',
+      '4. 游戏有助于锻炼观察力与策略规划能力，请注意',
+      '   合理安排时间，适度游戏，避免沉迷。'
+    ];
+    var ly = my + 60;
+    for (var li = 0; li < lines.length; li++){
+      sysTxt(lines[li], mx + 16, ly, 11.5, '#e8e1f5', 'left', false);
+      ly += 19.5;
+    }
+
+    var cbw = 136, cbh = 38;
+    var cbx = Math.round(W / 2 - cbw / 2), cby = my + mh - cbh - 16;
+    rr(cbx, cby, cbw, cbh, 9);
+    ctx.fillStyle = '#00a650'; ctx.fill();
+    sysTxt('我知道了', cbx + cbw / 2, cby + 24, 13.5, '#ffffff', 'center', true);
+    ctx.restore();
+    shopHit(cbx, cby, cbw, cbh, function(){ SHOP.ageModal = false; sfx('tap'); });
+  } else if (SHOP.resetConfirm){
+    drawTitleResetModal();
+  }
 };
 
 /* 调参/测试口 */
