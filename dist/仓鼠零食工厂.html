@@ -3935,21 +3935,21 @@ function markFocusTutSeen(kind){
 var FOCUS_TUT_COPY = {
   blast: {
     col: '#ff7a45',
-    title: '引信鼠 · 集火拆弹',
-    line1: '点击上方【引信鼠】锁定全队集火',
-    line2: '倒计时归零前击杀拆弹，再点可取消'
+    title: '点【引信鼠】集火拆弹',
+    line1: '倒计时归零前击杀拆弹',
+    line2: '点它锁定，再点取消'
   },
   elite: {
     col: '#ffd166',
-    title: '精英怪 · 全队集火',
-    line1: '点击上方【精英怪】锁定全队集火',
-    line2: '优先点杀高威胁目标，再点可取消'
+    title: '点【精英怪】全队集火',
+    line1: '优先点杀高威胁目标',
+    line2: '点它锁定，再点取消'
   },
   boss: {
     col: '#ff5d6c',
-    title: 'BOSS · 锁定集火',
-    line1: '点击上方【BOSS】锁定全队集火',
-    line2: '可随时点其他敌人切换，再点可取消'
+    title: '点【BOSS】全队集火',
+    line1: '集中火力快速击破',
+    line2: '可随时点其他敌人切换'
   }
 };
 function checkFocusTutorial(now){
@@ -8415,21 +8415,9 @@ function wrapLines(text, maxChars){
 }
 
 var TUT_RES = [
-  { type: 'col', name: '定向喂鼠', from: '列位直连', col: '#ffd166',
-    desc: '消哪一列，就喂正上方那只仓鼠！',
-    hint: '空位消除会自动分给全队' },
-  { type: 0, name: '技能充能', from: '花生', col: '#ffd98a',
-    desc: '消花生充能技能，攒满自动放大招！',
-    hint: '棋盘亮起的就是花生' },
-  { type: 1, name: '个人护盾', from: '饼干', col: '#9fc6ff',
-    desc: '消饼干套护盾抗伤，溢出分给队友。',
-    hint: '棋盘亮起的就是饼干' },
-  { type: 2, name: '攻击加成', from: '瓜子', col: '#79c98a',
-    desc: '消瓜子攻击 +25%，爆发输出！',
-    hint: '棋盘亮起的就是瓜子' },
-  { type: 'combo', name: '职业合击', from: '2连消', col: '#ffbe55',
-    desc: '触发连消后，按轨道一笔划出合击！',
-    hint: '不同职业搭配触发专属合击' }
+  { type: 'col', name: '一图上手', from: '核心玩法', col: '#ffd166',
+    desc: '消哪列喂正上方 · 花生充能 / 饼干加盾 / 瓜子加攻',
+    hint: '2连消可划出合击，点「开打」立刻开战！' }
 ];
 
 function tutResIndex(){ return clamp(R.tutRes | 0, 0, TUT_RES.length - 1); }
@@ -8798,7 +8786,7 @@ function drawUltTutorial(now){
 
   /* 棋盘上半部说明卡 + 金色虚线箭头指向爆产按钮 */
   var x = L.pad + 6, w = W - (L.pad + 6) * 2;
-  var y = L.boardY + 18, h = 138;
+  var y = L.boardY + 18, h = 112;
   var ax = clamp(ucx, x + 28, x + w - 28);
   ctx.save();
   ctx.strokeStyle = '#ffd466';
@@ -8817,10 +8805,9 @@ function drawUltTutorial(now){
   var titleFs = Math.max(16, Math.round(W * 0.043));
   var bodyFs  = Math.max(13, Math.round(W * 0.035));
   var hintFs  = Math.max(11.5, Math.round(W * 0.031));
-  txt('⚡ 全厂爆产就绪！', x + w / 2, y + 32, titleFs, '#ffd466', 'center', true);
-  txt('三消累计充能满 100% 即可释放全屏大招', x + w / 2, y + 64, bodyFs, '#f5f0ff', 'center', false);
-  txt('对全场敌人造成高额穿透重击，关键时刻翻盘！', x + w / 2, y + 88, bodyFs, '#f5f0ff', 'center', false);
-  txt('点击「爆产」按钮立即释放（点别处跳过）', x + w / 2, y + 120, hintFs, '#ffe49e', 'center', true);
+  txt('⚡ 爆产已满！', x + w / 2, y + 32, titleFs, '#ffd466', 'center', true);
+  txt('点击右下角「爆产」，释放全屏重击！', x + w / 2, y + 64, bodyFs, '#f5f0ff', 'center', false);
+  txt('点「爆产」立刻放（点别处跳过）', x + w / 2, y + 94, hintFs, '#ffe49e', 'center', true);
   ctx.restore();
 }
 
@@ -13571,23 +13558,23 @@ function activeShopTut(){
     if (SHOP.rats.length < 3){
       return {
         key: 'step1',
-        title: '新手课 1/4 · 招募新仓鼠',
-        msg: '点顶部「商店」买或抽1只新鼠，准备派第3只上场！',
+        title: '指引 · 招募新仓鼠',
+        msg: '去「商店」买或抽1只新鼠！',
         pulse: 'shop'
       };
     }
     return {
       key: 'step1',
-      title: '新手课 1/4 · 派仓鼠上场',
-      msg: '切回「队伍」，双击未上场的仓鼠（或点详情→上场）',
+      title: '指引 · 派第3只上场',
+      msg: '切回「队伍」，点新仓鼠派它出战！',
       pulse: 'team'
     };
   }
   if (nextLv === 2 && SHOP.tutDone.step1 && !SHOP.tutDone.combo){
     return {
       key: 'combo',
-      title: '合击小贴士 · 职业搭配',
-      msg: '点下方「可触发合击」，看2连消触发合击与职业搭配！',
+      title: '指引 · 职业合击',
+      msg: '点下方「可触发合击」查看搭配！',
       pulse: 'combo'
     };
   }
@@ -13595,15 +13582,15 @@ function activeShopTut(){
     if (!hasAnyItemInBag()){
       return {
         key: 'step2',
-        title: '新手课 2/4 · 商店买道具',
-        msg: '去「商店」买一本技能书或转职证，强化你的主力鼠！',
+        title: '指引 · 买强化道具',
+        msg: '去「商店」买转职证或技能书！',
         pulse: 'shop'
       };
     }
     return {
       key: 'step2',
-      title: '新手课 2/4 · 给仓鼠用道具',
-      msg: '点「详情」进技能/转职证页，把刚买的道具用到仓鼠身上！',
+      title: '指引 · 装备道具',
+      msg: '点「详情」把刚买的道具给仓鼠用！',
       pulse: 'detail'
     };
   }
@@ -13611,25 +13598,23 @@ function activeShopTut(){
     if (SHOP.page !== 'gacha'){
       return {
         key: 'gacha',
-        title: '新手课 3/4 · 商店抽卡',
-        msg: SHOP.mainTab === 'shop'
-          ? '点下方「去抽奖」，认识仓鼠池（抽新工鼠）与道具池！'
-          : '除了货架直购，进「商店 → 去抽奖」还能抽新工鼠和道具！',
+        title: '指引 · 商店抽卡',
+        msg: '进「商店 → 去抽奖」抽新鼠或道具！',
         pulse: 'shop'
       };
     }
     if (GACHA_TAB !== 'item'){
       return {
         key: 'gacha',
-        title: '新手课 3/4 · 仓鼠池（抽新工鼠）',
-        msg: '除货架买外，这里可抽带天赋/技能的高阶工鼠！点「道具池」继续',
+        title: '指引 · 仓鼠池',
+        msg: '可抽高阶仓鼠，点「道具池」看看！',
         pulse: 'gachaItem'
       };
     }
     return {
       key: 'gacha',
-      title: '新手课 3/4 · 道具池（抽转职证/金币）',
-      msg: '可抽转职证、金币与碎片，10连必出转职证！可试抽或点完成',
+      title: '指引 · 道具池',
+      msg: '10连必出转职证，可试抽或点完成！',
       pulse: 'gachaPull',
       doneBtn: true
     };
@@ -13637,8 +13622,8 @@ function activeShopTut(){
   if (nextLv === 4 && !SHOP.tutDone.step3){
     return {
       key: 'step3',
-      title: '新手课 4/4 · 组装合体毕业',
-      msg: '点顶部「组装」，选2只仓鼠合体继承技能，4人位已解锁！',
+      title: '指引 · 组装合体',
+      msg: '去「组装」把2只鼠合体继承技能！',
       pulse: 'fuse'
     };
   }
@@ -13839,16 +13824,16 @@ function drawShopTutBar(){
 
 /* ---------- 职业合击与触发说明弹窗（随时点击「可触发合击」打开） ---------- */
 var COMBO_GUIDE_ROWS = [
-  { name: '盾墙狙击', req: '盾 + 射', eff: '全队+16厚盾 · 贯穿破甲激光', check: function(c){ return c.tank && c.shot; } },
-  { name: '十字裂空斩', req: '盾/刃 ≥2', eff: '对角破甲重创 · 双鼠+14盾', check: function(c){ return (c.tank + c.blade) >= 2; } },
-  { name: '熔岩震地', req: '盾 + 法', eff: '全屏灼烧 · 震退减速敌群', check: function(c){ return c.tank && c.hex; } },
-  { name: '弹幕追击斩', req: '刃 + 射', eff: '弹雨压制 · Z字疾风连斩', check: function(c){ return c.blade && c.shot; } },
-  { name: '炎刃龙卷', req: '刃 + 法', eff: '烈焰横扫灼烧 · 全队攻+30%', check: function(c){ return c.blade && c.hex; } },
-  { name: '星火陨弹', req: '射 + 法', eff: '裂隙星弹轰炸全屏', check: function(c){ return c.shot && c.hex; } },
-  { name: '圣光加护', req: '奶 + 任意', eff: '全队回血+12盾 · 净化冲击', check: function(c, n){ return c.care && n >= 2; } },
-  { name: '圣盾三角阵', req: '盾+奶+输出', eff: '攻防奶全能 · 回血+盾+技', check: function(c){ return c.tank && c.care && (c.blade + c.shot + c.hex) > 0; } },
-  { name: '乱舞火雨阵', req: '3输出(刃射法)', eff: '天降流星清场 · 全队攻+25%', check: function(c){ return (c.blade + c.shot + c.hex) >= 3; } },
-  { name: '全军总攻/五芒星', req: '5人满编', eff: '五鼠齐射 · 全队狂热加速', check: function(c, n){ return n >= 5; } }
+  { name: '盾墙狙击', req: '盾 + 射', eff: '全队加盾 · 破甲激光', check: function(c){ return c.tank && c.shot; } },
+  { name: '十字裂空斩', req: '盾/刃 ≥2', eff: '双鼠加盾 · 交叉重斩', check: function(c){ return (c.tank + c.blade) >= 2; } },
+  { name: '熔岩震地', req: '盾 + 法', eff: '全屏灼烧 · 震退减速', check: function(c){ return c.tank && c.hex; } },
+  { name: '弹幕追击斩', req: '刃 + 射', eff: '弹雨压制 · 疾风连斩', check: function(c){ return c.blade && c.shot; } },
+  { name: '炎刃龙卷', req: '刃 + 法', eff: '烈焰横扫 · 全队加攻', check: function(c){ return c.blade && c.hex; } },
+  { name: '星火陨弹', req: '射 + 法', eff: '星火弹幕 · 轰炸全屏', check: function(c){ return c.shot && c.hex; } },
+  { name: '圣光加护', req: '奶 + 任意', eff: '全队回血 · 加盾净化', check: function(c, n){ return c.care && n >= 2; } },
+  { name: '圣盾三角阵', req: '盾+奶+输出', eff: '回血加盾 · 技能充能', check: function(c){ return c.tank && c.care && (c.blade + c.shot + c.hex) > 0; } },
+  { name: '乱舞火雨阵', req: '3输出', eff: '流星火雨 · 全队加攻', check: function(c){ return (c.blade + c.shot + c.hex) >= 3; } },
+  { name: '五芒星/总攻', req: '5人满编', eff: '五鼠齐射 · 全队狂热', check: function(c, n){ return n >= 5; } }
 ];
 
 function drawComboGuideModal(){
@@ -13859,20 +13844,18 @@ function drawComboGuideModal(){
 
   var pad = L.pad;
   var mw = W - pad * 2;
-  var mh = Math.min(H - 64, 598);
+  var mh = Math.min(H - 64, 578);
   var mx = pad, my = Math.round((H - mh) / 2);
   pxPanel(mx, my, mw, mh, '#211933', '#ffd166', 2);
 
   /* 顶部标题 */
-  txt('合击触发与职业搭配', mx + mw / 2, my + 26, 13.5, '#ffe5a3', 'center', true);
+  txt('合击速查表', mx + mw / 2, my + 26, 14, '#ffe5a3', 'center', true);
 
-  /* 1. 怎么触发合击（醒目摘要盒） */
-  var bx = mx + 12, bw = mw - 24, by0 = my + 38, bh0 = 76;
+  /* 1. 怎么触发合击（2行精简摘要） */
+  var bx = mx + 12, bw = mw - 24, by0 = my + 38, bh0 = 54;
   pxPanel(bx, by0, bw, bh0, 'rgba(38,29,60,.94)', 'rgba(255,212,102,.52)', 1);
-  txt('一、合击怎么触发？', bx + 10, by0 + 18, 10, '#ffd166', 'left', true);
-  txt('1. 单次消除触发 2连消（掉落连锁），且命中 ≥2 只仓鼠', bx + 10, by0 + 36, 9, '#f0e9ff', 'left', false);
-  txt('2. 舞台慢动作亮起手势轨道，限时一笔划出即释放！', bx + 10, by0 + 52, 9, '#f0e9ff', 'left', false);
-  txt('小技巧：4连消直接号召全队参战；不同职业搭配不同招式', bx + 10, by0 + 68, 8.5, '#9ce8b2', 'left', false);
+  txt('触发方式：2连消命中 ≥2 只仓鼠，划出轨道即放！', bx + 10, by0 + 21, 9.5, '#f5f0ff', 'left', true);
+  txt('提示：4连消直出全队合击 · 亮金 = 当前阵容可用', bx + 10, by0 + 41, 8.8, '#9ce8b2', 'left', false);
 
   /* 2. 统计当前上场职业，实时点亮已激活合击 */
   var onCls = { tank: 0, blade: 0, shot: 0, hex: 0, care: 0 };
@@ -16809,22 +16792,16 @@ function drawFuseAnim(){
   ctx.restore();
 }
 
-/* 底部说明卡：把"抽 → 分解 → 洗练 → 组装"这条循环讲清楚 */
+/* 底部精简提示卡 */
 function drawLoopTips(pad, y, w){
-  var h = 126;
-  rr(pad, y, w, h, 12);
+  var h = 58;
+  rr(pad, y, w, h, 10);
   ctx.fillStyle = 'rgba(255,255,255,.03)'; ctx.fill();
   ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.stroke();
-  txt('碎片的用法', pad + 12, y + 20, Math.max(10, Math.round(W * 0.028)), C.amber, 'left', true);
-  var lines = [
-    '抽到不想要的鼠 → 详情页「分解」换 2–12 碎片',
-    '碎片 → 洗练天赋等级（6 碎片）或再抽一次',
-    '两只鼠 → 组装（30 金币），主鼠槽1 天赋固定'
-  ];
-  for (var i = 0; i < lines.length; i++){
-    txt('· ' + lines[i], pad + 12, y + 40 + i * 17,
-        Math.max(9, Math.round(W * 0.0235)), '#8f86a6', 'left');
-  }
+  txt('小贴士：多余仓鼠可「分解」换碎片', pad + 12, y + 23,
+      Math.max(9.5, Math.round(W * 0.025)), C.amber, 'left', true);
+  txt('碎片可用来洗练天赋等级，或直接换抽！', pad + 12, y + 43,
+      Math.max(9, Math.round(W * 0.0235)), '#9b92b3', 'left');
 }
 
 /* ================= 仓鼠盒（仓库页） ================= */
@@ -17487,22 +17464,16 @@ function drawFuse(){
     return;
   }
 
-  /* 规则卡（仅在未展开完整预览或底部有余量时展示，无量化数字） */
+  /* 精简规则提示 */
   var rlY = py + pvH + 10;
-  if (rlY + 94 <= H - 8){
-    rr(pad, rlY, W - pad * 2, 96, 14);
+  if (rlY + 56 <= H - 8){
+    rr(pad, rlY, W - pad * 2, 54, 12);
     ctx.fillStyle = 'rgba(30,24,44,.86)'; ctx.fill();
     ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.1)'; ctx.stroke();
-    txt('组装规则', pad + 14, rlY + 21, Math.max(11, Math.round(W * 0.029)), '#ffd98a', 'left', true);
-    var rl = [
-      '主鼠槽1 职业天赋「必留」（同名取较高等级）',
-      '主鼠技能/天赋留存「较高」，副鼠「中等」，双方共有「极高」',
-      '天赋最多 3 槽 · 若未继承任何额外能力则返还 ' + ((RULES.fuse && RULES.fuse.refundIfNone) || 3) + ' 碎片'
-    ];
-    for (var ri3 = 0; ri3 < rl.length; ri3++){
-      txt('· ' + rl[ri3], pad + 14, rlY + 42 + ri3 * 17,
-          Math.max(9, Math.round(W * 0.023)), '#b5acc9', 'left');
-    }
+    txt('保留主鼠 · 继承副鼠技能与天赋（主鼠槽1必留）', pad + 14, rlY + 23,
+        Math.max(9.5, Math.round(W * 0.025)), '#ffd98a', 'left', true);
+    txt('最多 3 槽天赋，未继承新能力自动返还 ' + ((RULES.fuse && RULES.fuse.refundIfNone) || 3) + ' 碎片', pad + 14, rlY + 42,
+        Math.max(9, Math.round(W * 0.023)), '#b5acc9', 'left');
   }
 }
 

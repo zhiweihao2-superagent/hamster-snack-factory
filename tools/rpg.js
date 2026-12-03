@@ -1036,21 +1036,21 @@ function markFocusTutSeen(kind){
 var FOCUS_TUT_COPY = {
   blast: {
     col: '#ff7a45',
-    title: '引信鼠 · 集火拆弹',
-    line1: '点击上方【引信鼠】锁定全队集火',
-    line2: '倒计时归零前击杀拆弹，再点可取消'
+    title: '点【引信鼠】集火拆弹',
+    line1: '倒计时归零前击杀拆弹',
+    line2: '点它锁定，再点取消'
   },
   elite: {
     col: '#ffd166',
-    title: '精英怪 · 全队集火',
-    line1: '点击上方【精英怪】锁定全队集火',
-    line2: '优先点杀高威胁目标，再点可取消'
+    title: '点【精英怪】全队集火',
+    line1: '优先点杀高威胁目标',
+    line2: '点它锁定，再点取消'
   },
   boss: {
     col: '#ff5d6c',
-    title: 'BOSS · 锁定集火',
-    line1: '点击上方【BOSS】锁定全队集火',
-    line2: '可随时点其他敌人切换，再点可取消'
+    title: '点【BOSS】全队集火',
+    line1: '集中火力快速击破',
+    line2: '可随时点其他敌人切换'
   }
 };
 function checkFocusTutorial(now){
@@ -5516,21 +5516,9 @@ function wrapLines(text, maxChars){
 }
 
 var TUT_RES = [
-  { type: 'col', name: '定向喂鼠', from: '列位直连', col: '#ffd166',
-    desc: '消哪一列，就喂正上方那只仓鼠！',
-    hint: '空位消除会自动分给全队' },
-  { type: 0, name: '技能充能', from: '花生', col: '#ffd98a',
-    desc: '消花生充能技能，攒满自动放大招！',
-    hint: '棋盘亮起的就是花生' },
-  { type: 1, name: '个人护盾', from: '饼干', col: '#9fc6ff',
-    desc: '消饼干套护盾抗伤，溢出分给队友。',
-    hint: '棋盘亮起的就是饼干' },
-  { type: 2, name: '攻击加成', from: '瓜子', col: '#79c98a',
-    desc: '消瓜子攻击 +25%，爆发输出！',
-    hint: '棋盘亮起的就是瓜子' },
-  { type: 'combo', name: '职业合击', from: '2连消', col: '#ffbe55',
-    desc: '触发连消后，按轨道一笔划出合击！',
-    hint: '不同职业搭配触发专属合击' }
+  { type: 'col', name: '一图上手', from: '核心玩法', col: '#ffd166',
+    desc: '消哪列喂正上方 · 花生充能 / 饼干加盾 / 瓜子加攻',
+    hint: '2连消可划出合击，点「开打」立刻开战！' }
 ];
 
 function tutResIndex(){ return clamp(R.tutRes | 0, 0, TUT_RES.length - 1); }
@@ -5899,7 +5887,7 @@ function drawUltTutorial(now){
 
   /* 棋盘上半部说明卡 + 金色虚线箭头指向爆产按钮 */
   var x = L.pad + 6, w = W - (L.pad + 6) * 2;
-  var y = L.boardY + 18, h = 138;
+  var y = L.boardY + 18, h = 112;
   var ax = clamp(ucx, x + 28, x + w - 28);
   ctx.save();
   ctx.strokeStyle = '#ffd466';
@@ -5918,10 +5906,9 @@ function drawUltTutorial(now){
   var titleFs = Math.max(16, Math.round(W * 0.043));
   var bodyFs  = Math.max(13, Math.round(W * 0.035));
   var hintFs  = Math.max(11.5, Math.round(W * 0.031));
-  txt('⚡ 全厂爆产就绪！', x + w / 2, y + 32, titleFs, '#ffd466', 'center', true);
-  txt('三消累计充能满 100% 即可释放全屏大招', x + w / 2, y + 64, bodyFs, '#f5f0ff', 'center', false);
-  txt('对全场敌人造成高额穿透重击，关键时刻翻盘！', x + w / 2, y + 88, bodyFs, '#f5f0ff', 'center', false);
-  txt('点击「爆产」按钮立即释放（点别处跳过）', x + w / 2, y + 120, hintFs, '#ffe49e', 'center', true);
+  txt('⚡ 爆产已满！', x + w / 2, y + 32, titleFs, '#ffd466', 'center', true);
+  txt('点击右下角「爆产」，释放全屏重击！', x + w / 2, y + 64, bodyFs, '#f5f0ff', 'center', false);
+  txt('点「爆产」立刻放（点别处跳过）', x + w / 2, y + 94, hintFs, '#ffe49e', 'center', true);
   ctx.restore();
 }
 
