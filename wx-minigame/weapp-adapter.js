@@ -361,10 +361,10 @@
                    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(img) || {}, 'onerror');
 
     if (descLoad && typeof descLoad.set === 'function') {
-      descLoad.set.call(img, fireLoad);
-      if (descErr && typeof descErr.set === 'function') descErr.set.call(img, fireErr);
-      nativeOnloadSet = true;
       try {
+        descLoad.set.call(img, fireLoad);
+        if (descErr && typeof descErr.set === 'function') descErr.set.call(img, fireErr);
+        nativeOnloadSet = true;
         Object.defineProperty(img, 'onload', {
           configurable: true,
           get: function () { return userOnload; },
@@ -380,47 +380,49 @@
       }
     }
 
-    img.addEventListener = function (type, fn) {
+    var imgAddListener = function (type, fn) {
       if (typeof fn !== 'function') return;
       if (type === 'load') {
         if (nativeOnloadSet) {
           extraLoad.push(fn);
         } else {
           var prev = img.onload;
-          img.onload = function (ev) {
+          safeSet(img, 'onload', function (ev) {
             settled = true;
             try { img.complete = true; } catch (e) { /* ignore */ }
             if (typeof prev === 'function') prev.call(img, ev);
             fn.call(img, ev);
-          };
+          });
         }
       } else if (type === 'error') {
         if (nativeOnloadSet) {
           extraErr.push(fn);
         } else {
           var prevE = img.onerror;
-          img.onerror = function (ev) {
+          safeSet(img, 'onerror', function (ev) {
             settled = true;
             if (typeof prevE === 'function') prevE.call(img, ev);
             fn.call(img, ev);
-          };
+          });
         }
       }
     };
-    img.removeEventListener = function (type, fn) {
+    var imgRemoveListener = function (type, fn) {
       var arr = type === 'load' ? extraLoad : (type === 'error' ? extraErr : null);
       if (!arr) return;
       var idx = arr.indexOf(fn);
       if (idx >= 0) arr.splice(idx, 1);
     };
+    if (typeof img.addEventListener !== 'function') safeSet(img, 'addEventListener', imgAddListener);
+    if (typeof img.removeEventListener !== 'function') safeSet(img, 'removeEventListener', imgRemoveListener);
     if (typeof img.decode !== 'function') {
-      img.decode = function () {
+      safeSet(img, 'decode', function () {
         if (settled || img.complete) return Promise.resolve();
         return new Promise(function (resolve, reject) {
-          img.addEventListener('load', function () { resolve(); });
-          img.addEventListener('error', function (e) { reject(e || new Error('image decode failed')); });
+          imgAddListener('load', function () { resolve(); });
+          imgAddListener('error', function (e) { reject(e || new Error('image decode failed')); });
         });
-      };
+      });
     }
     return img;
   }

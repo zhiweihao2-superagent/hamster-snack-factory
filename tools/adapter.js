@@ -579,17 +579,13 @@ function toggleMute(){
 }
 
 function drawMuteChip(){
-  var w = Math.round(Math.min(92, W * 0.24));
-  var h = Math.round(Math.min(32, Math.max(26, W * 0.078)));
-  var x = W - L.pad - w, y = Math.round(Math.max(14, H * 0.022));
-  rr(x, y, w, h, h / 2);
-  ctx.fillStyle = SAVE.mute ? 'rgba(24,19,36,.84)' : 'rgba(34,26,48,.88)'; ctx.fill();
-  ctx.lineWidth = 1.2;
-  ctx.strokeStyle = SAVE.mute ? 'rgba(155,146,180,.5)' : 'rgba(232,172,80,.85)';
-  ctx.stroke();
-  txt(SAVE.mute ? '声音 关' : '声音 开', x + w / 2, y + h * 0.65,
-      Math.max(11, Math.round(W * 0.03)), SAVE.mute ? '#b0a6c6' : '#ffd98a', 'center', true);
-  HIT.mute = [x, y, w, h];
+  /* 与游戏内（地图/商店顶栏）统一使用圆形喇叭图标按钮 */
+  var sz = 30;
+  var x = W - L.pad - sz, y = 14;
+  if (typeof drawMuteBtn === 'function'){
+    drawMuteBtn(x, y, sz);
+  }
+  HIT.mute = [x, y, sz, sz];
 }
 
 var _drawTitle = drawTitle;
@@ -614,18 +610,9 @@ draw = function(){
   }
 };
 
-/* ---------- 7. 输入补充：静音按钮（捕获阶段吞掉），键盘快捷 ---------- */
-canvas.addEventListener('pointerdown', function(e){
-  try {
-    unlockAudio();
-    var rect = canvas.getBoundingClientRect();
-    var pt = [e.clientX - rect.left, e.clientY - rect.top - SAFE_TOP];
-    if (S.phase === 'title' && HIT.mute && inRect(pt, HIT.mute)){
-      toggleMute();
-      if (e.preventDefault) e.preventDefault();
-      e.stopImmediatePropagation();
-    }
-  } catch (err) {}
+/* ---------- 7. 输入补充：音频解锁，键盘快捷（封面静音点击统一交给 shopHit 处理，避免双触发抵消） ---------- */
+canvas.addEventListener('pointerdown', function(){
+  try { unlockAudio(); } catch (err) {}
 }, true);
 
 window.addEventListener('keydown', function(e){

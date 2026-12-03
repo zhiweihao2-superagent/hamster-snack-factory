@@ -2469,17 +2469,13 @@ function toggleMute(){
 }
 
 function drawMuteChip(){
-  var w = Math.round(Math.min(92, W * 0.24));
-  var h = Math.round(Math.min(32, Math.max(26, W * 0.078)));
-  var x = W - L.pad - w, y = Math.round(Math.max(14, H * 0.022));
-  rr(x, y, w, h, h / 2);
-  ctx.fillStyle = SAVE.mute ? 'rgba(24,19,36,.84)' : 'rgba(34,26,48,.88)'; ctx.fill();
-  ctx.lineWidth = 1.2;
-  ctx.strokeStyle = SAVE.mute ? 'rgba(155,146,180,.5)' : 'rgba(232,172,80,.85)';
-  ctx.stroke();
-  txt(SAVE.mute ? '声音 关' : '声音 开', x + w / 2, y + h * 0.65,
-      Math.max(11, Math.round(W * 0.03)), SAVE.mute ? '#b0a6c6' : '#ffd98a', 'center', true);
-  HIT.mute = [x, y, w, h];
+  /* 与游戏内（地图/商店顶栏）统一使用圆形喇叭图标按钮 */
+  var sz = 30;
+  var x = W - L.pad - sz, y = 14;
+  if (typeof drawMuteBtn === 'function'){
+    drawMuteBtn(x, y, sz);
+  }
+  HIT.mute = [x, y, sz, sz];
 }
 
 var _drawTitle = drawTitle;
@@ -2504,18 +2500,9 @@ draw = function(){
   }
 };
 
-/* ---------- 7. 输入补充：静音按钮（捕获阶段吞掉），键盘快捷 ---------- */
-canvas.addEventListener('pointerdown', function(e){
-  try {
-    unlockAudio();
-    var rect = canvas.getBoundingClientRect();
-    var pt = [e.clientX - rect.left, e.clientY - rect.top - SAFE_TOP];
-    if (S.phase === 'title' && HIT.mute && inRect(pt, HIT.mute)){
-      toggleMute();
-      if (e.preventDefault) e.preventDefault();
-      e.stopImmediatePropagation();
-    }
-  } catch (err) {}
+/* ---------- 7. 输入补充：音频解锁，键盘快捷（封面静音点击统一交给 shopHit 处理，避免双触发抵消） ---------- */
+canvas.addEventListener('pointerdown', function(){
+  try { unlockAudio(); } catch (err) {}
 }, true);
 
 window.addEventListener('keydown', function(e){
@@ -5946,6 +5933,18 @@ function realtimeTick(dtMs){
     updateShots(dtMs);
     return;
   }
+  if (R.ultTut){
+    if (ultBlocked() || R.energy < CFG.ult.cost){
+      R.ultTut = null;
+    } else {
+      updateShots(dtMs);
+      return;
+    }
+  }
+  if (checkUltTutorial(performance.now())){
+    updateShots(dtMs);
+    return;
+  }
   /* 顿帧：重击的那 40–70ms 全场停一下，打击感全在这一下里 */
   if (R.hitstopUntil && performance.now() < R.hitstopUntil){
     updateShots(dtMs);
@@ -6520,6 +6519,56 @@ canvas.addEventListener('pointerdown', function(e){
     } else if (now - ft.t0 >= 250){
       markFocusTutSeen(ft.kind);
       R.focusTut = null;
+      sfx('tap');
+    }
+    if (e.preventDefault) e.preventDefault();
+    e.stopImmediatePropagation();
+  } catch (err) {}
+}, true);
+
+/* 首次「爆产」大招教学：爆产能首次满 100% 时高亮引导，点击「爆产」立即释放并永久记录 */
+var ULT_TUT_KEY = 'hamsterSnackFactory.ultTutSeen.v1';
+var _ultTutSeenCache = null;
+function isUltTutSeen(){
+  if (_ultTutSeenCache !== null) return _ultTutSeenCache;
+  try { _ultTutSeenCache = !!localStorage.getItem(ULT_TUT_KEY); } catch (e) { _ultTutSeenCache = false; }
+  return _ultTutSeenCache;
+}
+function markUltTutSeen(){
+  _ultTutSeenCache = true;
+  try { localStorage.setItem(ULT_TUT_KEY, '1'); } catch (e) {}
+}
+function checkUltTutorial(now){
+  if (R.ultTut) return true;
+  if (isUltTutSeen()) return false;
+  if (S.phase !== 'play' || R.paused || R.focusTut || R.comboQte || R.comboScene || R.intro) return false;
+  if (ultBlocked() || !CFG || !CFG.ult || R.energy < CFG.ult.cost || !HIT.ult) return false;
+  if (!aliveEnemies().length) return false;
+  R.ultTut = { t0: now };
+  return true;
+}
+
+canvas.addEventListener('pointerdown', function(e){
+  if (S.phase !== 'play' || !L || R.paused || !R.ultTut) return;
+  try {
+    var ut = R.ultTut;
+    var now = performance.now();
+    var rect = canvas.getBoundingClientRect();
+    var px = (e.clientX - rect.left) * (W / Math.max(1, rect.width));
+    var py = (e.clientY - rect.top) * (H / Math.max(1, rect.height)) - SAFE_TOP;
+    var hitUlt = false;
+    if (HIT.ult){
+      var ucx = HIT.ult[0] + HIT.ult[2] / 2, ucy = HIT.ult[1] + HIT.ult[3] / 2;
+      var ur = Math.max(HIT.ult[2], HIT.ult[3]) * 0.78;
+      if ((px - ucx) * (px - ucx) + (py - ucy) * (py - ucy) <= ur * ur) hitUlt = true;
+    }
+    if (hitUlt){
+      markUltTutSeen();
+      R.ultTut = null;
+      if (typeof useUlt === 'function') useUlt();
+    } else if (now - ut.t0 >= 280){
+      markUltTutSeen();
+      R.ultTut = null;
       sfx('tap');
     }
     if (e.preventDefault) e.preventDefault();
@@ -8399,10 +8448,82 @@ function drawIntroOverlay(){
     ctx.restore();
   }
 
-  /* 教学关：第一步指位置，第二步讲资源；战斗中首次遇精英/BOSS/引信鼠时讲集火 */
+  /* 教学关：第一步指位置，第二步讲资源；战斗中首次遇精英/BOSS/引信鼠时讲集火；首次满爆产时讲爆产大招 */
   if (R.tut && !R.tutSwap) drawTutorialMoveHint(now);
   else if (R.tut && !R.tutUlt) drawTutorialResourcePage(now);
   else if (R.focusTut) drawFocusTutorial(now);
+  else if (R.ultTut) drawUltTutorial(now);
+}
+
+function drawUltTutorial(now){
+  var ut = R.ultTut;
+  if (!ut || !HIT.ult || !L) return;
+  var ucx = HIT.ult[0] + HIT.ult[2] / 2;
+  var ucy = HIT.ult[1] + HIT.ult[3] / 2;
+  var ur = Math.max(HIT.ult[2], HIT.ult[3]) / 2;
+  var pulse = 0.5 + 0.5 * Math.sin(now / 170);
+
+  ctx.save();
+  /* 轻压暗下方棋盘区域，突出右下角发光「爆产」按钮 */
+  if (L.boardW){
+    ctx.fillStyle = 'rgba(10,7,16,.64)';
+    rr(L.boardX - 4, L.boardY - 4, L.boardW + 8, L.boardW + 8, 12);
+    ctx.fill();
+  }
+
+  /* 爆产按钮外围金色脉冲光环 */
+  ctx.strokeStyle = '#ffd466';
+  ctx.lineWidth = 3;
+  ctx.globalAlpha = 0.72 + 0.28 * pulse;
+  ctx.beginPath();
+  ctx.arc(ucx, ucy, ur + 6 + Math.round(pulse * 4), 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  /* 2px 像素小手点击动画指向爆产按钮 */
+  var tapCycle = ((now - ut.t0) % 920) / 920;
+  var tapDown = tapCycle < 0.35 ? (tapCycle / 0.35)
+              : tapCycle < 0.65 ? (1 - (tapCycle - 0.35) / 0.30) : 0;
+  var hx = Math.round(ucx - 4);
+  var hy = Math.round(ucy + 6);
+  if (tapDown > 0.15){
+    ctx.save();
+    ctx.globalAlpha = 0.75 * (1 - tapDown * 0.6);
+    ctx.strokeStyle = '#fff5cc';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(ucx, ucy, ur + 4 + tapDown * 12, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  drawPixelHand(hx, hy + Math.round((1 - tapDown) * 7), 2);
+
+  /* 棋盘上半部说明卡 + 金色虚线箭头指向爆产按钮 */
+  var x = L.pad + 6, w = W - (L.pad + 6) * 2;
+  var y = L.boardY + 18, h = 138;
+  var ax = clamp(ucx, x + 28, x + w - 28);
+  ctx.save();
+  ctx.strokeStyle = '#ffd466';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  ctx.moveTo(ax, y - 4);
+  ctx.lineTo(ucx, ucy + ur + 10);
+  ctx.stroke();
+  ctx.restore();
+
+  rr(x, y, w, h, 12);
+  ctx.fillStyle = 'rgba(22,16,36,0.96)'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = '#ffd466'; ctx.stroke();
+
+  var titleFs = Math.max(16, Math.round(W * 0.043));
+  var bodyFs  = Math.max(13, Math.round(W * 0.035));
+  var hintFs  = Math.max(11.5, Math.round(W * 0.031));
+  txt('⚡ 全厂爆产就绪！', x + w / 2, y + 32, titleFs, '#ffd466', 'center', true);
+  txt('三消累计充能满 100% 即可释放全屏大招', x + w / 2, y + 64, bodyFs, '#f5f0ff', 'center', false);
+  txt('对全场敌人造成高额穿透重击，关键时刻翻盘！', x + w / 2, y + 88, bodyFs, '#f5f0ff', 'center', false);
+  txt('点击「爆产」按钮立即释放（点别处跳过）', x + w / 2, y + 120, hintFs, '#ffe49e', 'center', true);
+  ctx.restore();
 }
 
 /* ---------- 消除星光指引：从消除格子出发，经列头像条飞向战场上的对应仓鼠 ---------- */
