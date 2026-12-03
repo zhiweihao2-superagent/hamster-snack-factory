@@ -409,23 +409,23 @@ _w.UNIT_FRAMES = {
   }
 };
 _w.FX_ART = {
-  "arrow": "assets/fx/arrow.webp",
-  "blessing": "assets/fx/blessing.webp",
-  "boom": "assets/fx/boom.webp",
-  "chain": "assets/fx/chain.webp",
-  "charge": "assets/fx/charge.webp",
-  "cleave": "assets/fx/cleave.webp",
-  "crit": "assets/fx/crit.webp",
-  "fireball": "assets/fx/fireball.webp",
-  "frost": "assets/fx/frost.webp",
-  "haste": "assets/fx/haste.webp",
-  "heal": "assets/fx/heal.webp",
-  "hit": "assets/fx/hit.webp",
-  "lance": "assets/fx/lance.webp",
-  "shield": "assets/fx/shield.webp",
-  "slam": "assets/fx/slam.webp",
-  "slash": "assets/fx/slash.webp",
-  "zap": "assets/fx/zap.webp"
+  "arrow": "assets/fx/arrow.png",
+  "blessing": "assets/fx/blessing.png",
+  "boom": "assets/fx/boom.png",
+  "chain": "assets/fx/chain.png",
+  "charge": "assets/fx/charge.png",
+  "cleave": "assets/fx/cleave.png",
+  "crit": "assets/fx/crit.png",
+  "fireball": "assets/fx/fireball.png",
+  "frost": "assets/fx/frost.png",
+  "haste": "assets/fx/haste.png",
+  "heal": "assets/fx/heal.png",
+  "hit": "assets/fx/hit.png",
+  "lance": "assets/fx/lance.png",
+  "shield": "assets/fx/shield.png",
+  "slam": "assets/fx/slam.png",
+  "slash": "assets/fx/slash.png",
+  "zap": "assets/fx/zap.png"
 };
 _w.FX_META = {
   "arrow": {

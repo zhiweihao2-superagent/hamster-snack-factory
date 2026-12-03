@@ -56,18 +56,23 @@ if (existsSync(framesRoot)) {
   }
 }
 
-/* 3. 复制战斗特效贴图（art/fx/<name>/<name>.webp + json） */
+/* 3. 复制战斗/合击特效贴图（统一使用原生 PNG，避免微信 iOS/部分安卓真机无法解码本地 .webp 导致合击特效隐身） */
 const fxArtMap = {};
 const fxMetaMap = {};
 const fxRoot = join(root, 'art', 'fx');
 if (existsSync(fxRoot)) {
   const dirs = (await readdir(fxRoot, { withFileTypes: true })).filter((d) => d.isDirectory()).sort((a, b) => a.name.localeCompare(b.name));
   for (const d of dirs) {
+    const ppng = join(fxRoot, d.name, d.name + '_p.png');
+    const png = join(fxRoot, d.name, d.name + '.png');
     const webp = join(fxRoot, d.name, d.name + '.webp');
     const jsonPath = join(fxRoot, d.name, d.name + '.json');
-    if (!existsSync(webp) || !existsSync(jsonPath)) continue;
-    await copyFile(webp, join(wxAssets, 'fx', d.name + '.webp'));
-    fxArtMap[d.name] = 'assets/fx/' + d.name + '.webp';
+    if (!existsSync(jsonPath)) continue;
+    const srcImg = existsSync(ppng) ? ppng : (existsSync(png) ? png : (existsSync(webp) ? webp : ''));
+    if (!srcImg) continue;
+    const ext = srcImg.endsWith('.webp') ? '.webp' : '.png';
+    await copyFile(srcImg, join(wxAssets, 'fx', d.name + ext));
+    fxArtMap[d.name] = 'assets/fx/' + d.name + ext;
     fxMetaMap[d.name] = JSON.parse(await readFile(jsonPath, 'utf8'));
   }
 }

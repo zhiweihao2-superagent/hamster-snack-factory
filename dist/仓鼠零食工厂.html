@@ -5074,13 +5074,23 @@ function fxAtlas(id){
   if (!m) return null;
   var e = FX_IMG[id];
   if (!e){
+    var src = (window.FX_ART || {})[id];
+    if (!src) return null;
     e = new Image(); e.__ready = false;
     e.onload = function(){ e.__ready = true; };
-    e.src = (window.FX_ART || {})[id];
+    e.src = src;
     FX_IMG[id] = e;
   }
-  return e.__ready ? e : null;
+  return (e.__ready || (e.complete && (e.naturalWidth > 0 || e.width > 0))) ? e : null;
 }
+/* 启动时预加载全部战斗与合击特效图集（避免微信真机首次触发 580ms 合击时异步加载来不及显示） */
+function preloadAllFx(){
+  var map = window.FX_ART || {};
+  for (var k in map){
+    if (Object.prototype.hasOwnProperty.call(map, k)) fxAtlas(k);
+  }
+}
+preloadAllFx();
 /* 播放一个特效：x,y 是枢轴落点；给了 to 就做"从施法者飞到目标"的位移 */
 function spawnFx(id, x, y, opt){
   if (!window.FX_ART || !window.FX_ART[id]) return;
@@ -9056,7 +9066,8 @@ function drawComboScene(now){
     var sx = (fi % m.cols) * fw, sy = Math.floor(fi / m.cols) * fh;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    if (blend) ctx.globalCompositeOperation = blend;
+    var isWx = !!(window.GAME && window.GAME.isWeChatMiniGame);
+    if (blend && !(isWx && blend === 'lighter')) ctx.globalCompositeOperation = blend;
     ctx.globalAlpha = (alpha !== undefined ? alpha : 1) * fade;
     ctx.translate(Math.round(px), Math.round(py));
     if (rot) ctx.rotate(rot);
@@ -9068,7 +9079,7 @@ function drawComboScene(now){
   var spr = function(u, px, py, sz, alpha, flipX){
     if (!u || typeof unitArtImg !== 'function') return;
     var art = unitArtImg(unitArtKey(u), false, u, now);
-    if (!art || !art.complete || art.naturalWidth <= 0) return;
+    if (!art || !(art.naturalWidth > 0 || art.width > 0)) return;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.globalAlpha = alpha * fade;
