@@ -2742,10 +2742,10 @@ function drawMapPage(){
   var curAnchor = (MAP.atRoom && roomAnchorPos[MAP.atRoom])
     ? roomAnchorPos[MAP.atRoom]
     : (nodeWPos[Math.min(totalLv, MAP.selLv)] || nodeWPos[1]);
-  var hxW = curAnchor.x, hyW = curAnchor.y, facingLeft = false, walking = false, onStair = false;
+  var hxW = curAnchor.x, hyW = curAnchor.y, camY = curAnchor.y, facingLeft = false, walking = false, onStair = false;
   if (MAP.walk){
     var sm = mapSampleWalk(MAP.walk, now);
-    hxW = sm.x; hyW = sm.y;
+    hxW = sm.x; hyW = sm.y; camY = sm.y;
     facingLeft = sm.dx < -2;
     walking = true;
     onStair = sm.isStair;
@@ -2765,14 +2765,22 @@ function drawMapPage(){
     hyW -= Math.abs(Math.sin(now * 0.0045)) * 2.5;
   }
 
-  /* 镜头自动跟随小仓鼠（或新手指引需要看顶层大本营时自动滚回顶部） */
+  /* 镜头自动跟随小仓鼠：仅跟踪纯净路径坐标 camY（排除跳跃/呼吸抖动），并用与帧率无关的指数阻尼丝滑过渡 */
   var _tutM = activeShopTut();
+  var _camDt = MAP.lastCamAt ? Math.min(0.05, Math.max(0.004, (now - MAP.lastCamAt) / 1000)) : 0.016;
+  MAP.lastCamAt = now;
+  var _camK = 1 - Math.exp(-(MAP.walk ? 7.5 : 9.5) * _camDt);
   if (_tutM && !MAP.walk){
-    MAP.scrollY += (0 - MAP.scrollY) * 0.18;
+    MAP.scrollY += (0 - MAP.scrollY) * _camK;
   } else if (MAP.autoScroll || MAP.walk){
-    var wantScroll = Math.max(0, Math.min(MAP.maxScroll, hyW - vpH * 0.56));
-    MAP.scrollY += (wantScroll - MAP.scrollY) * (MAP.walk ? 0.14 : 0.18);
-    if (!MAP.walk && Math.abs(wantScroll - MAP.scrollY) < 1) MAP.autoScroll = false;
+    var wantScroll = Math.max(0, Math.min(MAP.maxScroll, camY - vpH * 0.54));
+    var diffScroll = wantScroll - MAP.scrollY;
+    if (Math.abs(diffScroll) < 0.4){
+      MAP.scrollY = wantScroll;
+      if (!MAP.walk) MAP.autoScroll = false;
+    } else {
+      MAP.scrollY += diffScroll * _camK;
+    }
   }
   MAP.scrollY = Math.max(0, Math.min(MAP.maxScroll, MAP.scrollY));
   var syOff = Math.round(vpTop - MAP.scrollY);
