@@ -2769,7 +2769,7 @@ var EXTRA_LEVELS = [
   /* 第3章 · 冰淇淋冷柜（7~9关） */
   { name: '冷柜开盖', chapter: '冰淇淋冷柜', onField: 4, tools: [1,1,1], enemyTier: 2,
     brief: '冰淇淋冷柜：敌方护甲更厚',
-    mod: { hpMul: 1.25, atkMul: 1.12, cold: true, note: '冰淇淋冷柜：敌人裹着脆冰更耐打' },
+    mod: { hpMul: 1.48, atkMul: 1.24, cold: true, note: '冰淇淋冷柜：敌人裹着脆冰更耐打' },
     waves: [
       [{ type: 'crate' }, { type: 'glue' }, { type: 'shell' }],
       [{ type: 'crate' }, { type: 'crate' }, { type: 'thief' }, { type: 'glue' }],
@@ -2778,7 +2778,7 @@ var EXTRA_LEVELS = [
     ] },
   { name: '甜筒保卫战', chapter: '冰淇淋冷柜', onField: 4, tools: [1,1,1], enemyTier: 2,
     brief: '冷柜激战：引信与胶水双压',
-    mod: { hpMul: 1.28, atkMul: 1.16, cold: true, note: '引信与胶水齐上阵' },
+    mod: { hpMul: 1.62, atkMul: 1.30, cold: true, note: '引信与胶水齐上阵' },
     waves: [
       [{ type: 'crate' }, { type: 'glue' }, { type: 'shell' }],
       [{ type: 'thief' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }],
@@ -2787,7 +2787,7 @@ var EXTRA_LEVELS = [
     ] },
   { name: '雪糕大巡检', chapter: '冰淇淋冷柜', onField: 5, tools: [1,1,1], enemyTier: 3,
     brief: '冷柜首领：双质检机镇守',
-    mod: { hpMul: 1.40, atkMul: 1.25, cold: true, note: '双质检机高压验收' },
+    mod: { hpMul: 0.92, atkMul: 1.10, cold: true, note: '双质检机高压验收' },
     waves: [
       [{ type: 'crate' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'glue' }, { type: 'shell' }, { type: 'blast' }],
@@ -2797,7 +2797,7 @@ var EXTRA_LEVELS = [
   /* 第4章 · 草莓奶油工坊（10~12关） */
   { name: '奶油裱花台', chapter: '草莓奶油工坊', onField: 5, tools: [1,1,1], enemyTier: 3,
     brief: '草莓工坊：高频鼠潮来袭',
-    mod: { hpMul: 1.48, atkMul: 1.30, chargeMul: 0.86, hq: true, note: '敌方出手大幅加快' },
+    mod: { hpMul: 1.28, atkMul: 1.32, chargeMul: 0.88, hq: true, note: '敌方出手大幅加快' },
     waves: [
       [{ type: 'crate' }, { type: 'shell' }, { type: 'shell' }, { type: 'blast' }, { type: 'thief' }],
       [{ type: 'glue' }, { type: 'blast' }, { type: 'shell' }, { type: 'crate' }, { type: 'thief' }],
@@ -2806,16 +2806,16 @@ var EXTRA_LEVELS = [
     ] },
   { name: '甜甜圈夜班', chapter: '草莓奶油工坊', onField: 5, tools: [1,1,1], enemyTier: 3,
     brief: '停电夜班：大招停用，靠合击破局',
-    mod: { hpMul: 1.54, atkMul: 1.34, noUlt: true, hq: true, note: '大招停用，多打连消合击！' },
+    mod: { hpMul: 1.30, atkMul: 1.26, noUlt: true, hq: true, note: '大招停用，多打连消合击！' },
     waves: [
       [{ type: 'crate' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }, { type: 'thief' }],
       [{ type: 'shell' }, { type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'crate' }],
       [{ type: 'boss' }, { type: 'thief' }, { type: 'blast' }, { type: 'glue' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'shell' }]
     ] },
-  { name: '草莓大蛋糕', chapter: '草莓奶油工坊', onField: 5, tools: [1,1,1], enemyTier: 4,
+  { name: '草莓大蛋糕', chapter: '草莓奶油工坊', onField: 5, tools: [1,1,1], enemyTier: 3,
     brief: '章节 Boss：满编质检机军团',
-    mod: { hpMul: 1.65, atkMul: 1.42, hq: true, note: '守卫巨型草莓蛋糕！' },
+    mod: { hpMul: 1.38, atkMul: 1.46, hq: true, note: '守卫巨型草莓蛋糕！' },
     waves: [
       [{ type: 'crate' }, { type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }, { type: 'thief' }],
@@ -2825,7 +2825,7 @@ var EXTRA_LEVELS = [
   /* 第5章 · 焦糖布丁厨房（13~15关） */
   { name: '焦糖传送带', chapter: '焦糖布丁厨房', onField: 5, tools: [1,1,1], enemyTier: 4,
     brief: '甜点传送带每6.2秒右移1格 · 敌攻加快',
-    mod: { gimmick: 'conveyor', conveyorMs: 6200, chargeMul: 0.85, hpMul: 1.72, atkMul: 1.48, note: '焦糖传送带：底行每6.2秒右移1格！' },
+    mod: { gimmick: 'conveyor', conveyorMs: 6200, chargeMul: 0.88, hpMul: 1.36, atkMul: 1.44, note: '焦糖传送带：底行每6.2秒右移1格！' },
     waves: [
       [{ type: 'crate' }, { type: 'shell' }, { type: 'blast' }, { type: 'thief' }],
       [{ type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'crate' }, { type: 'thief' }],
@@ -2834,7 +2834,7 @@ var EXTRA_LEVELS = [
     ] },
   { name: '华夫饼特供', chapter: '焦糖布丁厨房', onField: 5, tools: [1,1,1], enemyTier: 4,
     brief: '消除红饼干狂涨技力护盾 · 引信高频来袭',
-    mod: { gimmick: 'gold_cookie', hpMul: 1.80, atkMul: 1.54, note: '焦糖金饼干：消饼干额外+18技力与1.5倍护盾！' },
+    mod: { gimmick: 'gold_cookie', hpMul: 1.44, atkMul: 1.56, note: '焦糖金饼干：消饼干额外+18技力与1.5倍护盾！' },
     waves: [
       [{ type: 'blast' }, { type: 'crate' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
       [{ type: 'blast' }, { type: 'blast' }, { type: 'shell' }, { type: 'crate' }],
@@ -2843,7 +2843,7 @@ var EXTRA_LEVELS = [
     ] },
   { name: '布丁总主厨', chapter: '焦糖布丁厨房', onField: 5, tools: [1,1,1], enemyTier: 4,
     brief: '厨房首领：双质检机配引信重兵镇守',
-    mod: { hpMul: 1.90, atkMul: 1.60, hq: true, note: '焦糖甜锅沸腾，优先集火拆弹！' },
+    mod: { hpMul: 1.52, atkMul: 1.70, hq: true, note: '焦糖甜锅沸腾，优先集火拆弹！' },
     waves: [
       [{ type: 'crate' }, { type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }],
@@ -2853,7 +2853,7 @@ var EXTRA_LEVELS = [
   /* 第6章 · 抹茶甜品茶室（16~18关） */
   { name: '马卡龙茶会', chapter: '抹茶甜品茶室', onField: 5, tools: [1,1,1], enemyTier: 4,
     brief: '茶室鼠海来袭 · 击杀溅射邻敌并爆金币',
-    mod: { gimmick: 'swarm', hpMul: 1.35, atkMul: 1.58, note: '茶室鼠海：敌群密集，击杀溅射邻敌！' },
+    mod: { gimmick: 'swarm', hpMul: 1.95, atkMul: 1.82, note: '茶室鼠海：敌群密集，击杀溅射邻敌！' },
     waves: [
       [{ type: 'crate' }, { type: 'crate' }, { type: 'shell' }, { type: 'thief' }, { type: 'glue' }],
       [{ type: 'shell' }, { type: 'blast' }, { type: 'crate' }, { type: 'glue' }, { type: 'thief' }],
@@ -2862,16 +2862,16 @@ var EXTRA_LEVELS = [
     ] },
   { name: '抹茶奶油卷', chapter: '抹茶甜品茶室', onField: 5, tools: [1,1,1], enemyTier: 4,
     brief: '胶水与抛壳联防 · 敌方出手大幅加快',
-    mod: { hpMul: 1.98, atkMul: 1.64, chargeMul: 0.84, cold: true, note: '抹茶霜雾：敌方厚甲且出手加快！' },
+    mod: { hpMul: 1.92, atkMul: 1.94, chargeMul: 0.86, cold: true, note: '抹茶霜雾：敌方厚甲且出手加快！' },
     waves: [
       [{ type: 'glue' }, { type: 'shell' }, { type: 'crate' }, { type: 'blast' }, { type: 'thief' }],
       [{ type: 'glue' }, { type: 'glue' }, { type: 'shell' }, { type: 'blast' }, { type: 'crate' }],
       [{ type: 'boss' }, { type: 'glue' }, { type: 'blast' }, { type: 'shell' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'glue' }, { type: 'blast' }]
     ] },
-  { name: '茶室大管家', chapter: '抹茶甜品茶室', onField: 5, tools: [1,1,1], enemyTier: 5,
+  { name: '茶室大管家', chapter: '抹茶甜品茶室', onField: 5, tools: [1,1,1], enemyTier: 4,
     brief: '每7.5秒锁定聚光列双倍产出 · 决战管家',
-    mod: { gimmick: 'spotlight', spotlightMs: 7500, hpMul: 2.10, atkMul: 1.70, note: '茶室聚光灯：追着亮光列消除产出×2！' },
+    mod: { gimmick: 'spotlight', spotlightMs: 7500, hpMul: 2.04, atkMul: 2.08, note: '茶室聚光灯：追着亮光列消除产出×2！' },
     waves: [
       [{ type: 'crate' }, { type: 'glue' }, { type: 'shell' }, { type: 'blast' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'glue' }, { type: 'blast' }, { type: 'shell' }],
@@ -2879,27 +2879,27 @@ var EXTRA_LEVELS = [
       [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }]
     ] },
   /* 第7章 · 蓝莓星光糖果屋（19~21关） */
-  { name: '星光棒棒糖', chapter: '蓝莓星光糖果屋', onField: 5, tools: [1,1,1], enemyTier: 5,
+  { name: '星光棒棒糖', chapter: '蓝莓星光糖果屋', onField: 5, tools: [1,1,1], enemyTier: 4,
     brief: '星光每7秒锁定1列双倍产出 · 高速敌潮',
-    mod: { gimmick: 'spotlight', spotlightMs: 7000, chargeMul: 0.84, hpMul: 2.22, atkMul: 1.76, note: '糖果星光列：亮光列产出翻倍！' },
+    mod: { gimmick: 'spotlight', spotlightMs: 7000, chargeMul: 0.86, hpMul: 2.46, atkMul: 2.20, note: '糖果星光列：亮光列产出翻倍！' },
     waves: [
       [{ type: 'shell' }, { type: 'blast' }, { type: 'crate' }, { type: 'glue' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }],
       [{ type: 'shell' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'shell' }]
     ] },
-  { name: '棉花糖夜空', chapter: '蓝莓星光糖果屋', onField: 5, tools: [1,1,1], enemyTier: 5,
+  { name: '棉花糖夜空', chapter: '蓝莓星光糖果屋', onField: 5, tools: [1,1,1], enemyTier: 4,
     brief: '大招停用 · 合击伤害×1.35且QTE+1.5秒',
-    mod: { gimmick: 'blackout', noUlt: true, hpMul: 2.34, atkMul: 1.82, hq: true, note: '星光夜幕：大招停用，靠合击破防！' },
+    mod: { gimmick: 'blackout', noUlt: true, hpMul: 1.42, atkMul: 1.24, hq: true, note: '星光夜幕：大招停用，靠合击破防！' },
     waves: [
       [{ type: 'crate' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }],
-      [{ type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }, { type: 'crate' }],
+      [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }, { type: 'crate' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }]
     ] },
-  { name: '糖果罐之王', chapter: '蓝莓星光糖果屋', onField: 5, tools: [1,1,1], enemyTier: 5,
+  { name: '糖果罐之王', chapter: '蓝莓星光糖果屋', onField: 5, tools: [1,1,1], enemyTier: 4,
     brief: '糖果首领：星光质检军团高频压制',
-    mod: { hpMul: 2.48, atkMul: 1.88, chargeMul: 0.82, hq: true, note: '糖果屋高频攻势，善用集火与合击！' },
+    mod: { hpMul: 2.20, atkMul: 2.34, chargeMul: 0.88, hq: true, note: '糖果屋高频攻势，善用集火与合击！' },
     waves: [
       [{ type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'crate' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
@@ -2907,27 +2907,27 @@ var EXTRA_LEVELS = [
       [{ type: 'boss' }, { type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }]
     ] },
   /* 第8章 · 蜂蜜芝士城堡（22~24关） */
-  { name: '蜂蜜城门', chapter: '蜂蜜芝士城堡', onField: 5, tools: [1,1,1], enemyTier: 5,
+  { name: '蜂蜜城门', chapter: '蜂蜜芝士城堡', onField: 5, tools: [1,1,1], enemyTier: 4,
     brief: '蜂蜜传送带每5.8秒右移1格 · 精锐拦截',
-    mod: { gimmick: 'conveyor', conveyorMs: 5800, hpMul: 2.62, atkMul: 1.94, note: '蜂蜜传送带急加速，稳住阵线！' },
+    mod: { gimmick: 'conveyor', conveyorMs: 5800, hpMul: 2.75, atkMul: 2.48, note: '蜂蜜传送带急加速，稳住阵线！' },
     waves: [
       [{ type: 'crate' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }, { type: 'crate' }],
       [{ type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }]
     ] },
-  { name: '芝士皇家卫队', chapter: '蜂蜜芝士城堡', onField: 5, tools: [1,1,1], enemyTier: 5,
+  { name: '芝士皇家卫队', chapter: '蜂蜜芝士城堡', onField: 5, tools: [1,1,1], enemyTier: 4,
     brief: '黄金饼干充能狂飙 · 敌方高速双引信压境',
-    mod: { gimmick: 'gold_cookie', chargeMul: 0.80, hpMul: 2.78, atkMul: 2.02, hq: true, note: '黄金饼干狂涨技力，速杀双引信！' },
+    mod: { gimmick: 'gold_cookie', chargeMul: 0.82, hpMul: 3.00, atkMul: 2.62, hq: true, note: '黄金饼干狂涨技力，速杀双引信！' },
     waves: [
       [{ type: 'blast' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'shell' }, { type: 'blast' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'blast' }, { type: 'glue' }]
     ] },
-  { name: '芝士城堡总验收', chapter: '蜂蜜芝士城堡', onField: 5, tools: [1,1,1], enemyTier: 5,
+  { name: '芝士城堡总验收', chapter: '蜂蜜芝士城堡', onField: 5, tools: [1,1,1], enemyTier: 4,
     brief: '最终决战：三质检机皇家卫队镇守城堡',
-    mod: { hpMul: 2.95, atkMul: 2.12, hq: true, note: '蜂蜜芝士城堡终极之战，全厂总动员！' },
+    mod: { hpMul: 3.10, atkMul: 2.78, hq: true, note: '蜂蜜芝士城堡终极之战，全厂总动员！' },
     waves: [
       [{ type: 'boss' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'shell' }],
@@ -2940,15 +2940,15 @@ var LEVELS_TABLE = ((RPGR.levels && RPGR.levels.length) ? RPGR.levels.slice() : 
 var LV16_OVERRIDES = [
   { chapter: '饼干烘焙坊', name: '工厂开张', brief: '新手热身 · 列直连与连消合击' },
   { chapter: '饼干烘焙坊', name: '急速传送带', brief: '底行每7秒右移1格 · 双方攻速加快',
-    mod: { gimmick: 'conveyor', conveyorMs: 7000, chargeMul: 0.84, hpMul: 0.95, atkMul: 1, note: '急速传送带：底行零食每 7 秒右移 1 格！' } },
+    mod: { gimmick: 'conveyor', conveyorMs: 7000, chargeMul: 0.86, hpMul: 1.05, atkMul: 1.0, note: '急速传送带：底行零食每 7 秒右移 1 格！' } },
   { chapter: '饼干烘焙坊', name: '金饼干特供', brief: '消除饼干额外+18技力与1.5倍护盾',
-    mod: { gimmick: 'gold_cookie', hpMul: 1.0, atkMul: 1.0, note: '金饼干特供：红饼干泛金光，消除狂涨技力与护盾！' } },
+    mod: { gimmick: 'gold_cookie', hpMul: 0.62, atkMul: 0.96, note: '金饼干特供：红饼干泛金光，消除狂涨技力与护盾！' } },
   { chapter: '坚果打包屋', name: '鼠海狂潮', brief: '敌血0.65× · 击杀溅射邻敌并爆+2金币',
-    mod: { gimmick: 'swarm', hpMul: 0.65, atkMul: 0.90, note: '鼠海狂潮：敌群脆皮，击杀引发溅射并爆金币！' } },
+    mod: { gimmick: 'swarm', hpMul: 0.65, atkMul: 0.92, note: '鼠海狂潮：敌群脆皮，击杀引发溅射并爆金币！' } },
   { chapter: '坚果打包屋', name: '礼盒聚光灯', brief: '每8秒锁定1列聚光 · 该列消除产出×2',
-    mod: { gimmick: 'spotlight', spotlightMs: 8000, hpMul: 1.22, atkMul: 1.12, note: '礼盒聚光灯：追着亮光列消除，产出翻倍！' } },
+    mod: { gimmick: 'spotlight', spotlightMs: 8000, hpMul: 0.92, atkMul: 1.06, note: '礼盒聚光灯：追着亮光列消除，产出翻倍！' } },
   { chapter: '坚果打包屋', name: '断电夜班', brief: '大招停用 · 合击伤害×1.35且QTE+1.5秒',
-    mod: { gimmick: 'blackout', noUlt: true, hpMul: 1.0, atkMul: 1.22, note: '断电夜班：大招停用，备用电大幅强化合击！' } }
+    mod: { gimmick: 'blackout', noUlt: true, hpMul: 1.12, atkMul: 1.15, note: '断电夜班：大招停用，备用电大幅强化合击！' } }
 ];
 for (var lvi = 0; lvi < LV16_OVERRIDES.length && lvi < LEVELS_TABLE.length; lvi++){
   var ov = LV16_OVERRIDES[lvi];
@@ -3338,20 +3338,9 @@ function enemyTierForLevel(){
   return Math.max(1, Math.min(4, base));
 }
 
-/* 天赋追赶（P4c）：按全队最多天赋条数给敌人一个连续倍率 ——
-   0 条时敌人弱一点（0.85），1 条持平，2 条 ×1.15，3 条 ×1.32。不整阶跳，避免超调。 */
+/* 取消按天赋反向抬升敌人倍率：保证养成/组装仓鼠始终正向变强，后期关卡靠固定平滑曲线检验战力 */
 function talentCatchUpScale(){
-  var cfg = (RULES.rpg && RULES.rpg.catchUp) || {};
-  var table = cfg.talentScale;
-  if (!table) return 1;
-  var maxTal = 0;
-  for (var i = 0; i < R.units.length; i++){
-    var u = R.units[i];
-    if (!u || !u.alive || !u.talents) continue;
-    if (u.talents.length > maxTal) maxTal = u.talents.length;
-  }
-  var v = table[String(Math.min(4, maxTal))];
-  return (typeof v === 'number' && v > 0) ? v : 1;
+  return 1;
 }
 
 function foeMake(type, tier, elite){
@@ -11564,8 +11553,9 @@ window.__rpgSimAt = function(level, games, seed0){
     S.phase = 'title';                                  // 绕开商店守卫
     S.seed = (seed0 + g * 7919) | 0;                    // 每关同一批种子，才可比
     S.rng = mulberry32(S.seed);
+    SHOP.best = Math.max(SHOP.best || 1, Math.max(1, level));
     SHOP.level = Math.max(1, level) - 1;
-    window.__shopNext();                                // startNextLevel()：+1 后 startLevel(真关卡)
+    window.__shopNext(Math.max(1, level));              // startNextLevel(level)：直接进指定关卡
     var guard = 0;
     while ((S.phase === 'play' || S.phase === 'pick') && guard++ < 600){
       if (S.phase === 'pick'){ chooseBuff(0); continue; }
@@ -13076,8 +13066,8 @@ function openShop(afterWin){
   shopSave();
 }
 
-function startNextLevel(){
-  var target = MAP.selLv || mapUnlockedLv();
+function startNextLevel(lvOpt){
+  var target = (typeof lvOpt === 'number' && lvOpt >= 1) ? lvOpt : (MAP.selLv || mapUnlockedLv());
   startMapLevel(target);
 }
 

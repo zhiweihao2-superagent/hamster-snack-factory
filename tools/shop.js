@@ -1459,8 +1459,8 @@ function openShop(afterWin){
   shopSave();
 }
 
-function startNextLevel(){
-  var target = MAP.selLv || mapUnlockedLv();
+function startNextLevel(lvOpt){
+  var target = (typeof lvOpt === 'number' && lvOpt >= 1) ? lvOpt : (MAP.selLv || mapUnlockedLv());
   startMapLevel(target);
 }
 
