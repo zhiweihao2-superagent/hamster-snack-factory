@@ -3027,7 +3027,7 @@ var FOES = {
   thief: { name: '拾荒鼠', hp: 80,  charge: 4, atk: 0, cls: 'shot',  tier: 2, range: 'far' },
   boss:  { name: '质检机', hp: 280, charge: 4, atk: 44, boss: 1, cls: 'hex', tier: 2, range: 'mid' },
   glue:  { name: '喷胶鼠', hp: 92,  charge: 4, atk: 11, cls: 'care',  tier: 2, range: 'far' },
-  blast: { name: '引信鼠', hp: 60,  charge: 4, atk: 12, blast: 1, cls: 'blade', tier: 2, range: 'melee' },
+  blast: { name: '引信鼠', hp: 46,  charge: 4, atk: 12, blast: 1, cls: 'blade', tier: 2, range: 'melee' },
 };
 (function(){
   var src = RPGR.foes || {};
@@ -3062,13 +3062,13 @@ var EXTRA_LEVELS = [
       [{ type: 'shell' }, { type: 'blast' }, { type: 'glue' }, { type: 'crate' }],
       [{ type: 'boss' }, { type: 'glue' }, { type: 'shell' }]
     ] },
-  { name: '甜筒保卫战', chapter: '冰淇淋冷柜', onField: 4, tools: [1,1,1], enemyTier: 3,
+  { name: '甜筒保卫战', chapter: '冰淇淋冷柜', onField: 4, tools: [1,1,1], enemyTier: 2,
     brief: '冷柜激战：引信与胶水双压',
-    mod: { hpMul: 1.32, atkMul: 1.20, cold: true, note: '引信与胶水齐上阵' },
+    mod: { hpMul: 1.28, atkMul: 1.16, cold: true, note: '引信与胶水齐上阵' },
     waves: [
-      [{ type: 'blast' }, { type: 'glue' }, { type: 'crate' }, { type: 'shell' }],
+      [{ type: 'crate' }, { type: 'glue' }, { type: 'shell' }],
       [{ type: 'thief' }, { type: 'blast' }, { type: 'shell' }, { type: 'glue' }],
-      [{ type: 'crate' }, { type: 'blast' }, { type: 'blast' }, { type: 'shell' }],
+      [{ type: 'crate' }, { type: 'shell' }, { type: 'glue' }, { type: 'thief' }],
       [{ type: 'boss' }, { type: 'blast' }, { type: 'glue' }, { type: 'thief' }]
     ] },
   { name: '雪糕大巡检', chapter: '冰淇淋冷柜', onField: 5, tools: [1,1,1], enemyTier: 3,
@@ -6102,14 +6102,14 @@ function detonateBlastFoe(f, now, onDeath){
   f.fuseLeftMs = 0;
   f.alive = false;
   f.hp = 0;
-  var dmg = Math.round(f.hpMax * 0.42);
+  var dmg = Math.round(f.hpMax * 0.24);
   var cx = unitX(f), cy = unitY(f);
   for (var u = 0; u < R.units.length; u++){
     var a = R.units[u];
     if (!a || !a.alive) continue;
     var d = Math.sqrt(Math.pow(unitX(a) - cx, 2) + Math.pow(unitY(a) - cy, 2));
-    if (d > 155) continue;
-    applyUnitDamage(a, d < 95 ? dmg : Math.round(dmg * 0.55), false, 'phys');
+    if (d > 92) continue;
+    applyUnitDamage(a, d < 64 ? dmg : Math.round(dmg * 0.50), false, 'phys');
   }
   R.blastFx = R.blastFx || [];
   R.blastFx.push({ t0: now, x: cx, y: cy });
@@ -6122,15 +6122,15 @@ function detonateBlastFoe(f, now, onDeath){
   checkBattleEnd();
 }
 
-/* 引信鼠：入场即点亮头顶 8.0 秒倒计时，时间一到没打死就原地自爆 */
+/* 引信鼠：入场即点亮头顶 11.0 秒倒计时，时间一到没打死就原地自爆（只波及近身前排） */
 function blastTick(now, dtMs){
   var stepMs = (typeof dtMs === 'number' && dtMs > 0) ? dtMs : 16;
   for (var i = 0; i < R.enemies.length; i++){
     var f = R.enemies[i];
     if (!f || !f.alive || f.type !== 'blast') continue;
     if (f.fuseLeftMs === undefined){
-      f.fuseTotal = 8000;
-      f.fuseLeftMs = 8000;
+      f.fuseTotal = 11000;
+      f.fuseLeftMs = 11000;
       f._fuseWarned = false;
     }
     f.fuseLeftMs = Math.max(0, f.fuseLeftMs - stepMs);
@@ -10435,7 +10435,7 @@ function talentLabel(id){
 /* 引信鼠头顶醒目倒计时标牌 + 临爆前脚下红色警报圈 */
 function drawBlastFuse(x, y, s, fuseLeftMs, fuseTotal, now){
   var left = Math.max(0, fuseLeftMs || 0);
-  var total = Math.max(1000, fuseTotal || 8000);
+  var total = Math.max(1000, fuseTotal || 11000);
   var urgent = left <= 3000;
   var secTxt = '爆 ' + (left / 1000).toFixed(1) + 's';
   ctx.save();
