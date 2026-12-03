@@ -18954,37 +18954,56 @@ drawTitle = function(){
     });
   }
 
-  /* 微信合规：严格按官方 T/CADPA 1-2021《网络游戏适龄提示》标准绘制 8+ 标识
-   * 官方规范：白底圆角卡片；上半绿底(#22ac38)仅含白色大号「8+」（+号偏右上角）；
-   * 下半白底含两行黑色字：上行「适龄提示」，下行「CADPA」。 */
+  /* 微信合规：1:1 复刻国家音数协官方《网络游戏适龄提示》8+ 标准标识
+   * 白底圆角卡片 + 黑色细边框；内嵌绿色块(#62b935)含白色大号「8+」与下方白色衬线体「CADPA」；
+   * 底部白底仅含一行黑色粗体「适龄提示」。 */
   function drawCadpa8Badge(bx0, by0, bw0, bh0){
-    var rad = Math.max(5, Math.round(bw0 * 0.14));
-    var pad = Math.max(2, Math.round(bw0 * 0.055));
-    var topH = Math.round((bh0 - pad * 2) * 0.62);
-    var inRad = Math.max(3, rad - 2);
+    var rad = Math.max(4, Math.round(bw0 * 0.11));
+    var padX = Math.max(2.5, bw0 * 0.085);
+    var padTop = Math.max(2.5, bh0 * 0.065);
+    var boxW = bw0 - padX * 2;
+    var boxH = bh0 * 0.715;
+    var inRad = Math.max(3, Math.round(bw0 * 0.09));
     ctx.save();
-    /* 外层纯白圆角卡片 + 细绿边 */
+    /* 外层纯白圆角卡片 + 黑色细边框 */
     rr(bx0, by0, bw0, bh0, rad);
     ctx.fillStyle = '#ffffff'; ctx.fill();
-    ctx.lineWidth = Math.max(1.2, bw0 * 0.03);
-    ctx.strokeStyle = '#22ac38'; ctx.stroke();
+    ctx.lineWidth = Math.max(1.2, bw0 * 0.028);
+    ctx.strokeStyle = '#111111'; ctx.stroke();
 
-    /* 上半部官方绿色块（仅含 8+） */
-    rr(bx0 + pad, by0 + pad, bw0 - pad * 2, topH, inRad);
-    ctx.fillStyle = '#22ac38'; ctx.fill();
+    /* 内嵌官方标准绿色块（上圆角，下微圆角） */
+    var gx = bx0 + padX, gy = by0 + padTop;
+    ctx.beginPath();
+    ctx.moveTo(gx + inRad, gy);
+    ctx.lineTo(gx + boxW - inRad, gy);
+    ctx.quadraticCurveTo(gx + boxW, gy, gx + boxW, gy + inRad);
+    ctx.lineTo(gx + boxW, gy + boxH - 1.5);
+    ctx.quadraticCurveTo(gx + boxW, gy + boxH, gx + boxW - 1.5, gy + boxH);
+    ctx.lineTo(gx + 1.5, gy + boxH);
+    ctx.quadraticCurveTo(gx, gy + boxH, gx, gy + boxH - 1.5);
+    ctx.lineTo(gx, gy + inRad);
+    ctx.quadraticCurveTo(gx, gy, gx + inRad, gy);
+    ctx.closePath();
+    ctx.fillStyle = '#62b935'; ctx.fill();
 
-    /* 白色大号「8」+ 右上角「+」 */
+    /* 绿块内：白色大号「8+」 */
     var cx = bx0 + bw0 / 2;
-    var numSize = bw0 * 0.54;
-    var plusSize = bw0 * 0.30;
-    sysTxt('8', cx - bw0 * 0.11, by0 + pad + topH * 0.77, numSize, '#ffffff', 'center', true);
-    sysTxt('+', cx + bw0 * 0.22, by0 + pad + topH * 0.56, plusSize, '#ffffff', 'center', true);
+    sysTxt('8', cx - bw0 * 0.13, gy + boxH * 0.59, bw0 * 0.50, '#ffffff', 'center', true);
+    sysTxt('+', cx + bw0 * 0.21, gy + boxH * 0.54, bw0 * 0.34, '#ffffff', 'center', true);
 
-    /* 下半部白底黑字：上行「适龄提示」，下行「CADPA」 */
-    var botTop = by0 + pad + topH;
-    var botH = bh0 - pad - topH - pad;
-    sysTxt('适龄提示', cx, botTop + botH * 0.50, bw0 * 0.20, '#1a1a1a', 'center', true);
-    sysTxt('CADPA', cx, botTop + botH * 0.90, bw0 * 0.175, '#1a1a1a', 'center', true);
+    /* 绿块底部：白色衬线体「CADPA」 */
+    ctx.save();
+    ctx.font = '700 ' + (bw0 * 0.205).toFixed(2) + 'px Georgia,"Times New Roman",serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText('CADPA', Math.round(cx), Math.round(gy + boxH * 0.90));
+    ctx.restore();
+
+    /* 底部白底：黑色粗体「适龄提示」 */
+    var botTop = gy + boxH;
+    var botH = bh0 - padTop - boxH;
+    sysTxt('适龄提示', cx, botTop + botH * 0.72, bw0 * 0.20, '#111111', 'center', true);
     ctx.restore();
   }
 
