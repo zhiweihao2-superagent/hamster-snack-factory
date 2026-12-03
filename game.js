@@ -7794,7 +7794,11 @@ function drawStage(){
     list.push({ o: foe, foe: true });
   }
   list.sort(function(a, b){ return unitY(a.o) - unitY(b.o); });
-  for (var k = 0; k < list.length; k++) drawUnitSprite(list[k].o, list[k].foe, now);
+  for (var k = 0; k < list.length; k++){
+    /* 释放合击动画期间仅在画面上隐藏场上我方仓鼠（不影响受击/扣血/护盾），避免与合击演出里的仓鼠重影割裂 */
+    if (!list[k].foe && R.comboScene) continue;
+    drawUnitSprite(list[k].o, list[k].foe, now);
+  }
 
   drawShots(now);
   drawBlastFx(now);
@@ -12750,13 +12754,16 @@ buildSquad = function(){
   for (var j = 0; j < R.units.length; j++) if (R.units[j]) R.units[j].slot = j;
 };
 
-/* 循序渐进上场上限：第1关 2 只 → 第2~3关 3 只 → 第4~5关 4 只 → 第6关起 5 只 */
+/* 循序渐进上场上限（按历史最高解锁关卡永久生效，重刷低关不会回退）：
+   第1关 2 只 → 解锁第2关起 3 只 → 解锁第4关起 4 只 → 解锁第6关起 5 只 */
 function fieldCap(){
   var maxS = CFG.slots || 5;
-  var lv = (SHOP && SHOP.level) || 1;
+  var curLv = (SHOP && SHOP.level) || 1;
+  var bestLv = (SHOP && SHOP.best) || 1;
+  var lv = Math.max(bestLv, curLv);
   if (typeof S !== 'undefined' && S && S.phase === 'shop'){
     var isPrepCur = !!SHOP.fromTitle || SHOP.advance === false;
-    lv = isPrepCur ? lv : (lv + 1);
+    if (!isPrepCur) lv = Math.max(lv, curLv + 1);
   }
   var cap = lv <= 1 ? 2 : (lv <= 3 ? 3 : (lv <= 5 ? 4 : maxS));
   return Math.min(maxS, cap);
@@ -12935,9 +12942,16 @@ function settleBattleResult(win){
     if (armorBonus > 0) items.push({ label: '高护甲评价 (≥80%)', val: armorBonus });
     if (ocBonus > 0) items.push({ label: '超频 / 押注加成', val: ocBonus, gold: true });
     for (var i = 0; i < items.length; i++) raw += items[i].val;
-    if (lv === 1 && (SHOP.best || 1) <= 1) unlockMsg = '解锁第 3 个上场位！（上限 3 只）';
-    else if (lv === 3 && (SHOP.best || 1) <= 3) unlockMsg = '解锁第 4 个上场位！（上限 4 只）';
-    else if (lv === 5 && (SHOP.best || 1) <= 5) unlockMsg = '解锁第 5 个满编上场位！（全员出击）';
+    if (lv === 1 && (SHOP.best || 1) <= 1){
+      unlockMsg = '上场仓鼠已增加到 3 只！';
+      SHOP.pendingSlotUnlock = { cap: 3, prevCap: 2 };
+    } else if (lv === 3 && (SHOP.best || 1) <= 3){
+      unlockMsg = '上场仓鼠已增加到 4 只！';
+      SHOP.pendingSlotUnlock = { cap: 4, prevCap: 3 };
+    } else if (lv === 5 && (SHOP.best || 1) <= 5){
+      unlockMsg = '上场仓鼠已增加到 5 只（满编）！';
+      SHOP.pendingSlotUnlock = { cap: 5, prevCap: 4 };
+    }
     SHOP.best = Math.max(SHOP.best || 1, lv + 1);
   } else {
     var baseLose = 6;
@@ -13313,14 +13327,28 @@ function openShop(afterWin){
   SHOP.refreshLeft = 3;
   SHOP.sel = Math.min(SHOP.sel, SHOP.rats.length - 1);
   rollOffers();
-  /* 里程碑通关解锁新上场位提示 */
+  /* 里程碑通关首次解锁新上场位：弹出醒目祝贺弹窗，明确告知可上场仓鼠数量增加到几只 */
   SHOP.unlockMsg = null;
+  SHOP.slotUnlockModal = null;
   if (SHOP.advance){
     var nextLv = prevLv + 1;
-    SHOP.best = Math.max(SHOP.best || 1, nextLv);
-    if (prevLv === 1) SHOP.unlockMsg = '解锁第 3 个上场位！（上限 3 只）';
-    else if (prevLv === 3) SHOP.unlockMsg = '解锁第 4 个上场位！（上限 4 只）';
-    else if (prevLv === 5) SHOP.unlockMsg = '解锁第 5 个满编上场位！（全员出击）';
+    var prevBest = SHOP.best || 1;
+    SHOP.best = Math.max(prevBest, nextLv);
+    var pend = SHOP.pendingSlotUnlock;
+    SHOP.pendingSlotUnlock = null;
+    if (pend && pend.cap){
+      SHOP.slotUnlockModal = pend;
+      SHOP.unlockMsg = '上场仓鼠已增加到 ' + pend.cap + ' 只！';
+    } else if (prevBest < 2 && nextLv >= 2){
+      SHOP.unlockMsg = '上场仓鼠已增加到 3 只！';
+      SHOP.slotUnlockModal = { cap: 3, prevCap: 2 };
+    } else if (prevBest < 4 && nextLv >= 4){
+      SHOP.unlockMsg = '上场仓鼠已增加到 4 只！';
+      SHOP.slotUnlockModal = { cap: 4, prevCap: 3 };
+    } else if (prevBest < 6 && nextLv >= 6){
+      SHOP.unlockMsg = '上场仓鼠已增加到 5 只（满编）！';
+      SHOP.slotUnlockModal = { cap: 5, prevCap: 4 };
+    }
     /* 过关后进入地图页，播放小仓鼠从刚通关节点走到下一关节点的动画 */
     SHOP.page = 'map';
     MAP.selLv = nextLv;
@@ -13695,6 +13723,50 @@ function drawShopTutBar(){
   if (typeof GACHA !== 'undefined' && GACHA && GACHA.reveal) return;
   if (typeof revealActive === 'function' && revealActive()) return;
   if (SHOP.page === 'map' && typeof MAP !== 'undefined' && MAP && (MAP.walk || (MAP.walkFromLv && MAP.walkToLv))) return;
+  if (SHOP.slotUnlockModal){
+    var su = SHOP.slotUnlockModal;
+    HITS = [];
+    ctx.save();
+    ctx.fillStyle = 'rgba(10,7,18,0.78)';
+    ctx.fillRect(0, 0, W, H);
+    var mw = Math.min(316, W - 32), mh = 218;
+    var mx = Math.round((W - mw) / 2), my = Math.round((H - mh) / 2);
+    pxPanel(mx, my, mw, mh, '#1f1732', '#ffd166', 2);
+    ctx.fillStyle = 'rgba(255,212,102,0.18)';
+    ctx.fillRect(mx + 4, my + 4, mw - 8, 36);
+    txt('★ 解锁新上场位！ ★', W / 2, my + 27, 15, '#ffe28a', 'center', true);
+
+    /* 大号醒目数字对比：例如 2 只 → 3 只 */
+    var badgeW = mw - 36, badgeH = 44, badgeX = mx + 18, badgeY = my + 52;
+    pxPanel(badgeX, badgeY, badgeW, badgeH, 'rgba(32,78,50,0.88)', '#7be098', 1.5);
+    txt('上场仓鼠增加到  ' + su.cap + ' 只', W / 2, badgeY + 28, 15, '#c8ffd8', 'center', true);
+
+    txt('可同时出战 ' + su.prevCap + ' 只 → ' + su.cap + ' 只（永久生效）', W / 2, my + 120, 11.5, '#f2ecff', 'center', false);
+    txt('快去休息室编入更多仓鼠，触发更强合击！', W / 2, my + 140, 10.5, '#cfc4e6', 'center', false);
+
+    var btnY = my + mh - 50, btnH2 = 36, btnGap = 10;
+    var btnW1 = Math.floor((mw - 36 - btnGap) * 0.56);
+    var btnW2 = mw - 36 - btnGap - btnW1;
+    var btnX1 = mx + 18, btnX2 = btnX1 + btnW1 + btnGap;
+    pxPanel(btnX1, btnY, btnW1, btnH2, '#e8ac50', '#fff0b3', 1.5);
+    txt('去编队上阵', btnX1 + btnW1 / 2, btnY + 23, 12.5, '#2b1508', 'center', true);
+    pxPanel(btnX2, btnY, btnW2, btnH2, '#34274f', 'rgba(216,204,255,0.45)', 1.2);
+    txt('知道了', btnX2 + btnW2 / 2, btnY + 23, 12, '#eee6ff', 'center', true);
+    ctx.restore();
+    shopHit(btnX1, btnY, btnW1, btnH2, function(){
+      SHOP.slotUnlockModal = null;
+      SHOP.unlockMsg = null;
+      SHOP.page = '';
+      SHOP.mainTab = 'team';
+      sfx('pick');
+    });
+    shopHit(btnX2, btnY, btnW2, btnH2, function(){
+      SHOP.slotUnlockModal = null;
+      SHOP.unlockMsg = null;
+      sfx('tap');
+    });
+    return;
+  }
   var tut = activeShopTut();
   var unlock = SHOP.unlockMsg;
   if (!tut && !unlock) return;

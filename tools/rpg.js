@@ -4903,7 +4903,11 @@ function drawStage(){
     list.push({ o: foe, foe: true });
   }
   list.sort(function(a, b){ return unitY(a.o) - unitY(b.o); });
-  for (var k = 0; k < list.length; k++) drawUnitSprite(list[k].o, list[k].foe, now);
+  for (var k = 0; k < list.length; k++){
+    /* 释放合击动画期间仅在画面上隐藏场上我方仓鼠（不影响受击/扣血/护盾），避免与合击演出里的仓鼠重影割裂 */
+    if (!list[k].foe && R.comboScene) continue;
+    drawUnitSprite(list[k].o, list[k].foe, now);
+  }
 
   drawShots(now);
   drawBlastFx(now);
