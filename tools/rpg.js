@@ -3385,19 +3385,20 @@ function reachable(o, isFoe){
   return Math.sqrt(dx * dx + dy * dy) <= need;
 }
 
-/* 接管渲染帧：dt 由时间戳差算，避免切后台回来一次性补一堆伤害 */
+/* 接管渲染帧：统一用 Date.now() 毫秒差算 dt，彻底规避 PC 微信 rAF 微秒时间戳导致的倍速问题 */
 var _rpgFrame = frame;
 var _rpgLastTs = 0;
 frame = function(ts){
-  var now = (ts === undefined || ts === null) ? performance.now() : ts;
+  var nowMs = Date.now();
+  var now = performance.now();
   var scale = CFG.timeScale || 1;
   /* 合击手势划轨期间进入 25% 子弹时间慢动作，给玩家从容划轨的仪式感 */
   if (S.phase === 'play' && R.comboQte && now < R.comboQte.t0 + R.comboQte.dur){
     scale *= 0.25;
   }
-  var dt = _rpgLastTs ? Math.min(120, now - _rpgLastTs) : 16;
-  _rpgLastTs = now;
-  _rpgFrame(ts);
+  var dt = _rpgLastTs ? Math.max(0, Math.min(50, nowMs - _rpgLastTs)) : 16;
+  _rpgLastTs = nowMs;
+  _rpgFrame(nowMs);
   // 时间缩放只给批量模拟用：dt 乘 scale，clamp 同倍放宽，避免高倍速下一帧被截断
   realtimeTick(Math.min(120 * Math.max(1, scale), dt * scale));
 };

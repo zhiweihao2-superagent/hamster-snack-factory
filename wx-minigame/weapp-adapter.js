@@ -94,21 +94,16 @@
     safeSet(root, 'CustomEvent', CE);
   }
 
-  if (!win.performance || typeof win.performance.now !== 'function') {
-    var wxPerf = (typeof wx.getPerformance === 'function') ? wx.getPerformance() : null;
-    var t0 = Date.now();
-    var perfObj = {
-      now: function () {
-        if (wxPerf && typeof wxPerf.now === 'function') {
-          var v = wxPerf.now();
-          return v > 1e13 ? v * 0.001 : v;
-        }
-        return Date.now() - t0;
-      }
-    };
-    safeSet(win, 'performance', perfObj);
-    safeSet(root, 'performance', perfObj);
+  /* 统一使用 Date.now() 毫秒时钟：PC 微信小游戏的 wx.getPerformance().now() 和 rAF 回调时间戳
+     常返回微秒（1000× 毫秒），若直接用于 dt / 动画计时会导致 PC 端画面和战斗跑成 7~14 倍速。 */
+  var _perfT0 = Date.now();
+  var _perfNow = function () { return Date.now() - _perfT0; };
+  var perfObj = { now: _perfNow };
+  if (win.performance && typeof win.performance === 'object') {
+    safeSet(win.performance, 'now', _perfNow);
   }
+  safeSet(win, 'performance', perfObj);
+  safeSet(root, 'performance', perfObj);
 
   var sysPlatform = 'wechat';
   try {
@@ -134,11 +129,14 @@
     safeSet(root, 'webkitAudioContext', WxAudioCtx);
   }
 
-  var boundRaf = (typeof win.requestAnimationFrame === 'function')
+  var _rawRaf = (typeof win.requestAnimationFrame === 'function')
     ? win.requestAnimationFrame.bind(win)
     : ((typeof requestAnimationFrame === 'function')
         ? requestAnimationFrame
-        : function (cb) { return setTimeout(function () { cb(win.performance.now()); }, 16); });
+        : function (cb) { return setTimeout(function () { cb(_perfNow()); }, 16); });
+  var boundRaf = function (cb) {
+    return _rawRaf(function () { cb(_perfNow()); });
+  };
   var boundCaf = (typeof win.cancelAnimationFrame === 'function')
     ? win.cancelAnimationFrame.bind(win)
     : ((typeof cancelAnimationFrame === 'function') ? cancelAnimationFrame : clearTimeout);
@@ -146,6 +144,7 @@
   safeSet(win, 'cancelAnimationFrame', boundCaf);
   safeSet(root, 'requestAnimationFrame', boundRaf);
   safeSet(root, 'cancelAnimationFrame', boundCaf);
+  try { if (typeof wx.setPreferredFramesPerSecond === 'function') wx.setPreferredFramesPerSecond(60); } catch (e) {}
 
   var wxStorageShim = {
     getItem: function (k) {
