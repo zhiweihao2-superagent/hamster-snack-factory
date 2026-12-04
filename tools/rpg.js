@@ -3296,8 +3296,8 @@ function talentTick(now){
 
 function realtimeTick(dtMs){
   if (R.paused) return;
-  skillTick(dtMs, performance.now());
   if (S.phase !== 'play') return;
+  skillTick(dtMs, performance.now());
   try { if (typeof document !== 'undefined' && document.hidden) return; } catch (e) {}
   /* 开场暂停：教学关等玩家第一次成功三消；讲资源时也停住，等玩家点完说明页 */
   if (R.tut && (!R.tutSwap || (R.tutRes < TUT_RES.length && !R.tutUlt))){ updateShots(dtMs); return; }
@@ -8407,7 +8407,8 @@ function drawPauseModal(){
     { label: mutedNow ? '声音：已关闭（点击开启）' : '声音：已开启（点击静音）', bg: '#34284e', bd: 'rgba(199,182,255,.55)', col: '#eee6ff', fn: function(){ if (typeof toggleAudioMute === 'function') toggleAudioMute(); } },
     { label: '重开本关', bg: '#442430', bd: 'rgba(255,146,126,.55)', col: '#ffd2c9', fn: function(){ R.paused = false; sfx('tap'); startLevel(S.level); } },
     { label: '返回地图', bg: '#22344d', bd: 'rgba(125,212,255,.58)', col: '#d9f2ff', fn: function(){
-      R.paused = false; R.comboQte = null; R.focusTut = null;
+      R.paused = false; R.comboQte = null; R.comboScene = null; R.focusTut = null; R.ultTut = null;
+      R.shots = []; R.comboBeams = []; R.ultAnim = null; R.blastFx = [];
       if (typeof SHOP !== 'undefined' && SHOP){
         SHOP.advance = false; SHOP.fromTitle = false; SHOP.page = 'map'; SHOP.event = null;
       }
@@ -8417,7 +8418,11 @@ function drawPauseModal(){
       S.phase = 'shop';
       sfx('tap');
     } },
-    { label: '返回首页', bg: '#2c2440', bd: 'rgba(180,170,206,.42)', col: '#cfc6e6', fn: function(){ R.paused = false; S.phase = 'title'; sfx('tap'); } }
+    { label: '返回首页', bg: '#2c2440', bd: 'rgba(180,170,206,.42)', col: '#cfc6e6', fn: function(){
+      R.paused = false; R.comboQte = null; R.comboScene = null; R.focusTut = null; R.ultTut = null;
+      R.shots = []; R.comboBeams = []; R.ultAnim = null; R.blastFx = [];
+      S.phase = 'title'; sfx('tap');
+    } }
   ];
   for (var i = 0; i < items.length; i++){
     var it = items[i];

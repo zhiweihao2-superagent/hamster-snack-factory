@@ -5901,8 +5901,8 @@ function talentTick(now){
 
 function realtimeTick(dtMs){
   if (R.paused) return;
-  skillTick(dtMs, performance.now());
   if (S.phase !== 'play') return;
+  skillTick(dtMs, performance.now());
   try { if (typeof document !== 'undefined' && document.hidden) return; } catch (e) {}
   /* 开场暂停：教学关等玩家第一次成功三消；讲资源时也停住，等玩家点完说明页 */
   if (R.tut && (!R.tutSwap || (R.tutRes < TUT_RES.length && !R.tutUlt))){ updateShots(dtMs); return; }
@@ -11012,7 +11012,8 @@ function drawPauseModal(){
     { label: mutedNow ? '声音：已关闭（点击开启）' : '声音：已开启（点击静音）', bg: '#34284e', bd: 'rgba(199,182,255,.55)', col: '#eee6ff', fn: function(){ if (typeof toggleAudioMute === 'function') toggleAudioMute(); } },
     { label: '重开本关', bg: '#442430', bd: 'rgba(255,146,126,.55)', col: '#ffd2c9', fn: function(){ R.paused = false; sfx('tap'); startLevel(S.level); } },
     { label: '返回地图', bg: '#22344d', bd: 'rgba(125,212,255,.58)', col: '#d9f2ff', fn: function(){
-      R.paused = false; R.comboQte = null; R.focusTut = null;
+      R.paused = false; R.comboQte = null; R.comboScene = null; R.focusTut = null; R.ultTut = null;
+      R.shots = []; R.comboBeams = []; R.ultAnim = null; R.blastFx = [];
       if (typeof SHOP !== 'undefined' && SHOP){
         SHOP.advance = false; SHOP.fromTitle = false; SHOP.page = 'map'; SHOP.event = null;
       }
@@ -11022,7 +11023,11 @@ function drawPauseModal(){
       S.phase = 'shop';
       sfx('tap');
     } },
-    { label: '返回首页', bg: '#2c2440', bd: 'rgba(180,170,206,.42)', col: '#cfc6e6', fn: function(){ R.paused = false; S.phase = 'title'; sfx('tap'); } }
+    { label: '返回首页', bg: '#2c2440', bd: 'rgba(180,170,206,.42)', col: '#cfc6e6', fn: function(){
+      R.paused = false; R.comboQte = null; R.comboScene = null; R.focusTut = null; R.ultTut = null;
+      R.shots = []; R.comboBeams = []; R.ultAnim = null; R.blastFx = [];
+      S.phase = 'title'; sfx('tap');
+    } }
   ];
   for (var i = 0; i < items.length; i++){
     var it = items[i];
@@ -12457,7 +12462,7 @@ function fieldCap(){
     var isPrepCur = !!SHOP.fromTitle || SHOP.advance === false;
     if (!isPrepCur) lv = Math.max(lv, curLv + 1);
   }
-  var cap = lv <= 1 ? 2 : (lv <= 3 ? 3 : (lv <= 5 ? 4 : maxS));
+  var cap = lv <= 1 ? 2 : (lv <= 3 ? 3 : (lv <= 6 ? 4 : maxS));
   return Math.min(maxS, cap);
 }
 
@@ -12640,7 +12645,7 @@ function settleBattleResult(win){
     } else if (lv === 3 && (SHOP.best || 1) <= 3){
       unlockMsg = '上场仓鼠已增加到 4 只！';
       SHOP.pendingSlotUnlock = { cap: 4, prevCap: 3 };
-    } else if (lv === 5 && (SHOP.best || 1) <= 5){
+    } else if (lv === 6 && (SHOP.best || 1) <= 6){
       unlockMsg = '上场仓鼠已增加到 5 只（满编）！';
       SHOP.pendingSlotUnlock = { cap: 5, prevCap: 4 };
     }
@@ -13037,7 +13042,7 @@ function openShop(afterWin){
     } else if (prevBest < 4 && nextLv >= 4){
       SHOP.unlockMsg = '上场仓鼠已增加到 4 只！';
       SHOP.slotUnlockModal = { cap: 4, prevCap: 3 };
-    } else if (prevBest < 6 && nextLv >= 6){
+    } else if (prevBest < 7 && nextLv >= 7){
       SHOP.unlockMsg = '上场仓鼠已增加到 5 只（满编）！';
       SHOP.slotUnlockModal = { cap: 5, prevCap: 4 };
     }
@@ -14605,7 +14610,7 @@ function drawMapPage(){
 
   /* --- 同层地板像素虚线 + 24 个纯像素立体站台节点 --- */
   var lvTable = (RULES && RULES.rpg && RULES.rpg.levels) || [];
-  var slotUnlockHint = { 2: '3人位', 4: '4人位', 6: '5人位' };
+  var slotUnlockHint = { 2: '3人位', 4: '4人位', 7: '5人位' };
   for (var ci3 = 0; ci3 < totalCh; ci3++){
     var lvA = ci3 * 3 + 1, lvC = ci3 * 3 + 3;
     var pA = nodeWPos[lvA], pC = nodeWPos[lvC];
@@ -15447,12 +15452,36 @@ function drawRatDetail(){
     txt("已学 " + known.length + " · 可学 " + learnOk.length + " · 已有技能书 " + bookCount + " 本",
         pad, cy0 + 4, Math.max(10, Math.round(W * 0.025)), '#b5acc9', "left");
 
-    var yy1 = cy0 + 24;
+    /* 技能页支持上下拖拽/滚轮滚动；且把「可学习技能书」置顶，已有 4+ 技能时也能立刻看到并学第 5 个技能 */
+    var listTop = cy0 + 18;
+    var listBot = H - 108;
+    var listH = Math.max(120, listBot - listTop);
+    SHOP._detailVpTop = listTop;
+    SHOP._detailVpBot = listBot;
+
+    /* 先计算总内容高度，限制 detailScroll 合法范围 */
+    var estH = 0;
+    if (rat.line === "none"){
+      estH += 46;
+    } else if (learnOk.length){
+      estH += 24 + learnOk.length * 54 + 6;
+    } else {
+      estH += 52;
+    }
+    estH += 24 + (known.length ? known.length * 54 : 28) + 6;
+    if (learnNo.length) estH += 24 + learnNo.length * 52;
+    estH += 12;
+    SHOP.detailMaxScroll = Math.max(0, estH - listH);
+    SHOP.detailScroll = Math.max(0, Math.min(SHOP.detailMaxScroll, SHOP.detailScroll || 0));
+
+    var yy1 = listTop + 4 - SHOP.detailScroll;
     function secTitle(label, color, yAt){
+      if (yAt < listTop - 24 || yAt > listBot + 24) return;
       txt(label, pad, yAt, Math.max(11, Math.round(W * 0.028)), color, "left", true);
     }
     function skillRow(sid, yAt, tone, rightLabel, rightOn, onTap, sub, descLine){
       var rh = 48;
+      if (yAt + rh < listTop - 4 || yAt > listBot + 4) return;
       rr(pad, yAt, W - pad * 2, rh, 10);
       ctx.fillStyle = tone.bg; ctx.fill();
       ctx.lineWidth = 1; ctx.strokeStyle = tone.line; ctx.stroke();
@@ -15471,45 +15500,35 @@ function drawRatDetail(){
         if (!rightOn){ ctx.lineWidth = 1; ctx.strokeStyle = "#3c3352"; ctx.stroke(); }
         txt(rightLabel, bx0 + bw0 / 2, yAt + 28, Math.max(10, Math.round(W * 0.025)),
             rightOn ? "#241d2e" : "#8f86a6", "center", true);
-        if (rightOn){
+        if (rightOn && yAt + 11 >= listTop && yAt + 37 <= listBot){
           var _tutSk = activeShopTut();
           if (_tutSk && _tutSk.key === 'step2') setTutTarget(bx0, yAt + 11, bw0, 26, '点这里学习技能');
         }
-        if (onTap) shopHit(bx0, yAt + 11, bw0, 26, onTap);
+        if (onTap && yAt + 37 > listTop && yAt + 11 < listBot){
+          var hitY = Math.max(listTop, yAt + 11);
+          var hitBot = Math.min(listBot, yAt + 37);
+          if (hitBot > hitY) shopHit(bx0, hitY, bw0, hitBot - hitY, onTap);
+        }
       }
     }
 
-    secTitle("已学会 " + known.length, C.ink, yy1 + 12);
-    yy1 += 24;
-    if (!known.length){
-      txt("还没有技能 —— 抽卡有概率携带 / 用技能书学", pad, yy1 + 14,
-          Math.max(10, Math.round(W * 0.024)), "#a89ec0", "left");
-      yy1 += 28;
-    } else {
-      for (var k2 = 0; k2 < known.length && yy1 < H - 220; k2++){
-        var d2 = skillDefs()[known[k2].id] || {};
-        var lv2 = Math.min(3, Math.max(1, known[k2].lv || 1));
-        var tg = (d2.targets || [1,1,1])[lv2 - 1] || 1;
-        var cd2 = Math.round(((d2.cd || [0,0,0])[lv2 - 1] || 0) / 1000);
-        var kindCol2 = d2.kind === 'mag' ? '#8fb8ff' : (d2.kind === 'buff' ? '#79c98a' : '#ffb37a');
-        var desc2 = (d2.desc || '') + (cd2 ? (' · ' + tg + '体/' + cd2 + 's') : '');
-        skillRow(known[k2].id, yy1,
-          { bg: "rgba(34,27,48,.88)", line: "rgba(255,255,255,.14)", text: kindCol2 },
-          null, false, null, " " + roman2[lv2 - 1], desc2);
-        yy1 += 54;
-      }
-    }
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, listTop, W, listH);
+    ctx.clip();
 
+    /* 1. 置顶：可学习（已有本职业技能书） */
     if (rat.line === "none"){
-      yy1 += 6;
-      pxPanel(pad, yy1, W - pad * 2, 34, 'rgba(34,27,48,.88)', 'rgba(232,172,80,.35)', 1);
-      txt("工鼠尚未转职 —— 先在「转职证」页转职，才能学技能书", pad + 12, yy1 + 21,
-          Math.max(10, Math.round(W * 0.024)), "#ffd98a", "left");
-      yy1 += 44;
+      if (yy1 + 34 >= listTop && yy1 <= listBot){
+        pxPanel(pad, yy1, W - pad * 2, 34, 'rgba(34,27,48,.88)', 'rgba(232,172,80,.35)', 1);
+        txt("工鼠尚未转职 —— 先在「转职证」页转职，才能学技能书", pad + 12, yy1 + 21,
+            Math.max(10, Math.round(W * 0.024)), "#ffd98a", "left");
+      }
+      yy1 += 46;
     } else if (learnOk.length){
       secTitle("可学习（已有本职业技能书）", "#ffd98a", yy1 + 14);
       yy1 += 24;
-      for (var lo = 0; lo < learnOk.length && yy1 < H - 200; lo++){
+      for (var lo = 0; lo < learnOk.length; lo++){
         var sid1 = learnOk[lo];
         var d1 = skillDefs()[sid1] || {};
         (function(sidX, descX){
@@ -15530,26 +15549,68 @@ function drawRatDetail(){
         })(sid1, d1.desc || '');
         yy1 += 54;
       }
-    }
-    if (!learnOk.length && yy1 < H - 170){
-      var gy0 = Math.min(yy1 + 6, H - 196);
-      pxBtn(pad, gy0, W - pad * 2, 42, 'rgba(72,58,116,.92)', '#332659', 'rgba(199,182,255,.72)', true);
-      txt(bookCount > 0 ? ('已有 ' + bookCount + ' 本其它职业技能书 · 去商店逛逛') : '暂无可用技能书 · 去商店购买',
-          W / 2, gy0 + 24, Math.max(10, Math.round(W * 0.026)), "#efeaff", "center", true);
-      shopHit(pad, gy0, W - pad * 2, 42, function(){ SHOP.page = ''; SHOP.mainTab = 'shop'; sfx('tap'); });
-      yy1 = gy0 + 50;
+      yy1 += 6;
+    } else {
+      var gy0 = yy1 + 4;
+      if (gy0 + 42 >= listTop && gy0 <= listBot){
+        pxBtn(pad, gy0, W - pad * 2, 42, 'rgba(72,58,116,.92)', '#332659', 'rgba(199,182,255,.72)', true);
+        txt(bookCount > 0 ? ('已有 ' + bookCount + ' 本其它职业技能书 · 去商店逛逛') : '暂无可用技能书 · 去商店购买',
+            W / 2, gy0 + 24, Math.max(10, Math.round(W * 0.026)), "#efeaff", "center", true);
+        var gHitY = Math.max(listTop, gy0), gHitBot = Math.min(listBot, gy0 + 42);
+        if (gHitBot > gHitY) shopHit(pad, gHitY, W - pad * 2, gHitBot - gHitY, function(){ SHOP.page = ''; SHOP.mainTab = 'shop'; sfx('tap'); });
+      }
+      yy1 = gy0 + 48;
     }
 
-    if (learnNo.length && yy1 < H - 165){
+    /* 2. 已学会 */
+    secTitle("已学会 " + known.length, C.ink, yy1 + 12);
+    yy1 += 24;
+    if (!known.length){
+      if (yy1 + 20 >= listTop && yy1 <= listBot){
+        txt("还没有技能 —— 抽卡有概率携带 / 用技能书学", pad, yy1 + 14,
+            Math.max(10, Math.round(W * 0.024)), "#a89ec0", "left");
+      }
+      yy1 += 28;
+    } else {
+      for (var k2 = 0; k2 < known.length; k2++){
+        var d2 = skillDefs()[known[k2].id] || {};
+        var lv2 = Math.min(3, Math.max(1, known[k2].lv || 1));
+        var tg = (d2.targets || [1,1,1])[lv2 - 1] || 1;
+        var cd2 = Math.round(((d2.cd || [0,0,0])[lv2 - 1] || 0) / 1000);
+        var kindCol2 = d2.kind === 'mag' ? '#8fb8ff' : (d2.kind === 'buff' ? '#79c98a' : '#ffb37a');
+        var desc2 = (d2.desc || '') + (cd2 ? (' · ' + tg + '体/' + cd2 + 's') : '');
+        skillRow(known[k2].id, yy1,
+          { bg: "rgba(34,27,48,.88)", line: "rgba(255,255,255,.14)", text: kindCol2 },
+          null, false, null, " " + roman2[lv2 - 1], desc2);
+        yy1 += 54;
+      }
+    }
+    yy1 += 6;
+
+    /* 3. 未拥有本职业技能书 */
+    if (learnNo.length){
       secTitle("未拥有本职业技能书", '#b5acc9', yy1 + 14);
       yy1 += 24;
-      for (var ln = 0; ln < learnNo.length && yy1 < H - 180; ln++){
+      for (var ln = 0; ln < learnNo.length; ln++){
         var dNo = skillDefs()[learnNo[ln]] || {};
         skillRow(learnNo[ln], yy1,
           { bg: "rgba(28,22,40,.82)", line: "rgba(255,255,255,.08)", text: "#9d93b5" },
           "缺书", false, null, "", dNo.desc || '');
         yy1 += 52;
       }
+    }
+
+    ctx.restore();
+
+    /* 右侧滚动条（内容超出视口时显示，提示玩家可上下滑动） */
+    if (SHOP.detailMaxScroll > 0){
+      var sbX = W - 6;
+      var sbH = Math.max(24, Math.round(listH * (listH / (listH + SHOP.detailMaxScroll))));
+      var sbY = Math.round(listTop + (listH - sbH) * (SHOP.detailScroll / SHOP.detailMaxScroll));
+      ctx.fillStyle = 'rgba(255,255,255,0.10)';
+      ctx.fillRect(sbX, listTop, 3, listH);
+      ctx.fillStyle = 'rgba(255,217,138,0.65)';
+      ctx.fillRect(sbX, sbY, 3, sbH);
     }
 
   } else if ((SHOP.detailTab | 0) === 2){
@@ -15692,7 +15753,7 @@ function drawRatDetail(){
     } else {
       if (squadOnCount() >= fieldCap()){
         var capNow2 = fieldCap();
-        var nextUnlock2 = capNow2 <= 2 ? '第2关' : (capNow2 <= 3 ? '第4关' : '第6关');
+        var nextUnlock2 = capNow2 <= 2 ? '第1-2关' : (capNow2 <= 3 ? '第2-1关' : '第3-1关');
         if (typeof floatText === 'function' && capNow2 < squadSlots()){
           floatText('当前上限 ' + capNow2 + ' 只（' + nextUnlock2 + '解锁）', W / 2, Math.round(H * 0.42), '#ffd166', true);
         }
@@ -18138,7 +18199,7 @@ function drawRatCard(x, y, w, h, idx){
       else sfx("invalid");
     } else if (squadOnCount() >= fieldCap()){
       var capNow = fieldCap();
-      var nextUnlock = capNow <= 2 ? '第2关' : (capNow <= 3 ? '第4关' : '第6关');
+      var nextUnlock = capNow <= 2 ? '第1-2关' : (capNow <= 3 ? '第2-1关' : '第3-1关');
       if (typeof floatText === 'function' && capNow < squadSlots()){
         floatText('当前上限 ' + capNow + ' 只（' + nextUnlock + '解锁）', W / 2, Math.round(H * 0.42), '#ffd166', true);
       }
@@ -18428,6 +18489,15 @@ canvas.addEventListener('pointerdown', function(e){
       e.stopImmediatePropagation();
       return;
     }
+    /* 仓鼠详情「技能」页支持上下拖拽滚动 */
+    if (S.phase === 'shop' && SHOP.page === 'rat' && (SHOP.detailTab | 0) === 1
+        && (SHOP.detailMaxScroll || 0) > 0
+        && pt[1] >= (SHOP._detailVpTop || 200) && pt[1] <= (SHOP._detailVpBot || (H - 108))){
+      SHOP._detailDrag = { startY: pt[1], startScroll: SHOP.detailScroll || 0, moved: false, pt: pt };
+      if (e.preventDefault) e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
     if (hitShop(pt)){
       if (e.preventDefault) e.preventDefault();
       e.stopImmediatePropagation();
@@ -18436,6 +18506,18 @@ canvas.addEventListener('pointerdown', function(e){
 }, true);
 
 canvas.addEventListener('pointermove', function(e){
+  if (SHOP._detailDrag && S.phase === 'shop' && SHOP.page === 'rat'){
+    try {
+      var rectD = canvas.getBoundingClientRect();
+      var pyD = e.clientY - rectD.top - SAFE_TOP;
+      var dyD = pyD - SHOP._detailDrag.startY;
+      if (Math.abs(dyD) > 6) SHOP._detailDrag.moved = true;
+      if (SHOP._detailDrag.moved){
+        SHOP.detailScroll = Math.max(0, Math.min(SHOP.detailMaxScroll || 0, SHOP._detailDrag.startScroll - dyD));
+      }
+    } catch (err) {}
+    return;
+  }
   if (!MAP.drag || S.phase !== 'shop' || SHOP.page !== 'map') return;
   try {
     var rect = canvas.getBoundingClientRect();
@@ -18450,6 +18532,14 @@ canvas.addEventListener('pointermove', function(e){
 }, true);
 
 canvas.addEventListener('pointerup', function(e){
+  if (SHOP._detailDrag){
+    var dd = SHOP._detailDrag;
+    SHOP._detailDrag = null;
+    if (!dd.moved && S.phase === 'shop' && SHOP.page === 'rat'){
+      try { hitShop(dd.pt); } catch (err) {}
+    }
+    return;
+  }
   if (!MAP.drag) return;
   var d = MAP.drag;
   MAP.drag = null;
@@ -18459,6 +18549,11 @@ canvas.addEventListener('pointerup', function(e){
 }, true);
 
 canvas.addEventListener('wheel', function(e){
+  if (S.phase === 'shop' && SHOP.page === 'rat' && (SHOP.detailTab | 0) === 1 && (SHOP.detailMaxScroll || 0) > 0){
+    SHOP.detailScroll = Math.max(0, Math.min(SHOP.detailMaxScroll, (SHOP.detailScroll || 0) + (e.deltaY || 0) * 0.6));
+    if (e.preventDefault) e.preventDefault();
+    return;
+  }
   if (S.phase !== 'shop' || SHOP.page !== 'map' || SHOP.event || SHOP.codex) return;
   MAP.autoScroll = false;
   MAP.scrollY = Math.max(0, Math.min(MAP.maxScroll, MAP.scrollY + (e.deltaY || 0) * 0.6));
