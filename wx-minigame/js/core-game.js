@@ -17964,7 +17964,9 @@ function drawRatStats(x, y, w){
     SHOP.detail = SHOP.sel; clearFresh(SHOP.sel); markRatGearSeen(SHOP.sel); SHOP.page = "rat"; sfx("tap");
   });
   var _tutDet = activeShopTut();
-  if (_tutDet && _tutDet.pulse === 'detail') setTutTarget(btX3, btY, btW, btH, '点详情用道具');
+  if (_tutDet && _tutDet.pulse === 'detail' && SHOP.sel === step2TargetRatIdx()){
+    setTutTarget(btX3, btY, btW, btH, '点详情用道具');
+  }
 
   /* ---- 数值两列 ---- */
   var fs = Math.max(10, Math.round(W * 0.026));
@@ -18097,6 +18099,8 @@ function drawRatCard(x, y, w, h, idx){
   var _tutC = activeShopTut();
   if (_tutC && _tutC.key === 'step1' && !onSquad && SHOP.rats.length >= 3 && squadOnCount() < fieldCap()){
     setTutTarget(x, y, w, h, selected ? '再点一次上场' : '点选这只新鼠');
+  } else if (_tutC && _tutC.pulse === 'detail' && idx === step2TargetRatIdx() && !selected){
+    setTutTarget(x, y, w, h, rat.line === 'none' ? '先点选这只工鼠' : '先点选这只仓鼠');
   }
   pxPanel(x, y, w, h,
           selected ? "rgba(56,42,30,.94)" : "rgba(32,25,46,.92)",
