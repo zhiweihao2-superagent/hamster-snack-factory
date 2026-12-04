@@ -894,9 +894,10 @@ function completeBattleEvent(){
       skillEngGive(u, 40);
       spawnFx('blessing', stageXOf(u, false), stageYOf(u, false), { delay: i * 40, scale: 0.72 });
     }
-    if (typeof SHOP !== 'undefined' && SHOP){ SHOP.coins = (SHOP.coins | 0) + 15; if (typeof shopSave === 'function') shopSave(); }
-    R.comboBanner = { text: '加急单达成!', sub: '全队回血+40技 · 金币 +15', color: '#ffd466', t0: now, dur: 1200 };
-    pushLog('加急单达成！全队回复并获得 15 金币');
+    var roGot = (typeof applyDailyCoinCap === 'function') ? applyDailyCoinCap(15).actual : 15;
+    if (typeof shopSave === 'function') shopSave();
+    R.comboBanner = { text: '加急单达成!', sub: '全队回血+40技 · ' + (roGot > 0 ? ('金币 +' + roGot) : '今日金币已满'), color: '#ffd466', t0: now, dur: 1200 };
+    pushLog('加急单达成！全队回复' + (roGot > 0 ? ('并获得 ' + roGot + ' 金币') : '（今日金币已达上限）'));
   } else if (ev.kind === 'airdrop'){
     for (var j = 0; j < allies.length; j++){
       shieldGive(allies[j], 26);
@@ -910,9 +911,10 @@ function completeBattleEvent(){
       shieldGive(allies[k], 22);
       spawnFx('blessing', stageXOf(allies[k], false), stageYOf(allies[k], false), { delay: k * 40, scale: 0.72 });
     }
-    if (typeof SHOP !== 'undefined' && SHOP){ SHOP.coins = (SHOP.coins | 0) + 35; if (typeof shopSave === 'function') shopSave(); }
-    R.comboBanner = { text: '击杀金鼠快递!', sub: '赏金 +35 金币 · 全队 +22 护盾', color: '#ffe680', t0: now, dur: 1300 };
-    pushLog('击杀金鼠快递！获得 35 金币与全队护盾');
+    var grGot = (typeof applyDailyCoinCap === 'function') ? applyDailyCoinCap(35).actual : 35;
+    if (typeof shopSave === 'function') shopSave();
+    R.comboBanner = { text: '击杀金鼠快递!', sub: (grGot > 0 ? ('赏金 +' + grGot + ' 金币') : '今日金币已满') + ' · 全队 +22 护盾', color: '#ffe680', t0: now, dur: 1300 };
+    pushLog('击杀金鼠快递！' + (grGot > 0 ? ('获得 ' + grGot + ' 金币与全队护盾') : '获得全队护盾（今日金币已达上限）'));
   }
   juice('crit'); sfx('combo', { round: 2 });
 }

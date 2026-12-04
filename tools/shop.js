@@ -1313,9 +1313,9 @@ var FACTORY_EVENTS = [
       label: '稳健巡检', sub: '安全保底 · 立即获得 +18 金币',
       cost: 0,
       run: function(){
-        SHOP.coins += 18;
+        var c18 = applyDailyCoinCap(18);
         shopSave();
-        return '检修省下一笔电费，稳稳入账 +18 金币！';
+        return c18.actual > 0 ? ('检修省下一笔电费，稳稳入账 +' + c18.actual + ' 金币！') : '检修完成！（今日金币已达 600 上限）';
       }
     }
   },
@@ -1335,10 +1335,10 @@ var FACTORY_EVENTS = [
       label: '收下它的补给箱', sub: '立即获得 +25 金币 + 3 碎片',
       cost: 0,
       run: function(){
-        SHOP.coins += 25;
+        var c25 = applyDailyCoinCap(25);
         addShard(3);
         shopSave();
-        return '打开补给箱：收获 +25 金币与 +3 碎片！';
+        return '打开补给箱：收获 ' + (c25.actual > 0 ? ('+' + c25.actual + ' 金币与 ') : '（今日金币已满）') + '+3 碎片！';
       }
     }
   },
@@ -1361,9 +1361,9 @@ var FACTORY_EVENTS = [
       label: '礼貌路过', sub: '免费 · 顺手捡到 +15 金币',
       cost: 0,
       run: function(){
-        SHOP.coins += 15;
+        var c15 = applyDailyCoinCap(15);
         shopSave();
-        return '顺手在路边捡到 15 枚亮晶晶的金币！';
+        return c15.actual > 0 ? ('顺手在路边捡到 ' + c15.actual + ' 枚亮晶晶的金币！') : '礼貌告别！（今日金币已达 600 上限）';
       }
     }
   }
@@ -6650,7 +6650,11 @@ function drawRatCard(x, y, w, h, idx){
 }
 
 function addCoins(n){
-  SHOP.coins = Math.max(0, Math.round(SHOP.coins + n));
+  if (n > 0){
+    applyDailyCoinCap(Math.round(n));
+  } else if (n < 0){
+    SHOP.coins = Math.max(0, Math.round(SHOP.coins + n));
+  }
   shopSave();
   return SHOP.coins;
 }
