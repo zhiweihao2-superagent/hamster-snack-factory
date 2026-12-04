@@ -41,6 +41,12 @@
         statusBar = info.statusBarHeight || statusBar;
         safe = info.safeArea || null;
       }
+      var dev = (typeof wx.getDeviceInfo === 'function') ? wx.getDeviceInfo() : info;
+      var plat = (dev && dev.platform) ? String(dev.platform).toLowerCase() : '';
+      if (plat === 'windows' || plat === 'mac' || plat === 'devtools') {
+        /* PC 端 Windows 常见 pixelRatio=1/1.25，直接 1× 渲染会被微信桌面壳拉伸发糊；保底 2× 超采样渲染 */
+        dpr = Math.max(2, Math.min(3, dpr || 1));
+      }
     } catch (e) { /* ignore */ }
     var cap = { top: statusBar + 4, bottom: statusBar + 36, left: Math.max(0, w - 99), right: Math.max(0, w - 12), width: 87, height: 32 };
     try {
