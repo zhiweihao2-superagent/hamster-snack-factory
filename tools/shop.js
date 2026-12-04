@@ -1310,12 +1310,12 @@ var FACTORY_EVENTS = [
       }
     },
     optB: {
-      label: '稳健巡检', sub: '安全保底 · 立即获得 +18 金币',
+      label: '稳健巡检', sub: '安全保底 · 立即获得 +10 金币',
       cost: 0,
       run: function(){
-        var c18 = applyDailyCoinCap(18);
+        SHOP.coins += 10;
         shopSave();
-        return c18.actual > 0 ? ('检修省下一笔电费，稳稳入账 +' + c18.actual + ' 金币！') : '检修完成！（今日金币已达 600 上限）';
+        return '检修省下一笔电费，额外入账 +10 金币！';
       }
     }
   },
@@ -1332,13 +1332,13 @@ var FACTORY_EVENTS = [
       }
     },
     optB: {
-      label: '收下它的补给箱', sub: '立即获得 +25 金币 + 3 碎片',
+      label: '收下它的补给箱', sub: '立即获得 +12 金币 + 3 碎片',
       cost: 0,
       run: function(){
-        var c25 = applyDailyCoinCap(25);
+        SHOP.coins += 12;
         addShard(3);
         shopSave();
-        return '打开补给箱：收获 ' + (c25.actual > 0 ? ('+' + c25.actual + ' 金币与 ') : '（今日金币已满）') + '+3 碎片！';
+        return '打开补给箱：额外收获 +12 金币与 +3 碎片！';
       }
     }
   },
@@ -1358,12 +1358,12 @@ var FACTORY_EVENTS = [
       }
     },
     optB: {
-      label: '礼貌路过', sub: '免费 · 顺手捡到 +15 金币',
+      label: '礼貌路过', sub: '免费 · 顺手捡到 +8 金币',
       cost: 0,
       run: function(){
-        var c15 = applyDailyCoinCap(15);
+        SHOP.coins += 8;
         shopSave();
-        return c15.actual > 0 ? ('顺手在路边捡到 ' + c15.actual + ' 枚亮晶晶的金币！') : '礼貌告别！（今日金币已达 600 上限）';
+        return '顺手在路边捡到 8 枚亮晶晶的金币！';
       }
     }
   }
