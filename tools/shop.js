@@ -1675,6 +1675,38 @@ function hasAnyItemInBag(){
   return false;
 }
 
+/* 第2课强化指引：找出真正能用背包里转职证/技能书的仓鼠（倒序优先选刚买的新工鼠） */
+function step2TargetRatIdx(){
+  var rats = SHOP.rats || [];
+  var g = gearList();
+  var b = SHOP.books || {};
+  var sbRules = (RULES && RULES.skillBooks) || {};
+  for (var i = rats.length - 1; i >= 0; i--){
+    var r = rats[i];
+    if (!r) continue;
+    var curT = r.tier || 1, curL = r.line || 'none';
+    for (var k in g){
+      if ((g[k] | 0) <= 0) continue;
+      var kp = k.split('-'), gl = kp[0], gt = parseInt(kp[1], 10);
+      if (gt === curT + 1 && (curL === 'none' || curL === gl)) return i;
+    }
+  }
+  for (var j = rats.length - 1; j >= 0; j--){
+    var r2 = rats[j];
+    if (!r2 || !r2.line || r2.line === 'none') continue;
+    var pool = sbRules[r2.line] || [];
+    var known = r2.skills || [];
+    for (var p = 0; p < pool.length; p++){
+      var sid = pool[p];
+      if ((b[sid] | 0) <= 0) continue;
+      var hasIt = false;
+      for (var kk = 0; kk < known.length; kk++) if (known[kk].id === sid) hasIt = true;
+      if (!hasIt) return j;
+    }
+  }
+  return SHOP.sel || 0;
+}
+
 function activeShopTut(){
   if (S.phase !== 'shop' || SHOP.codex || SHOP.event || SHOP.comboGuide) return null;
   if (!SHOP.tutDone) SHOP.tutDone = { step1: false, step2: false, step3: false, combo: false, gacha: false };
