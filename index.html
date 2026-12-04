@@ -12466,7 +12466,7 @@ var SHOP = {
   sel: 0,
   codex: false,
   offers: [],
-  refreshLeft: 3,
+  refreshLeft: 2, refreshUsed: 0, winRefreshProg: 0,
   earned: 0,
   dailyDate: todayKey(),
   dailyCoins: 0,
@@ -12630,7 +12630,8 @@ function shopSave(){
       version: 3,
       coins: SHOP.coins, level: SHOP.level, best: SHOP.best,
       dailyDate: SHOP.dailyDate, dailyCoins: SHOP.dailyCoins | 0,
-      rats: SHOP.rats, squad: SHOP.squad, box: SHOP.box || [], gears: SHOP.gears || {},
+      rats: SHOP.rats, squad: SHOP.squad, box: SHOP.box || [], gears: SHOP.gears || {}, books: SHOP.books || {},
+      offers: SHOP.offers || [], refreshLeft: SHOP.refreshLeft | 0, refreshUsed: SHOP.refreshUsed | 0, winRefreshProg: SHOP.winRefreshProg | 0,
       shard: SHOP.shard | 0, gachaPity: SHOP.gachaPity | 0, tier2Pity: SHOP.tier2Pity | 0,
       nextBuff: SHOP.nextBuff || null,
       seenGearSig: SHOP.seenGearSig || {},
@@ -12689,6 +12690,15 @@ function shopLoad(){
     if (o.gears && typeof o.gears === 'object'){
       SHOP.gears = o.gears;
     }
+    if (o.books && typeof o.books === 'object'){
+      SHOP.books = o.books;
+    }
+    if (Array.isArray(o.offers) && o.offers.length){
+      SHOP.offers = o.offers;
+    }
+    if (typeof o.refreshLeft === 'number') SHOP.refreshLeft = Math.max(0, Math.min(2, o.refreshLeft | 0));
+    if (typeof o.refreshUsed === 'number') SHOP.refreshUsed = Math.max(0, o.refreshUsed | 0);
+    if (typeof o.winRefreshProg === 'number') SHOP.winRefreshProg = Math.max(0, o.winRefreshProg | 0);
     if (typeof o.tier2Pity === 'number') SHOP.tier2Pity = Math.max(0, o.tier2Pity | 0);
     if (typeof o.nextBuff === 'string' && o.nextBuff) SHOP.nextBuff = o.nextBuff;
     if (o.seenGearSig && typeof o.seenGearSig === 'object') SHOP.seenGearSig = o.seenGearSig;
@@ -13314,12 +13324,35 @@ function openShop(afterWin){
   if (S.phase === 'shop') return;      // 幂等：事件顺序兜底，别重复摇货架
   window.__counters.openShop++;
   var prevLv = SHOP.level || 1;
+  var prevBestBefore = SHOP.best || 1;
   SHOP.advance = afterWin !== false;   // true = 赢了，开工进下一关；false = 输了，重打本关
   if (SHOP.advance) onLevelWin(); else onLevelLose();
   S.phase = 'shop';
-  SHOP.refreshLeft = 3;
   SHOP.sel = Math.min(SHOP.sel, SHOP.rats.length - 1);
-  rollOffers();
+  /* 商店进货规则：
+     - 首次通关新关卡（推图成功）：立刻进货刷新，并补满 2 次手动刷新
+     - 重刷老关卡胜利：累计赢 2 场才进货刷新 1 次（防刷第 1 关白嫖货架）
+     - 战败：不刷新货架、不重置刷新次数（防故意送死刷商店） */
+  var shouldRestock = false;
+  if (SHOP.advance){
+    var isFirstClear = (prevLv >= prevBestBefore);
+    if (isFirstClear){
+      shouldRestock = true;
+      SHOP.winRefreshProg = 0;
+    } else {
+      SHOP.winRefreshProg = (SHOP.winRefreshProg | 0) + 1;
+      if (SHOP.winRefreshProg >= 2){
+        SHOP.winRefreshProg = 0;
+        shouldRestock = true;
+      }
+    }
+  }
+  if (!SHOP.offers || !SHOP.offers.length) shouldRestock = true;
+  if (shouldRestock){
+    SHOP.refreshLeft = 2;
+    SHOP.refreshUsed = 0;
+    rollOffers();
+  }
   /* 里程碑通关首次解锁新上场位：弹出醒目祝贺弹窗，明确告知可上场仓鼠数量增加到几只 */
   SHOP.unlockMsg = null;
   SHOP.slotUnlockModal = null;
@@ -18073,14 +18106,17 @@ function drawStorePage(pad){
   shopHit(pad, gy, cardW, gh, function(){ SHOP.page = 'gacha'; GACHA_TAB = 'rat'; sfx('tap'); });
 
   var btnH = 48, bw2 = Math.round((W - pad * 2 - 10) / 2), by = H - 86;
-  var canRef = SHOP.coins >= 8 && SHOP.refreshLeft > 0;
+  var refCost = (SHOP.refreshUsed | 0) <= 0 ? 15 : 30;
+  var canRef = SHOP.coins >= refCost && SHOP.refreshLeft > 0;
   pxBtn(pad, by, bw2, btnH, canRef ? 'rgba(54,44,78,.95)' : 'rgba(28,22,40,.85)',
         '#221a34', canRef ? 'rgba(199,182,255,.55)' : '#332b45', canRef);
-  txt('刷新 8 · 剩 ' + SHOP.refreshLeft, pad + bw2 / 2, by + (canRef ? 28 : 30),
-      Math.max(11, Math.round(W * 0.03)), canRef ? C.ink : '#7d7396', 'center', true);
+  txt(SHOP.refreshLeft > 0 ? ('刷新 ' + refCost + ' · 剩 ' + SHOP.refreshLeft) : '已刷完 · 推关进货',
+      pad + bw2 / 2, by + (canRef ? 28 : 30),
+      Math.max(10.5, Math.round(W * 0.028)), canRef ? C.ink : '#7d7396', 'center', true);
   shopHit(pad, by, bw2, btnH, function(){
-    if (SHOP.refreshLeft <= 0 || SHOP.coins < 8) return;
-    SHOP.coins -= 8; SHOP.refreshLeft--; rollOffers(); shopSave(); sfx('tap');
+    if (SHOP.refreshLeft <= 0 || SHOP.coins < refCost){ sfx('invalid'); return; }
+    SHOP.coins -= refCost; SHOP.refreshLeft--; SHOP.refreshUsed = (SHOP.refreshUsed | 0) + 1;
+    rollOffers(); shopSave(); sfx('tap');
   });
 
   var bx2 = pad + bw2 + 10;
@@ -18095,7 +18131,6 @@ function drawStorePage(pad){
 function drawOfferCard(x, y, w, h, o, idx){
   var affordable = SHOP.coins >= o.price && !o.sold;
   var noUser = (o.kind === 'gear') && (typeof noUserForGear === 'function') && !noUserForGear(o.line, o.tier);
-  if (noUser) affordable = false;
   var rec = false;
   if (o.kind === 'gear' && !o.sold){
     var selRat = SHOP.rats[SHOP.sel];
@@ -18135,18 +18170,16 @@ function drawOfferCard(x, y, w, h, o, idx){
     ctx.fillStyle = "rgba(232,172,80,.22)"; ctx.fill();
     ctx.lineWidth = 1; ctx.strokeStyle = "rgba(232,172,80,.75)"; ctx.stroke();
     txt("推荐", rx + rw / 2, midY + 4, 9, "#ffd166", "center", true);
+  } else if (noUser && !o.sold){
+    var kw = 34, kh = 18, kx = x + w - 116, ky = midY - 9;
+    rr(kx, ky, kw, kh, 5);
+    ctx.fillStyle = "rgba(156,142,196,.16)"; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = "rgba(180,168,218,.42)"; ctx.stroke();
+    txt("可囤", kx + kw / 2, midY + 4, 9, "#cfc6e6", "center", true);
   }
 
-  if (noUser && !o.sold){
-    var nw = 66, nh = 24, nx = x + w - nw - 10, ny = midY - nh / 2;
-    rr(nx, ny, nw, nh, 6);
-    ctx.fillStyle = "rgba(217,109,85,.14)"; ctx.fill();
-    ctx.lineWidth = 1; ctx.strokeStyle = "rgba(217,109,85,.45)"; ctx.stroke();
-    txt("无人可用", nx + nw / 2, midY + 4, 10, "#f0a08c", "center", true);
-  } else {
-    txt(o.sold ? "已买" : ("💰 " + o.price), x + w - 14, midY + 5, Math.max(12, Math.round(W * 0.032)),
-        o.sold ? "#7d7396" : (affordable ? '#ffd166' : C.bad), "right", true);
-  }
+  txt(o.sold ? "已买" : ("💰 " + o.price), x + w - 14, midY + 5, Math.max(12, Math.round(W * 0.032)),
+      o.sold ? "#7d7396" : (affordable ? '#ffd166' : C.bad), "right", true);
 
   var _tutO = activeShopTut();
   if (_tutO && !o.sold && affordable){
@@ -18425,7 +18458,7 @@ function drawRatCard(x, y, w, h, idx){
     }
     if (sk.length > maxLines){
       var ovY = sy + maxLines * lineH - 11;
-      var ovCount = Math.min(5, sk.length - maxLines);
+      var ovCount = Math.min(4, sk.length - maxLines);
       for (var oi = 0; oi < ovCount; oi++){
         var oSk = sk[maxLines + oi];
         var od = skillDefs()[oSk.id] || {};
@@ -18444,21 +18477,23 @@ function drawRatCard(x, y, w, h, idx){
     }
   }
 
+  /* 战/休 徽章挪到右下角，避开左下技能标签；NEW 徽章紧挨其左侧 */
+  var bw2 = 18, bh2 = 13;
+  var bx2 = x + w - bw2 - 6, by2 = y + h - bh2 - 4;
   if (isFresh(idx)){
-    var nw = 26, nh = 12;
-    rr(x + w - nw - 6, y + h - nh - 6, nw, nh, 6);
+    var nw = 26, nh = 13;
+    rr(bx2 - nw - 4, by2, nw, nh, 6);
     ctx.fillStyle = "rgba(255,209,102,.9)"; ctx.fill();
-    txt("NEW", x + w - nw / 2 - 6, y + h - nh + 3, 8, "#241d2e", "center", true);
+    txt("NEW", bx2 - nw / 2 - 4, by2 + 9.5, 8, "#241d2e", "center", true);
   }
-  var bw2 = 16, bh2 = 12;
-  rr(x + 8, y + h - bh2 - 4, bw2, bh2, 6);
+  rr(bx2, by2, bw2, bh2, 6);
   if (onSquad){
     ctx.fillStyle = "rgba(121,201,138,.92)"; ctx.fill();
-    txt("战", x + 16, y + h - 8, 8, "#12301c", "center", true);
+    txt("战", bx2 + bw2 / 2, by2 + 9.5, 8, "#12301c", "center", true);
   } else {
     ctx.fillStyle = "rgba(78,68,104,.82)"; ctx.fill();
     ctx.lineWidth = 1; ctx.strokeStyle = "rgba(176,166,204,.45)"; ctx.stroke();
-    txt("休", x + 16, y + h - 8, 8, "#d2c9e8", "center", true);
+    txt("休", bx2 + bw2 / 2, by2 + 9.5, 8, "#d2c9e8", "center", true);
   }
   if (typeof ratHasUnseenGear === 'function' && ratHasUnseenGear(idx)){
     var gp = 0.52 + 0.48 * Math.sin(performance.now() * 0.011);
@@ -18632,11 +18667,6 @@ function noUserForGear(line, tier){
 function buyOffer(idx){
   var o = SHOP.offers[idx];
   if (!o || o.sold) return;
-  /* 证：全队没有一只鼠用得上，就不让买（免得白花钱） */
-  if (o.kind === 'gear' && !noUserForGear(o.line, o.tier)){
-    pushLog("队里没有能用 " + (LINE_NAME[o.line] || o.line) + (TIER_LABEL[o.tier] || "") + "证的仓鼠");
-    sfx("invalid"); return;
-  }
   if (SHOP.coins < o.price){ sfx('invalid'); return; }
   var rat = SHOP.rats[SHOP.sel];
   if (!rat){ sfx('invalid'); return; }
@@ -18860,7 +18890,11 @@ window.addEventListener('keydown', function(e){
   if (S.phase !== 'shop') return;
   if (e.key === 'Enter' || e.key === ' ') startNextLevel();
   if (e.key === 'r' || e.key === 'R'){
-    if (SHOP.refreshLeft > 0 && SHOP.coins >= 8){ SHOP.coins -= 8; SHOP.refreshLeft--; rollOffers(); shopSave(); }
+    var rc = (SHOP.refreshUsed | 0) <= 0 ? 15 : 30;
+    if (SHOP.refreshLeft > 0 && SHOP.coins >= rc){
+      SHOP.coins -= rc; SHOP.refreshLeft--; SHOP.refreshUsed = (SHOP.refreshUsed | 0) + 1;
+      rollOffers(); shopSave();
+    }
   }
 }, false);
 
