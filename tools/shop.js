@@ -652,6 +652,7 @@ function squadIndexOf(idx){
   return -1;
 }
 function squadFirstEmpty(){
+  squadNormalize();
   var cap = Math.min(SHOP.squad.length, typeof fieldCap === 'function' ? fieldCap() : SHOP.squad.length);
   for (var i = 0; i < cap; i++) if (!(SHOP.squad[i] >= 0)) return i;
   return -1;
@@ -4217,7 +4218,12 @@ function drawRatDetail(){
         }
         sfx("invalid"); return;
       }
-      if (squadLineCount(rat.line) >= maxSameLine(rat.line)){ sfx("invalid"); return; }
+      if (squadLineCount(rat.line) >= maxSameLine(rat.line)){
+        if (typeof floatText === 'function'){
+          floatText('同职业最多上阵 ' + maxSameLine(rat.line) + ' 只', W / 2, Math.round(H * 0.42), '#ffd166', true);
+        }
+        sfx("invalid"); return;
+      }
       var slot = squadFirstEmpty();
       if (slot >= 0){
         SHOP.squad[slot] = idx;
@@ -6359,6 +6365,7 @@ function drawRatStats(x, y, w){
     boxList().push(mv);
     SHOP.squad = (SHOP.squad || []).filter(function(ix){ return ix !== SHOP.sel; })
       .map(function(ix){ return ix > SHOP.sel ? ix - 1 : ix; });
+    squadNormalize();
     SHOP.sel = Math.min(SHOP.sel, SHOP.rats.length - 1);
     shopSave(); sfx("tap");
   });
@@ -6665,6 +6672,9 @@ function drawRatCard(x, y, w, h, idx){
       }
       sfx("invalid");
     } else if (squadLineCount(rat.line || "none") >= maxSameLine(rat.line || "none")){
+      if (typeof floatText === 'function'){
+        floatText('同职业最多上阵 ' + maxSameLine(rat.line || "none") + ' 只', W / 2, Math.round(H * 0.42), '#ffd166', true);
+      }
       sfx("invalid");
     } else {
       var slot = squadFirstEmpty();
