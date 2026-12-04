@@ -557,7 +557,7 @@ var SHOP = {
   sel: 0,
   codex: false,
   offers: [],
-  refreshLeft: 2, refreshUsed: 0, winRefreshProg: 0,
+  refreshLeft: 2, refreshUsed: 0, winRefreshProg: 0, dailyFirstRestockDate: '',
   earned: 0,
   dailyDate: todayKey(),
   dailyCoins: 0,
@@ -723,6 +723,7 @@ function shopSave(){
       dailyDate: SHOP.dailyDate, dailyCoins: SHOP.dailyCoins | 0,
       rats: SHOP.rats, squad: SHOP.squad, box: SHOP.box || [], gears: SHOP.gears || {}, books: SHOP.books || {},
       offers: SHOP.offers || [], refreshLeft: SHOP.refreshLeft | 0, refreshUsed: SHOP.refreshUsed | 0, winRefreshProg: SHOP.winRefreshProg | 0,
+      dailyFirstRestockDate: SHOP.dailyFirstRestockDate || '',
       shard: SHOP.shard | 0, gachaPity: SHOP.gachaPity | 0, tier2Pity: SHOP.tier2Pity | 0,
       nextBuff: SHOP.nextBuff || null,
       seenGearSig: SHOP.seenGearSig || {},
@@ -790,6 +791,7 @@ function shopLoad(){
     if (typeof o.refreshLeft === 'number') SHOP.refreshLeft = Math.max(0, Math.min(2, o.refreshLeft | 0));
     if (typeof o.refreshUsed === 'number') SHOP.refreshUsed = Math.max(0, o.refreshUsed | 0);
     if (typeof o.winRefreshProg === 'number') SHOP.winRefreshProg = Math.max(0, o.winRefreshProg | 0);
+    if (typeof o.dailyFirstRestockDate === 'string') SHOP.dailyFirstRestockDate = o.dailyFirstRestockDate;
     if (typeof o.tier2Pity === 'number') SHOP.tier2Pity = Math.max(0, o.tier2Pity | 0);
     if (typeof o.nextBuff === 'string' && o.nextBuff) SHOP.nextBuff = o.nextBuff;
     if (o.seenGearSig && typeof o.seenGearSig === 'object') SHOP.seenGearSig = o.seenGearSig;
@@ -1421,15 +1423,19 @@ function openShop(afterWin){
   S.phase = 'shop';
   SHOP.sel = Math.min(SHOP.sel, SHOP.rats.length - 1);
   /* 商店进货规则：
-     - 首次通关新关卡（推图成功）：立刻进货刷新，并补满 2 次手动刷新
+     - 首次通关新关卡（推图成功）：当日仅限 1 次自动进货刷新，并补满 2 次手动刷新
      - 重刷老关卡胜利：累计赢 2 场才进货刷新 1 次（防刷第 1 关白嫖货架）
      - 战败：不刷新货架、不重置刷新次数（防故意送死刷商店） */
   var shouldRestock = false;
   if (SHOP.advance){
     var isFirstClear = (prevLv >= prevBestBefore);
     if (isFirstClear){
-      shouldRestock = true;
-      SHOP.winRefreshProg = 0;
+      var todayStr = todayKey();
+      if (SHOP.dailyFirstRestockDate !== todayStr){
+        SHOP.dailyFirstRestockDate = todayStr;
+        shouldRestock = true;
+        SHOP.winRefreshProg = 0;
+      }
     } else {
       SHOP.winRefreshProg = (SHOP.winRefreshProg | 0) + 1;
       if (SHOP.winRefreshProg >= 2){
