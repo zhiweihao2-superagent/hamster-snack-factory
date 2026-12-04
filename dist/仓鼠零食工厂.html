@@ -13665,8 +13665,8 @@ function activeShopTut(){
     if (SHOP.page !== 'gacha'){
       return {
         key: 'gacha',
-        title: '指引 · 商店抽卡',
-        msg: '进「商店 → 去抽奖」抽新鼠或道具！',
+        title: '指引 · 抽卡入口',
+        msg: '「商店 → 去抽奖」可抽仓鼠与道具！',
         pulse: 'shop'
       };
     }
@@ -13674,15 +13674,15 @@ function activeShopTut(){
       return {
         key: 'gacha',
         title: '指引 · 仓鼠池',
-        msg: '可抽高阶仓鼠，点「道具池」看看！',
+        msg: '这里抽高阶仓鼠 · 点「道具池」看看！',
         pulse: 'gachaItem'
       };
     }
     return {
       key: 'gacha',
       title: '指引 · 道具池',
-      msg: '10连必出转职证，可试抽或点完成！',
-      pulse: 'gachaPull',
+      msg: '这里抽转职证/碎片，按需抽即可！',
+      pulse: '',
       doneBtn: true
     };
   }
@@ -16381,10 +16381,6 @@ function drawGacha(){
   var btnY = py + ph - 54, bw = Math.round((W - pad * 2 - 24) / 2), bh = 44;
   var canOne = SHOP.coins >= (c.cost || 20);
   var canTen = SHOP.coins >= (c.tenCost || (c.cost || 20) * 9);
-  var _tutGP = activeShopTut();
-  if (_tutGP && _tutGP.key === 'gacha' && _tutGP.pulse === 'gachaPull' && !isRat && canOne){
-    setTutTarget(pad + 8, btnY, bw, bh, '点这里试抽道具');
-  }
   function gbtn(x, label, enabled, onTap){
     pxBtn(x, btnY, bw, bh, enabled ? C.amber : '#241d2e', '#9c5f18', enabled ? '#331b12' : '#3c3352', enabled);
     txt(label, x + bw / 2, btnY + (enabled ? 26 : 28), Math.max(11, Math.round(W * 0.035)),
